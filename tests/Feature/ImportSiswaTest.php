@@ -316,4 +316,166 @@ class ImportSiswaTest extends TestCase
         $response->assertDontSee('alert-incomplete-info');
         $response->assertDontSee('Perlu Dilengkapi');
     }
+
+    /**
+     * Test mode update_only: hanya memperbarui kolom yang diisi, tidak menimpa jenjang dengan Reguler
+     * meski kolom jenjang kosong/strip/NBSP, mencocokkan nama beda spasi hubung, dan tidak menambah siswa baru.
+     */
+    public function test_import_mode_update_only_hanya_memperbarui_kolom_terisi_tanpa_mengubah_jenjang_atau_menambah_siswa_baru()
+    {
+        $p1 = Pendaftaran::create([
+            'nama_lengkap' => 'ZAMZAM ZUYYIN BAIHAQI AL-HADI',
+            'jenjang' => 'SMP',
+            'no_induk' => 'PSB-2026-8101',
+            'ayah_nama' => 'Bapak Zamzam',
+            'status_pendaftaran' => 'Diterima',
+        ]);
+        $s1 = Siswa::create([
+            'nama_lengkap' => 'ZAMZAM ZUYYIN BAIHAQI AL-HADI',
+            'jenjang' => 'SMP',
+            'kelas' => '7A',
+            'kamar' => 'Abu Bakar',
+            'status' => 'aktif',
+            'pendaftaran_id' => $p1->id,
+        ]);
+
+        $p2 = Pendaftaran::create([
+            'nama_lengkap' => 'AHMAD FAJAR',
+            'jenjang' => 'SMA',
+            'no_induk' => 'PSB-2026-8102',
+            'status_pendaftaran' => 'Diterima',
+        ]);
+        $s2 = Siswa::create([
+            'nama_lengkap' => 'AHMAD FAJAR',
+            'jenjang' => 'SMA',
+            'kelas' => '10A',
+            'kamar' => 'Umar Bin Khattab',
+            'status' => 'aktif',
+            'pendaftaran_id' => $p2->id,
+        ]);
+
+        // Upload file Excel dengan:
+        // - baris 1: beda spasi setelah '-' pada nama, jenjang kosong, hanya mengisi nisn
+        // - baris 2: jenjang diisi '-' (strip), hanya mengisi nisn
+        // - baris 3: nama siswa yang tidak ada di DB (harus dilewati pada mode update_only!)
+        $header = ['nama_lengkap', 'jenjang', 'kelas', 'kamar', 'nisn'];
+        $rows = [
+            ['ZAMZAM ZUYYIN BAIHAQI AL- HADI', '', '', '', '0098877661'],
+            ['AHMAD FAJAR', '-', "\u{00A0}", '', '0087766552'],
+            ['SISWA TIDAK TERDAFTAR', '', '', '', '0071122334'],
+        ];
+
+        $response = $this->actingAs($this->admin)->post(route('master.import-siswa.store'), [
+            'file_siswa' => $this->makeXlsx(array_merge([$header], $rows)),
+            'import_mode' => 'update_only',
+        ]);
+
+        $response->assertRedirect(route('siswa'));
+        $response->assertSessionHas('success');
+
+        // Jumlah siswa tetap 2 (SISWA TIDAK TERDAFTAR tidak boleh masuk & ZAMZAM tidak boleh duplikat)
+        $this->assertDatabaseCount('siswas', 2);
+        $this->assertDatabaseMissing('siswas', ['nama_lengkap' => 'SISWA TIDAK TERDAFTAR']);
+        $this->assertDatabaseMissing('siswas', ['nama_lengkap' => 'ZAMZAM ZUYYIN BAIHAQI AL- HADI']);
+
+        // Jenjang, kelas, kamar, ayah lama tetap utuh; hanya NISN yang diperbarui
+        $this->assertSame('SMP', $s1->fresh()->jenjang);
+        $this->assertSame('7A', $s1->fresh()->kelas);
+        $this->assertSame('Abu Bakar', $s1->fresh()->kamar);
+        $this->assertSame('SMP', $p1->fresh()->jenjang);
+        $this->assertSame('0098877661', $p1->fresh()->nisn);
+        $this->assertSame('Bapak Zamzam', $p1->fresh()->ayah_nama);
+
+        $this->assertSame('SMA', $s2->fresh()->jenjang);
+        $this->assertSame('10A', $s2->fresh()->kelas);
+        $this->assertSame('Umar Bin Khattab', $s2->fresh()->kamar);
+        $this->assertSame('SMA', $p2->fresh()->jenjang);
+        $this->assertSame('0087766552', $p2->fresh()->nisn);
+    }
+
+    /**
+     * Test import siswa baru dengan kelas tanpa spasi (7A, 10A) dan kolom jenjang kosong otomatis terdeteksi SMP/SMA.
+     */
+    public function test_import_siswa_baru_tanpa_jenjang_menginfer_dari_kelas_tanpa_spasi_7a_dan_10a()
+    {
+        $header = ['nama_lengkap', 'jenjang', 'kelas'];
+        $rows = [
+            ['Santri Baru 7A', '', '7A'],
+            ['Santri Baru 10A', '', '10A'],
+        ];
+
+        $this->actingAs($this->admin)->post(route('master.import-siswa.store'), [
+            'file_siswa' => $this->makeXlsx(array_merge([$header], $rows)),
+            'import_mode' => 'upsert',
+        ])->assertRedirect(route('siswa'));
+
+        $this->assertDatabaseHas('siswas', ['nama_lengkap' => 'Santri Baru 7A', 'jenjang' => 'SMP', 'kelas' => '7A']);
+        $this->assertDatabaseHas('siswas', ['nama_lengkap' => 'Santri Baru 10A', 'jenjang' => 'SMA', 'kelas' => '10A']);
+        $this->assertDatabaseHas('pendaftarans', ['nama_lengkap' => 'Santri Baru 7A', 'jenjang' => 'SMP']);
+        $this->assertDatabaseHas('pendaftarans', ['nama_lengkap' => 'Santri Baru 10A', 'jenjang' => 'SMA']);
+    }
+
+    /**
+     * Test migrasi repair memulihkan jenjang Reguler menjadi SMP/SMA berdasarkan kelas & pendaftaran,
+     * sementara santri reguler murni tetap Reguler.
+     */
+    public function test_migrasi_repair_jenjang_reguler_dari_kelas_dan_pendaftaran()
+    {
+        $pSmp = Pendaftaran::create([
+            'nama_lengkap' => 'Siswa 7A Terganti Reguler',
+            'jenjang' => 'Reguler',
+            'no_induk' => 'PSB-2026-8201',
+            'status_pendaftaran' => 'Diterima',
+        ]);
+        $sSmp = Siswa::create([
+            'nama_lengkap' => 'Siswa 7A Terganti Reguler',
+            'jenjang' => 'Reguler',
+            'kelas' => '7A',
+            'kamar' => 'Abu Bakar',
+            'status' => 'aktif',
+            'pendaftaran_id' => $pSmp->id,
+        ]);
+
+        $pSma = Pendaftaran::create([
+            'nama_lengkap' => 'Siswa 10B Terganti Reguler',
+            'jenjang' => 'SMA',
+            'no_induk' => 'PSB-2026-8202',
+            'status_pendaftaran' => 'Diterima',
+        ]);
+        $sSma = Siswa::create([
+            'nama_lengkap' => 'Siswa 10B Terganti Reguler',
+            'jenjang' => 'Reguler',
+            'kelas' => '10B',
+            'kamar' => 'Umar',
+            'status' => 'aktif',
+            'pendaftaran_id' => $pSma->id,
+        ]);
+
+        $pReg = Pendaftaran::create([
+            'nama_lengkap' => 'Santri Pondok Reguler Asli',
+            'jenjang' => 'Reguler',
+            'no_induk' => 'PSB-2026-8203',
+            'status_pendaftaran' => 'Diterima',
+        ]);
+        $sReg = Siswa::create([
+            'nama_lengkap' => 'Santri Pondok Reguler Asli',
+            'jenjang' => 'Reguler',
+            'kelas' => null,
+            'kamar' => 'Kamar Reguler Putri',
+            'status' => 'aktif',
+            'pendaftaran_id' => $pReg->id,
+        ]);
+
+        $migration = require database_path('migrations/2026_11_29_104500_repair_reguler_jenjang_from_classroom_and_pendaftaran.php');
+        $migration->up();
+
+        $this->assertSame('SMP', $sSmp->fresh()->jenjang);
+        $this->assertSame('SMP', $pSmp->fresh()->jenjang);
+
+        $this->assertSame('SMA', $sSma->fresh()->jenjang);
+        $this->assertSame('SMA', $pSma->fresh()->jenjang);
+
+        $this->assertSame('Reguler', $sReg->fresh()->jenjang);
+        $this->assertSame('Reguler', $pReg->fresh()->jenjang);
+    }
 }

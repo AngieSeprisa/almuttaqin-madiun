@@ -149,13 +149,35 @@
                         </div>
                     </div>
 
-                    <div style="margin-top:18px; display:flex; flex-direction:column; gap:12px;">
-                        <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:13px; color:var(--text-primary);">
-                            <input type="checkbox" name="update_existing" value="1" checked style="margin-top:3px; accent-color:#0052FF;">
+                    <div style="margin-top:18px; display:flex; flex-direction:column; gap:10px;">
+                        <div style="font-size:12.5px; font-weight:700; color:var(--text-primary); margin-bottom:2px;">Mode Import Data</div>
+
+                        <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:13px; color:var(--text-primary); padding:10px 12px; border:1px solid var(--border-light, #E2E8F0); border-radius:8px;">
+                            <input type="radio" name="import_mode" value="update_only" checked style="margin-top:3px; accent-color:#0052FF;">
                             <div>
-                                <strong>Perbarui data jika siswa dengan nama yang sama sudah ada</strong>
+                                <strong>Hanya perbarui data siswa yang sudah ada</strong>
                                 <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">
-                                    Jika dicentang, santri lama dengan nama yang cocok akan diperbarui data kelas, kamar, dan biodatanya.
+                                    Hanya kolom yang diisi di Excel yang diperbarui; kolom yang dikosongkan (mis. jenjang, kelas, kamar) tidak akan menimpa data lama, dan tidak menambah siswa baru.
+                                </div>
+                            </div>
+                        </label>
+
+                        <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:13px; color:var(--text-primary); padding:10px 12px; border:1px solid var(--border-light, #E2E8F0); border-radius:8px;">
+                            <input type="radio" name="import_mode" value="upsert" style="margin-top:3px; accent-color:#0052FF;">
+                            <div>
+                                <strong>Tambah siswa baru &amp; perbarui siswa yang sudah ada</strong>
+                                <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+                                    Siswa lama tetap hanya diperbarui pada kolom yang diisi di Excel, sedangkan nama yang belum terdaftar akan ditambahkan sebagai siswa baru.
+                                </div>
+                            </div>
+                        </label>
+
+                        <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:13px; color:var(--text-primary); padding:10px 12px; border:1px solid var(--border-light, #E2E8F0); border-radius:8px;">
+                            <input type="radio" name="import_mode" value="insert_only" style="margin-top:3px; accent-color:#0052FF;">
+                            <div>
+                                <strong>Hanya tambah siswa baru (lewati jika sudah ada)</strong>
+                                <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+                                    Siswa yang sudah terdaftar tidak akan diubah.
                                 </div>
                             </div>
                         </label>

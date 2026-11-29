@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Classroom;
 use App\Models\Lembaga;
 use App\Models\Pendaftaran;
 use App\Models\Siswa;
@@ -240,7 +241,7 @@ class ImportSiswaController extends Controller
     }
 
     /**
-     * Konversi nilai sel mentah menjadi string bersih.
+     * Konversi nilai sel mentah menjadi string bersih (termasuk membersihkan NBSP & zero-width space).
      */
     protected function cellToString(mixed $value): string
     {
@@ -254,7 +255,81 @@ class ImportSiswaController extends Controller
             return (floor((float) $value) == (float) $value) ? sprintf('%.0f', $value) : (string) $value;
         }
 
-        return trim((string) $value);
+        $str = (string) $value;
+        // Hapus zero-width chars dan ubah non-breaking space menjadi spasi biasa sebelum trim
+        $str = preg_replace('/[\x{200B}-\x{200D}\x{FEFF}]/u', '', $str) ?? $str;
+        $str = preg_replace('/\x{00A0}/u', ' ', $str) ?? $str;
+
+        return trim($str);
+    }
+
+    /**
+     * Normalisasi nama santri untuk pencocokan toleran (huruf besar/kecil, spasi ganda, tanda hubung/petik).
+     */
+    protected function normalizeNameForMatch(string $name): string
+    {
+        $clean = $this->cellToString($name);
+        $clean = str_replace(["\u{2018}", "\u{2019}", "\u{0060}", "\u{00B4}"], "'", $clean);
+        $clean = preg_replace('/\s*-\s*/u', '-', $clean) ?? $clean;
+        $clean = preg_replace('/\s+/u', ' ', $clean) ?? $clean;
+
+        return mb_strtolower(trim($clean), 'UTF-8');
+    }
+
+    /**
+     * Normalisasi nama kelas untuk lookup ke tabel classrooms (mis. "7-A" / "7 A" / "7A" -> "7a").
+     */
+    protected function normalizeKelasKey(?string $kelas): string
+    {
+        $clean = strtolower(trim((string) $kelas));
+        $clean = preg_replace('/^kelas\s+/i', '', $clean) ?? $clean;
+
+        return preg_replace('/[\s\-_]+/', '', $clean) ?? $clean;
+    }
+
+    /**
+     * Peta unik nama kelas -> jenjang lembaga formal dari tabel classrooms.
+     *
+     * @return array<string, string>
+     */
+    protected function buildClassroomJenjangMap(): array
+    {
+        $map = [];
+        $ambiguous = [];
+
+        $classrooms = Classroom::with('lembaga')->get();
+        foreach ($classrooms as $classroom) {
+            $key = $this->normalizeKelasKey($classroom->nama_kelas);
+            if ($key === '') {
+                continue;
+            }
+
+            $lembaga = $classroom->lembaga
+                ?: (! empty($classroom->jenjang) ? Lembaga::resolveForJenjang($classroom->jenjang) : null);
+
+            $jenjangKey = null;
+            if ($lembaga && $lembaga->isFormalSchool()) {
+                $jenjangKey = $lembaga->jenjang_key;
+            } elseif (! empty($classroom->jenjang) && ! Lembaga::isGlobalRoom($classroom->jenjang)) {
+                $jenjangKey = trim((string) $classroom->jenjang);
+            }
+
+            if (! $jenjangKey) {
+                continue;
+            }
+
+            if (isset($map[$key]) && strcasecmp($map[$key], $jenjangKey) !== 0) {
+                $ambiguous[$key] = true;
+            } else {
+                $map[$key] = $jenjangKey;
+            }
+        }
+
+        foreach (array_keys($ambiguous) as $dupKey) {
+            unset($map[$dupKey]);
+        }
+
+        return $map;
     }
 
     protected function parseDate(mixed $value): ?string
@@ -279,27 +354,57 @@ class ImportSiswaController extends Controller
     }
 
     /**
-     * Otomatis infer jenjang SMP atau SMA berdasarkan teks ruang kelas dan kamar jika jenjang di Excel kosong.
+     * Otomatis infer jenjang berdasarkan tabel classrooms serta pola ruang kelas/kamar jika jenjang di Excel kosong.
+     *
+     * @param  array<string, string>|null  $classroomJenjangMap
      */
-    protected function inferJenjang(?string $kelas, ?string $kamar): ?string
+    protected function inferJenjang(?string $kelas, ?string $kamar, ?array $classroomJenjangMap = null): ?string
     {
+        $kelasKey = $this->normalizeKelasKey($kelas);
+        if ($kelasKey !== '' && is_array($classroomJenjangMap) && isset($classroomJenjangMap[$kelasKey])) {
+            return $classroomJenjangMap[$kelasKey];
+        }
+
         $text = trim(($kelas ?? '').' '.($kamar ?? ''));
         if ($text === '') {
             return null;
         }
 
-        // Cek jenjang SMP (7, 8, 9 atau VII, VIII, IX)
-        if (preg_match('/\b(kelas\s*)?(7|8|9|vii|viii|ix)\b/i', $text) ||
-            preg_match('/kelas\s*[789]/i', $text) ||
-            preg_match('/kamar\s*kelas\s*[789]/i', $text)) {
+        // Cek jenjang SMA terlebih dahulu (10, 11, 12 atau X, XI, XII; mendukung 10A, 10-A, 10 A, X A, XI IPA)
+        if (preg_match('/(?<![0-9])(10|11|12)(?=[a-z\-\s]|$)/i', $text) ||
+            preg_match('/\b(kelas\s*)?(x|xi|xii)(?=[\-\s][a-z0-9]|\s*$)/i', $text) ||
+            preg_match('/(kelas|kamar\s*kelas)\s*(10|11|12)\b/i', $text)) {
+            return 'SMA';
+        }
+
+        // Cek jenjang SMP (7, 8, 9 atau VII, VIII, IX; mendukung 7A, 7-A, 7 A, VII A, 9B, Kamar Kelas 9 Putra)
+        if (preg_match('/(?<![0-9])(7|8|9)(?=[a-z\-\s]|$)/i', $text) ||
+            preg_match('/\b(kelas\s*)?(vii|viii|ix)(?=[a-z\-\s]|$)/i', $text) ||
+            preg_match('/(kelas|kamar\s*kelas)\s*[789]/i', $text)) {
             return 'SMP';
         }
 
-        // Cek jenjang SMA (10, 11, 12 atau X, XI, XII)
-        if (preg_match('/\b(kelas\s*)?(10|11|12|x|xi|xii)\b/i', $text) ||
-            preg_match('/kelas\s*(10|11|12)/i', $text) ||
-            preg_match('/kamar\s*kelas\s*(10|11|12)/i', $text)) {
-            return 'SMA';
+        return null;
+    }
+
+    /**
+     * Resolve input teks kolom jenjang menjadi jenjang baku, atau null bila kosong / tidak valid.
+     * Tidak pernah memaksa nilai kosong/strip/tidak dikenal menjadi 'Reguler'.
+     */
+    protected function parseExplicitJenjang(mixed $rawValue): ?string
+    {
+        $jenjangInput = $this->cellToString($rawValue);
+        if ($jenjangInput === '' || in_array(strtolower($jenjangInput), ['-', '—', '--', 'null', 'n/a', 'na'], true)) {
+            return null;
+        }
+
+        if (strcasecmp($jenjangInput, 'Reguler') === 0 || strcasecmp($jenjangInput, 'Pondok') === 0) {
+            return 'Reguler';
+        }
+
+        $matchedLembaga = Lembaga::resolveByKode($jenjangInput) ?: Lembaga::resolveForJenjang($jenjangInput);
+        if ($matchedLembaga && $matchedLembaga->isFormalSchool()) {
+            return $matchedLembaga->jenjang_key;
         }
 
         return null;
@@ -313,6 +418,7 @@ class ImportSiswaController extends Controller
         $request->validate([
             'file_siswa' => 'required|file|mimes:xlsx,xls|max:10240',
             'update_existing' => 'nullable|boolean',
+            'import_mode' => 'nullable|in:upsert,update_only,insert_only',
         ], [
             'file_siswa.required' => 'Silakan pilih file Excel data siswa yang akan diimport.',
             'file_siswa.file' => 'File yang diunggah tidak valid.',
@@ -321,7 +427,12 @@ class ImportSiswaController extends Controller
         ]);
 
         $file = $request->file('file_siswa');
-        $updateExisting = $request->boolean('update_existing', true);
+        $importMode = $request->input('import_mode');
+        if (! in_array($importMode, ['upsert', 'update_only', 'insert_only'], true)) {
+            $importMode = $request->boolean('update_existing', true) ? 'upsert' : 'insert_only';
+        }
+        $allowUpdate = in_array($importMode, ['upsert', 'update_only'], true);
+        $allowInsert = in_array($importMode, ['upsert', 'insert_only'], true);
 
         try {
             $reader = IOFactory::createReaderForFile($file->getRealPath());
@@ -361,11 +472,39 @@ class ImportSiswaController extends Controller
         }
 
         $types = array_column($this->columnDefinitions(), 'type', 'field');
-        $siswaFields = ['nama_lengkap', 'kelas', 'kamar', 'status'];
+        $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
+        $activeRoom = $scopedFormal ? $scopedFormal->kode : session('active_lembaga');
+        $classroomJenjangMap = $this->buildClassroomJenjangMap();
+
+        // Bangun indeks lookup siswa eksisting (NIK, NISN, nama exact, nama ternormalisasi) dalam room aktif
+        $existingSiswas = Siswa::with('pendaftaran')->forLembaga($activeRoom)->get();
+        $siswaByExactName = [];
+        $siswaByNormName = [];
+        $siswaByNik = [];
+        $siswaByNisn = [];
+        foreach ($existingSiswas as $ex) {
+            $exactKey = trim((string) $ex->nama_lengkap);
+            if ($exactKey !== '' && ! isset($siswaByExactName[$exactKey])) {
+                $siswaByExactName[$exactKey] = $ex;
+            }
+            $normKey = $this->normalizeNameForMatch($exactKey);
+            if ($normKey !== '' && ! isset($siswaByNormName[$normKey])) {
+                $siswaByNormName[$normKey] = $ex;
+            }
+            $exNik = trim((string) ($ex->pendaftaran?->nik ?? ''));
+            if ($exNik !== '' && ! isset($siswaByNik[$exNik])) {
+                $siswaByNik[$exNik] = $ex;
+            }
+            $exNisn = trim((string) ($ex->pendaftaran?->nisn ?? ''));
+            if ($exNisn !== '' && ! isset($siswaByNisn[$exNisn])) {
+                $siswaByNisn[$exNisn] = $ex;
+            }
+        }
 
         $insertedCount = 0;
         $updatedCount = 0;
         $skippedCount = 0;
+        $notFoundCount = 0;
         $rowNumber = 1;
 
         DB::beginTransaction();
@@ -398,8 +537,11 @@ class ImportSiswaController extends Controller
                                     : ((stripos($str, 'l') === 0 || stripos($str, 'laki') !== false) ? 'Laki-laki' : null);
                             }
                             break;
+                        case 'jenjang':
+                            $data[$field] = $this->parseExplicitJenjang($raw);
+                            break;
                         default:
-                            $data[$field] = ($str === '' || $str === '-' && in_array($field, ['nik', 'nisn'])) ? null : $str;
+                            $data[$field] = ($str === '' || ($str === '-' && in_array($field, ['nik', 'nisn'], true))) ? null : $str;
                     }
                 }
 
@@ -410,30 +552,17 @@ class ImportSiswaController extends Controller
                     continue;
                 }
 
-                $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
-                $activeRoom = $scopedFormal ? $scopedFormal->kode : session('active_lembaga');
-
-                // Cek jenjang eksplisit dari Excel (dinamis mendukung seluruh lembaga formal)
-                $explicitJenjang = null;
+                // Cek jenjang eksplisit dari Excel (TIDAK pernah mengubah jenjang lama bila kolom jenjang di Excel dikosongkan)
+                $explicitJenjang = $data['jenjang'] ?? null;
                 if ($scopedFormal) {
                     $explicitJenjang = $scopedFormal->jenjang_key;
-                } elseif (isset($data['jenjang']) && $data['jenjang'] !== null && trim((string) $data['jenjang']) !== '') {
-                    $jenjangInput = trim((string) $data['jenjang']);
-                    if (strcasecmp($jenjangInput, 'Reguler') === 0 || strcasecmp($jenjangInput, 'Pondok') === 0) {
-                        $explicitJenjang = 'Reguler';
-                    } else {
-                        $matchedLembaga = Lembaga::resolveByKode($jenjangInput);
-                        $explicitJenjang = ($matchedLembaga && $matchedLembaga->isFormalSchool())
-                            ? $matchedLembaga->jenjang_key
-                            : 'Reguler';
-                    }
                 }
 
                 // Cek status eksplisit dari Excel (hanya jika kolom diisi dan tidak kosong)
                 $explicitStatus = null;
                 if (isset($data['status']) && $data['status'] !== null && trim((string) $data['status']) !== '') {
                     $statusRaw = strtolower(trim((string) $data['status']));
-                    if (in_array($statusRaw, ['aktif', 'pulang', 'sakit'])) {
+                    if (in_array($statusRaw, ['aktif', 'pulang', 'sakit'], true)) {
                         $explicitStatus = $statusRaw;
                     }
                 }
@@ -445,7 +574,7 @@ class ImportSiswaController extends Controller
                     $data['nik'] = substr(preg_replace('/\s+/', '', $data['nik']), 0, 16);
                 }
                 if (! empty($data['nisn'])) {
-                    $data['nisn'] = substr($data['nisn'], 0, 20);
+                    $data['nisn'] = substr(preg_replace('/\s+/', '', $data['nisn']), 0, 20);
                 }
 
                 // Data pendaftaran = semua field selain kelas, kamar, status milik tabel siswa
@@ -453,18 +582,34 @@ class ImportSiswaController extends Controller
                 // Buang nilai null dan string kosong agar data lama yang tidak diisi di Excel tidak terhapus/tertimpa
                 $pendaftaranData = array_filter($pendaftaranData, fn ($v) => $v !== null && $v !== '');
 
-                $siswa = Siswa::query()
-                    ->forLembaga($activeRoom)
-                    ->where('nama_lengkap', $nama)
-                    ->first();
+                // Cari siswa eksisting: NIK -> NISN -> Nama exact -> Nama ternormalisasi
+                $siswa = null;
+                if (! empty($data['nik']) && isset($siswaByNik[$data['nik']])) {
+                    $siswa = $siswaByNik[$data['nik']];
+                } elseif (! empty($data['nisn']) && isset($siswaByNisn[$data['nisn']])) {
+                    $siswa = $siswaByNisn[$data['nisn']];
+                } elseif (isset($siswaByExactName[$nama])) {
+                    $siswa = $siswaByExactName[$nama];
+                } else {
+                    $normNama = $this->normalizeNameForMatch($nama);
+                    if ($normNama !== '' && isset($siswaByNormName[$normNama])) {
+                        $siswa = $siswaByNormName[$normNama];
+                    }
+                }
 
-                if ($siswa && ! $updateExisting) {
+                if ($siswa && ! $allowUpdate) {
                     $skippedCount++;
 
                     continue;
                 }
 
-                $pendaftaran = ($siswa && $siswa->pendaftaran_id) ? Pendaftaran::find($siswa->pendaftaran_id) : null;
+                if (! $siswa && ! $allowInsert) {
+                    $notFoundCount++;
+
+                    continue;
+                }
+
+                $pendaftaran = ($siswa && $siswa->pendaftaran_id) ? ($siswa->pendaftaran ?: Pendaftaran::find($siswa->pendaftaran_id)) : null;
 
                 // Hindari bentrok NIK unik
                 if (! empty($pendaftaranData['nik'])) {
@@ -477,52 +622,94 @@ class ImportSiswaController extends Controller
                 }
 
                 if ($siswa) {
-                    // Update Pendaftaran eksisting: hanya ubah jenjang jika diisi secara eksplisit di file Excel
+                    // Saat update siswa eksisting, JANGAN timpa nama_lengkap atau jenjang yang tidak diisi eksplisit
+                    $pendaftaranUpdate = $pendaftaranData;
+                    unset($pendaftaranUpdate['nama_lengkap']);
                     if ($explicitJenjang !== null) {
-                        $pendaftaranData['jenjang'] = $explicitJenjang;
+                        $pendaftaranUpdate['jenjang'] = $explicitJenjang;
                     } else {
-                        unset($pendaftaranData['jenjang']);
+                        unset($pendaftaranUpdate['jenjang']);
                     }
+
+                    $hasChanges = false;
+                    $siswaUpdate = [];
 
                     if ($pendaftaran) {
-                        if (! empty($pendaftaranData)) {
-                            $pendaftaran->update($pendaftaranData);
+                        // Saring hanya kolom yang nilainya benar-benar berbeda dari data tersimpan
+                        $pendaftaranDiff = [];
+                        foreach ($pendaftaranUpdate as $col => $val) {
+                            $currentVal = $pendaftaran->getAttribute($col);
+                            if (is_bool($val)) {
+                                if ((bool) $currentVal !== $val) {
+                                    $pendaftaranDiff[$col] = $val;
+                                }
+                            } elseif ((string) ($currentVal ?? '') !== (string) $val) {
+                                $pendaftaranDiff[$col] = $val;
+                            }
+                        }
+                        if (! empty($pendaftaranDiff)) {
+                            $pendaftaran->update($pendaftaranDiff);
+                            $hasChanges = true;
                         }
                     } else {
+                        // Buat pendaftaran pendamping tanpa mengubah jenjang asli siswa
                         $tahun = date('Y');
                         $urut = str_pad(Pendaftaran::whereYear('created_at', $tahun)->count() + 1, 4, '0', STR_PAD_LEFT);
-                        $pendaftaranData['no_induk'] = "PSB-{$tahun}-{$urut}";
-                        $pendaftaranData['nama_panggilan'] = $pendaftaranData['nama_panggilan'] ?? (explode(' ', $nama)[0] ?? 'Santri');
-                        $pendaftaranData['status_pendaftaran'] = 'Diterima';
-                        $pendaftaranData['jenjang'] = $explicitJenjang ?? $siswa->jenjang ?: ($this->inferJenjang($kelas ?? $siswa->kelas, $kamar ?? $siswa->kamar) ?? 'Reguler');
-                        $pendaftaran = Pendaftaran::create($pendaftaranData);
+                        $createPayload = $pendaftaranData;
+                        $createPayload['nama_lengkap'] = $siswa->nama_lengkap;
+                        $createPayload['no_induk'] = "PSB-{$tahun}-{$urut}";
+                        $createPayload['nama_panggilan'] = $createPayload['nama_panggilan'] ?? (explode(' ', $siswa->nama_lengkap)[0] ?? 'Santri');
+                        $createPayload['status_pendaftaran'] = 'Diterima';
+                        $existingJenjang = trim((string) ($siswa->jenjang ?? ''));
+                        $inferredExisting = $this->inferJenjang($kelas ?? $siswa->kelas, $kamar ?? $siswa->kamar, $classroomJenjangMap);
+                        $createPayload['jenjang'] = $explicitJenjang
+                            ?? (($existingJenjang !== '' && strcasecmp($existingJenjang, 'Reguler') !== 0) ? $existingJenjang : null)
+                            ?? $inferredExisting
+                            ?? ($existingJenjang !== '' ? $existingJenjang : 'Reguler');
+                        $pendaftaran = Pendaftaran::create($createPayload);
+                        $siswaUpdate['pendaftaran_id'] = $pendaftaran->id;
+                        $hasChanges = true;
                     }
 
-                    // Update Siswa eksisting: jangan menimpa data yang ada jika kolom di Excel dikosongkan
-                    $siswaUpdate = [
-                        'pendaftaran_id' => $pendaftaran->id,
-                    ];
-                    if ($kelas !== null) {
+                    // Update Siswa eksisting: HANYA kolom yang diisi di Excel dan berbeda dari data lama
+                    if ($kelas !== null && (string) ($siswa->kelas ?? '') !== $kelas) {
                         $siswaUpdate['kelas'] = $kelas;
                     }
-                    if ($kamar !== null) {
+                    if ($kamar !== null && (string) ($siswa->kamar ?? '') !== $kamar) {
                         $siswaUpdate['kamar'] = $kamar;
                     }
-                    if ($explicitJenjang !== null) {
+                    if ($explicitJenjang !== null && (string) ($siswa->jenjang ?? '') !== $explicitJenjang) {
                         $siswaUpdate['jenjang'] = $explicitJenjang;
                     }
-                    if ($explicitStatus !== null) {
+                    if ($explicitStatus !== null && (string) ($siswa->status ?? '') !== $explicitStatus) {
                         $siswaUpdate['status'] = $explicitStatus;
                     }
 
-                    $siswa->update($siswaUpdate);
-                    $updatedCount++;
+                    if (! empty($siswaUpdate)) {
+                        $siswa->update($siswaUpdate);
+                        $hasChanges = true;
+                    }
+
+                    // Perbarui cache lookup untuk baris berikutnya di file yang sama
+                    $siswa->setRelation('pendaftaran', $pendaftaran);
+                    if (! empty($pendaftaran->nik)) {
+                        $siswaByNik[$pendaftaran->nik] = $siswa;
+                    }
+                    if (! empty($pendaftaran->nisn)) {
+                        $siswaByNisn[$pendaftaran->nisn] = $siswa;
+                    }
+
+                    if ($hasChanges) {
+                        $updatedCount++;
+                    } else {
+                        $skippedCount++;
+                    }
                 } else {
                     // Data Siswa baru
                     $sessionJenjang = Lembaga::defaultJenjangForRoom($activeRoom);
                     $finalJenjang = $scopedFormal
                         ? $scopedFormal->jenjang_key
-                        : ($explicitJenjang ?? $this->inferJenjang($kelas, $kamar) ?? $sessionJenjang);
+                        : ($explicitJenjang ?? $this->inferJenjang($kelas, $kamar, $classroomJenjangMap) ?? $sessionJenjang);
                     $finalStatus = $explicitStatus ?? 'aktif';
 
                     $tahun = date('Y');
@@ -533,7 +720,7 @@ class ImportSiswaController extends Controller
                     $pendaftaranData['jenjang'] = $finalJenjang;
                     $pendaftaran = Pendaftaran::create($pendaftaranData);
 
-                    Siswa::create([
+                    $newSiswa = Siswa::create([
                         'nama_lengkap' => $nama,
                         'jenjang' => $finalJenjang,
                         'kelas' => $kelas,
@@ -541,6 +728,21 @@ class ImportSiswaController extends Controller
                         'status' => $finalStatus,
                         'pendaftaran_id' => $pendaftaran->id,
                     ]);
+                    $newSiswa->setRelation('pendaftaran', $pendaftaran);
+
+                    // Masukkan ke indeks agar duplikat nama dalam file yang sama tidak di-insert dua kali
+                    $siswaByExactName[$nama] = $newSiswa;
+                    $normNama = $this->normalizeNameForMatch($nama);
+                    if ($normNama !== '') {
+                        $siswaByNormName[$normNama] = $newSiswa;
+                    }
+                    if (! empty($pendaftaran->nik)) {
+                        $siswaByNik[$pendaftaran->nik] = $newSiswa;
+                    }
+                    if (! empty($pendaftaran->nisn)) {
+                        $siswaByNisn[$pendaftaran->nisn] = $newSiswa;
+                    }
+
                     $insertedCount++;
                 }
             }
@@ -552,10 +754,24 @@ class ImportSiswaController extends Controller
             return back()->with('error', 'Terjadi kesalahan saat memproses data import baris '.$rowNumber.': '.$e->getMessage());
         }
 
-        $msg = "Import selesai! Berhasil menambahkan {$insertedCount} siswa baru";
-        $msg .= $updatedCount > 0 ? " dan memperbarui {$updatedCount} siswa." : '.';
-        if ($skippedCount > 0) {
-            $msg .= " ({$skippedCount} baris dilewati karena sudah ada atau kosong).";
+        if ($importMode === 'update_only') {
+            $msg = "Import pembaruan selesai! Berhasil memperbarui {$updatedCount} siswa.";
+            $notes = [];
+            if ($notFoundCount > 0) {
+                $notes[] = "{$notFoundCount} baris tidak ditemukan di data siswa sehingga tidak ditambahkan";
+            }
+            if ($skippedCount > 0) {
+                $notes[] = "{$skippedCount} baris dilewati karena kosong atau tidak ada perubahan";
+            }
+            if (! empty($notes)) {
+                $msg .= ' ('.implode('; ', $notes).').';
+            }
+        } else {
+            $msg = "Import selesai! Berhasil menambahkan {$insertedCount} siswa baru";
+            $msg .= $updatedCount > 0 ? " dan memperbarui {$updatedCount} siswa." : '.';
+            if ($skippedCount > 0) {
+                $msg .= " ({$skippedCount} baris dilewati karena sudah ada, kosong, atau tidak ada perubahan).";
+            }
         }
 
         return redirect()->route('siswa')->with('success', $msg);
