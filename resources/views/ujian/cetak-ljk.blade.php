@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cetak LJK - {{ $ujian->nama_ujian }} ({{ $ujian->kelas?->nama_kelas ?? 'Kelas' }})</title>
+    <title>Cetak LJK - {{ $ujian->nama_ujian }} ({{ $ujian->mapel?->mata_pelajaran ?? 'Mapel' }} - {{ $ujian->kelas?->nama_kelas ?? 'Kelas' }})</title>
     <style>
         /* CSS RESET & A4 PAGE SETUP */
         * {
@@ -90,94 +90,189 @@
         .marker-bl { bottom: 12mm; left: 12mm; }
         .marker-br { bottom: 12mm; right: 12mm; }
 
-        /* AREA KONTEN DI DALAM MARKER */
+        /* AREA KONTEN DI DALAM MARKER (Lebar bersih 162mm: 24mm kiri s.d. 24mm kanan) */
         .ljk-content {
             position: absolute;
-            top: 14mm;
+            top: 11.5mm;
             left: 24mm;
             right: 24mm;
             bottom: 24mm;
         }
 
-        /* HEADER IDENTITAS & QR */
-        .ljk-header-row {
+        /* KOP RESMI MASING-MASING LEMBAGA */
+        .ljk-kop {
             display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            border-bottom: 2px solid #000000;
-            padding-bottom: 8px;
-            margin-bottom: 8px;
+            align-items: center;
+            gap: 3mm;
+            padding-bottom: 1.8mm;
         }
-        .header-title-box h1 {
-            font-size: 13pt;
-            font-weight: 800;
-            letter-spacing: 0.04em;
-            margin-bottom: 2px;
-            text-transform: uppercase;
+        .ljk-kop-logo-wrap {
+            width: 15.5mm;
+            height: 15.5mm;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
-        .header-title-box h2 {
-            font-size: 11pt;
+        .ljk-kop-logo {
+            max-width: 15.5mm;
+            max-height: 15.5mm;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            display: block;
+        }
+        .ljk-kop-spacer {
+            width: 15.5mm;
+            flex-shrink: 0;
+        }
+        .ljk-kop-text {
+            flex: 1;
+            min-width: 0;
+            text-align: center;
+        }
+        .ljk-kop-yayasan {
+            font-size: 7.2pt;
             font-weight: 700;
+            letter-spacing: 0.06em;
             color: #1e293b;
-            margin-bottom: 6px;
+            text-transform: uppercase;
+            line-height: 1.2;
         }
-        .info-table {
-            border-collapse: collapse;
-            font-size: 8.5pt;
+        .ljk-kop-nama {
+            font-size: 11.2pt;
+            font-weight: 900;
+            letter-spacing: 0.03em;
+            color: #000000;
+            text-transform: uppercase;
+            line-height: 1.15;
+            margin-top: 0.5mm;
         }
-        .info-table td {
-            padding: 1.5px 4px 1.5px 0;
-            vertical-align: top;
+        .ljk-kop-alamat {
+            font-size: 6.5pt;
+            color: #334155;
+            line-height: 1.28;
+            margin-top: 0.7mm;
         }
-        .info-table .info-val {
-            font-weight: bold;
+        .ljk-kop-divider {
+            border-top: 2px solid #000000;
+            border-bottom: 0.75px solid #000000;
+            height: 3px;
+            margin-bottom: 1.8mm;
         }
 
-        /* QR CODE BOX (POJOK KANAN ATAS) */
+        /* JUDUL DOKUMEN LJK */
+        .ljk-doc-title {
+            text-align: center;
+            font-size: 8.8pt;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: #0f172a;
+            margin-bottom: 2mm;
+        }
+
+        /* IDENTITAS SISWA & QR / BARCODE */
+        .ljk-identity-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: stretch;
+            gap: 3mm;
+            margin-bottom: 2.2mm;
+        }
+        .ljk-identity-card {
+            flex: 1;
+            min-width: 0;
+            border: 1px solid #94a3b8;
+            border-radius: 4px;
+            padding: 4.5px 8px;
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+        }
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 7.8pt;
+        }
+        .info-table td {
+            padding: 1.4px 3px 1.4px 0;
+            vertical-align: top;
+            line-height: 1.25;
+        }
+        .info-table .info-lbl {
+            color: #475569;
+            white-space: nowrap;
+        }
+        .info-table .info-sep {
+            width: 7px;
+            text-align: center;
+            color: #475569;
+        }
+        .info-table .info-val {
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        /* QR CODE / BARCODE BOX (POJOK KANAN) */
         .qr-box-wrap {
             text-align: center;
-            border: 1px solid #cbd5e1;
-            padding: 5px 6px;
+            border: 1px solid #94a3b8;
+            padding: 4px 6px;
             background: #ffffff;
-            margin-right: 6mm;
             border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
         }
         .qr-box-wrap .qr-caption {
-            font-size: 6.8pt;
+            font-size: 6.4pt;
             font-weight: bold;
             font-family: monospace;
-            margin-top: 3px;
-            letter-spacing: 0.05em;
+            margin-top: 2px;
+            letter-spacing: 0.04em;
             color: #0f172a;
+        }
+        .code-view-qr svg,
+        .code-view-barcode svg {
+            max-width: 100%;
+            max-height: 100%;
+            width: 100%;
+            height: 100%;
+            display: block;
         }
 
         /* PETUNJUK PENGISIAN */
         .instruction-box {
             border: 1px solid #334155;
-            padding: 4px 8px;
-            font-size: 7pt;
+            border-radius: 3px;
+            padding: 3.5px 8px;
+            font-size: 6.8pt;
             background: #f8fafc;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 10px;
+            gap: 10px;
+            margin-bottom: 2.4mm;
         }
         .instruction-samples {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
             font-weight: bold;
         }
         .sample-bubble {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 14px;
-            height: 14px;
+            width: 13px;
+            height: 13px;
             border-radius: 50%;
             border: 1px solid #000;
-            font-size: 7pt;
-            margin-right: 3px;
+            font-size: 6.5pt;
+            margin-right: 2px;
         }
         .sample-bubble.filled {
             background: #000 !important;
@@ -189,7 +284,7 @@
             display: grid;
             grid-template-columns: repeat({{ count($bubbleCoords) <= 40 ? 4 : 5 }}, 1fr);
             gap: 12px;
-            margin-top: 6px;
+            margin-top: 4px;
         }
         .omr-column {
             border: 1px solid #94a3b8;
@@ -312,20 +407,31 @@
             margin-bottom: 10px;
             display: flex;
             justify-content: space-between;
-            align-items: flex-end;
+            align-items: center;
             gap: 12px;
         }
+        .essay-back-brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .essay-back-logo {
+            width: 11mm;
+            height: 11mm;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
         .essay-back-header h2 {
-            font-size: 11pt;
+            font-size: 10.5pt;
             font-weight: 800;
             letter-spacing: 0.03em;
             text-transform: uppercase;
             color: #0f172a;
         }
         .essay-back-meta {
-            font-size: 8.2pt;
+            font-size: 8pt;
             color: #334155;
-            margin-top: 3px;
+            margin-top: 2px;
         }
         .essay-back-item {
             margin-bottom: 8px;
@@ -343,13 +449,13 @@
         /* FOOTER / TANDA TANGAN */
         .ljk-footer {
             position: absolute;
-            bottom: 4mm;
+            bottom: 2mm;
             left: 0;
             right: 0;
             display: flex;
             justify-content: space-between;
             align-items: flex-end;
-            font-size: 7.5pt;
+            font-size: 7.3pt;
             color: #334155;
             padding-top: 4px;
             border-top: 1px solid #cbd5e1;
@@ -361,6 +467,16 @@
     @php
         $activeCodeType = ($tipeKode ?? 'qr') === 'barcode' ? 'barcode' : 'qr';
         $essayLayout = $essayLayout ?? ['has_essay' => false, 'page1_numbers' => [], 'page1_lines' => 0, 'extra_pages' => [], 'total_pages_per_siswa' => 1];
+        $kop = $kop ?? \App\Models\Lembaga::kopForJenjang($ujian->kelas?->jenjang ?? 'yayasan');
+        $kopNamaFull = implode(' ', array_filter($kop['nama_lines'] ?? [$kop['nama'] ?? 'YAYASAN PONDOK PESANTREN MUTTAQIN']));
+        $kopKontakParts = [];
+        if (!empty($kop['telepon'])) {
+            $kopKontakParts[] = 'Telp. ' . $kop['telepon'];
+        }
+        if (!empty($kop['email'])) {
+            $kopKontakParts[] = 'Email: ' . $kop['email'];
+        }
+        $kopKontakLine = implode('  •  ', $kopKontakParts);
     @endphp
 
     <div class="no-print-bar">
@@ -408,44 +524,64 @@
         <div class="fiducial-marker marker-br"></div>
 
         <div class="ljk-content">
-            {{-- HEADER IDENTITAS SEKOLAH & SISWA --}}
-            <div class="ljk-header-row">
-                <div class="header-title-box">
-                    <h1>YAYASAN PONDOK PESANTREN MUTTAQIN</h1>
-                    <h2>LEMBAR JAWAB UJIAN KOMPUTER (LJK)</h2>
+            {{-- KOP RESMI MASING-MASING LEMBAGA --}}
+            <div class="ljk-kop">
+                <div class="ljk-kop-logo-wrap">
+                    <img src="{{ $kop['logo_url'] }}" alt="Logo {{ $kop['nama'] }}" class="ljk-kop-logo">
+                </div>
+                <div class="ljk-kop-text">
+                    @if(!empty($kop['yayasan_nama']))
+                        <div class="ljk-kop-yayasan">{{ $kop['yayasan_nama'] }}</div>
+                    @endif
+                    <div class="ljk-kop-nama">{{ $kopNamaFull }}</div>
+                    @if(!empty($kop['alamat']))
+                        <div class="ljk-kop-alamat">{{ $kop['alamat'] }}</div>
+                    @endif
+                    @if($kopKontakLine !== '')
+                        <div class="ljk-kop-alamat">{{ $kopKontakLine }}</div>
+                    @endif
+                </div>
+                <div class="ljk-kop-spacer"></div>
+            </div>
+            <div class="ljk-kop-divider"></div>
 
+            <div class="ljk-doc-title">LEMBAR JAWAB UJIAN KOMPUTER (LJK)</div>
+
+            {{-- IDENTITAS PESERTA & QR / BARCODE --}}
+            <div class="ljk-identity-row">
+                <div class="ljk-identity-card">
                     <table class="info-table">
                         <tr>
-                            <td style="width:75px; color:#475569;">Nama Ujian</td>
-                            <td style="width:8px;">:</td>
-                            <td class="info-val" style="color:#000;">{{ $ujian->nama_ujian }}</td>
-                            <td style="width:30px;"></td>
-                            <td style="width:75px; color:#475569;">Nama Siswa</td>
-                            <td style="width:8px;">:</td>
-                            <td class="info-val" style="font-size:9pt; text-transform:uppercase;">{{ $siswa->nama_lengkap }}</td>
+                            <td class="info-lbl" style="width:62px;">Nama Ujian</td>
+                            <td class="info-sep">:</td>
+                            <td class="info-val" style="width:40%;">{{ $ujian->nama_ujian }}</td>
+                            <td style="width:10px;"></td>
+                            <td class="info-lbl" style="width:62px;">Nama Siswa</td>
+                            <td class="info-sep">:</td>
+                            <td class="info-val" style="text-transform:uppercase;">{{ $siswa->nama_lengkap }}</td>
                         </tr>
                         <tr>
-                            <td style="color:#475569;">Mata Pelajaran</td>
-                            <td>:</td>
+                            <td class="info-lbl">Mata Pelajaran</td>
+                            <td class="info-sep">:</td>
                             <td class="info-val">{{ $ujian->mapel?->mata_pelajaran ?? '-' }}</td>
                             <td></td>
-                            <td style="color:#475569;">NISN / No. Induk</td>
-                            <td>:</td>
+                            <td class="info-lbl">NISN</td>
+                            <td class="info-sep">:</td>
                             <td class="info-val" style="font-family:monospace;">{{ $siswa->nisn ?: '-' }}</td>
                         </tr>
                         <tr>
-                            <td style="color:#475569;">Kelas / Ruang</td>
-                            <td>:</td>
+                            <td class="info-lbl">Kelas / Ruang</td>
+                            <td class="info-sep">:</td>
                             <td class="info-val">{{ $ujian->kelas?->nama_kelas ?? '-' }}</td>
                             <td></td>
-                            <td style="color:#475569;">Tanggal Ujian</td>
-                            <td>:</td>
+                            <td class="info-lbl">Tanggal Ujian</td>
+                            <td class="info-sep">:</td>
                             <td class="info-val">{{ $ujian->tanggal_ujian?->translatedFormat('d F Y') ?? date('d/m/Y') }}</td>
                         </tr>
                     </table>
                 </div>
 
-                {{-- PILIHAN QR CODE ATAU BARCODE DI POJOK KANAN ATAS (TIDAK DICETAK KEDUANYA) --}}
+                {{-- PILIHAN QR CODE ATAU BARCODE DI POJOK KANAN (TIDAK DICETAK KEDUANYA) --}}
                 <div class="qr-box-wrap">
                     <div class="code-view-qr" style="width:28mm; height:28mm; display:{{ $activeCodeType === 'qr' ? 'flex' : 'none' }}; align-items:center; justify-content:center; margin:0 auto;">
                         {!! $qrCodes[$siswa->id] ?? '' !!}
@@ -461,7 +597,7 @@
             <div class="instruction-box">
                 <div style="flex:1;">
                     <strong style="color:#0f172a;">PETUNJUK & TATA TERTIB:</strong>
-                    <div style="font-size:6.8pt; color:#334155; line-height:1.35; margin-top:2px; white-space:pre-line;">{{ $ujian->peraturan_efektif }}</div>
+                    <div style="font-size:6.5pt; color:#334155; line-height:1.3; margin-top:1.5px; white-space:pre-line;">{{ $ujian->peraturan_efektif }}</div>
                 </div>
                 @if($hasPgGrid)
                 <div class="instruction-samples" style="flex-shrink:0;">
@@ -523,7 +659,7 @@
             {{-- FOOTER / CATATAN KALIBRASI --}}
             <div class="ljk-footer">
                 <div>
-                    Sistem Koreksi Otomatis OMR &bull; Lembar Asli Tercetak Otomatis &bull; Pastikan 4 kotak sudut hitam tidak tertutup.
+                    Sistem Koreksi Otomatis OMR &bull; {{ $kop['nama'] }} &bull; Pastikan 4 kotak sudut hitam tidak tertutup.
                 </div>
                 <div style="text-align:right;">
                     Tanda Tangan Siswa: _____________________
@@ -538,13 +674,17 @@
         <div class="ljk-sheet ljk-sheet-essay">
             <div class="essay-back-content">
                 <div class="essay-back-header">
-                    <div>
-                        <h2>LANJUTAN JAWABAN ESSAY / URAIAN</h2>
-                        <div class="essay-back-meta">
-                            <strong>Nama:</strong> {{ $siswa->nama_lengkap }} &bull;
-                            <strong>NISN:</strong> {{ $siswa->nisn ?: '-' }} &bull;
-                            <strong>Kelas:</strong> {{ $ujian->kelas?->nama_kelas ?? '-' }} &bull;
-                            <strong>Mapel:</strong> {{ $ujian->mapel?->mata_pelajaran ?? '-' }}
+                    <div class="essay-back-brand">
+                        <img src="{{ $kop['logo_url'] }}" alt="Logo {{ $kop['nama'] }}" class="essay-back-logo">
+                        <div>
+                            <div style="font-size:7.5pt; font-weight:700; color:#475569; text-transform:uppercase;">{{ $kop['nama'] }}</div>
+                            <h2>LANJUTAN JAWABAN ESSAY / URAIAN</h2>
+                            <div class="essay-back-meta">
+                                <strong>Nama:</strong> {{ $siswa->nama_lengkap }} &bull;
+                                <strong>NISN:</strong> {{ $siswa->nisn ?: '-' }} &bull;
+                                <strong>Kelas:</strong> {{ $ujian->kelas?->nama_kelas ?? '-' }} &bull;
+                                <strong>Mapel:</strong> {{ $ujian->mapel?->mata_pelajaran ?? '-' }}
+                            </div>
                         </div>
                     </div>
                     <div style="text-align:right; font-size:8pt; font-weight:700; color:#334155;">
@@ -600,4 +740,3 @@
     </script>
 </body>
 </html>
-

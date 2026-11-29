@@ -21,10 +21,10 @@
 <style>
     .ljk-layout-grid {
         display: grid;
-        grid-template-columns: 360px 1fr;
+        grid-template-columns: 380px 1fr;
         gap: 20px;
     }
-    @media (max-width: 900px) {
+    @media (max-width: 960px) {
         .ljk-layout-grid {
             grid-template-columns: 1fr;
         }
@@ -35,6 +35,51 @@
         border-radius: 14px;
         padding: 20px;
         box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .ljk-filter-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+    .ljk-select, .ljk-search-input {
+        width: 100%;
+        padding: 8px 10px;
+        font-size: 12.5px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        color: #1e293b;
+        background: #ffffff;
+        box-sizing: border-box;
+    }
+    .ljk-select:focus, .ljk-search-input:focus {
+        outline: none;
+        border-color: #0052FF;
+        box-shadow: 0 0 0 3px rgba(0, 82, 255, 0.12);
+    }
+    .ljk-info-list {
+        margin-top: 14px;
+        border-top: 1px solid #f1f5f9;
+        padding-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 12.5px;
+    }
+    .ljk-info-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 10px;
+    }
+    .ljk-info-label {
+        color: #64748b;
+        flex-shrink: 0;
+    }
+    .ljk-info-val {
+        color: #0f172a;
+        font-weight: 600;
+        text-align: right;
     }
     .peraturan-textarea {
         width: 100%;
@@ -47,6 +92,7 @@
         border-radius: 8px;
         background: #f8fafc;
         resize: vertical;
+        box-sizing: border-box;
     }
     .peraturan-textarea:focus {
         outline: none;
@@ -54,6 +100,14 @@
         border-color: #0052FF;
     }
 </style>
+
+@php
+    $groupedUjians = $ujians->groupBy(function ($u) {
+        $kelasLabel = $u->kelas?->nama_kelas ?? 'Tanpa Kelas';
+        $lembagaTag = $u->kelas?->lembaga?->singkatan ?: ($u->kelas?->jenjang ?: '');
+        return $lembagaTag !== '' ? "Kelas {$kelasLabel} ({$lembagaTag})" : "Kelas {$kelasLabel}";
+    });
+@endphp
 
 <div>
     @if(session('success'))
@@ -67,13 +121,50 @@
         <div>
             <!-- Pilih Ujian -->
             <div class="panel-card" style="margin-bottom:20px;">
-                <h3 style="font-size:15px; font-weight:700; color:#1e293b; margin:0 0 12px;">Pilih Ujian</h3>
-                <form method="GET" action="{{ route('ujian.ljk') }}">
-                    <select name="ujian_id" onchange="this.form.submit()" style="width:100%; padding:9px 12px; font-size:13px; border:1px solid #cbd5e1; border-radius:8px; font-weight:600; color:#1e293b;">
-                        @forelse($ujians as $u)
-                            <option value="{{ $u->id }}" {{ $ujian && $ujian->id === $u->id ? 'selected' : '' }}>
-                                {{ $u->nama_ujian }} ({{ $u->kelas?->nama_kelas ?? 'Kelas -' }})
-                            </option>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                    <h3 style="font-size:15px; font-weight:700; color:#1e293b; margin:0;">Pilih Ujian</h3>
+                    <span id="ljkCountBadge" style="font-size:11.5px; font-weight:600; color:#64748b;">{{ $ujians->count() }} Ujian</span>
+                </div>
+
+                @if($ujians->isNotEmpty())
+                <div class="ljk-filter-row">
+                    <select id="ljkFilterKelas" class="ljk-select" onchange="filterLjkUjians()" aria-label="Filter Kelas">
+                        <option value="">Semua Kelas</option>
+                        @foreach(($kelasOptions ?? collect()) as $kOpt)
+                            <option value="{{ $kOpt->id }}">Kelas {{ $kOpt->nama_kelas }}</option>
+                        @endforeach
+                    </select>
+                    <select id="ljkFilterMapel" class="ljk-select" onchange="filterLjkUjians()" aria-label="Filter Mata Pelajaran">
+                        <option value="">Semua Mapel</option>
+                        @foreach(($mapelOptions ?? collect()) as $mOpt)
+                            <option value="{{ $mOpt->id }}">{{ $mOpt->mata_pelajaran }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div style="margin-bottom:10px;">
+                    <input type="text" id="ljkSearchInput" class="ljk-search-input" oninput="filterLjkUjians()" placeholder="Cari mapel, kelas, atau nama ujian...">
+                </div>
+                @endif
+
+                <form method="GET" action="{{ route('ujian.ljk') }}" id="ljkSelectForm">
+                    <select name="ujian_id" id="ljkUjianSelect" onchange="this.form.submit()" class="ljk-select" style="padding:9px 12px; font-size:13px; font-weight:600;">
+                        @forelse($groupedUjians as $groupLabel => $groupItems)
+                            <optgroup label="{{ $groupLabel }}">
+                                @foreach($groupItems as $u)
+                                    @php
+                                        $mapelNama = $u->mapel?->mata_pelajaran ?? 'Mapel -';
+                                        $kelasNama = $u->kelas?->nama_kelas ?? 'Kelas -';
+                                    @endphp
+                                    <option value="{{ $u->id }}"
+                                            data-kelas-id="{{ $u->kelas_id ?? '' }}"
+                                            data-mapel-id="{{ $u->mapel_id ?? '' }}"
+                                            data-search="{{ strtolower($mapelNama . ' ' . $u->nama_ujian . ' ' . $kelasNama . ' ' . $u->kode_ujian) }}"
+                                            {{ $ujian && $ujian->id === $u->id ? 'selected' : '' }}>
+                                        {{ $mapelNama }} — {{ $u->nama_ujian }} ({{ $kelasNama }})
+                                    </option>
+                                @endforeach
+                            </optgroup>
                         @empty
                             <option value="">Belum ada data ujian</option>
                         @endforelse
@@ -81,17 +172,38 @@
                 </form>
 
                 @if($ujian)
-                <div style="margin-top:14px; font-size:12.5px; color:#64748b; line-height:1.7; border-top:1px solid #f1f5f9; padding-top:12px;">
-                    <div><strong>Kode Ujian:</strong> <span style="font-family:monospace; color:#0052FF;">{{ $ujian->kode_ujian }}</span></div>
-                    <div><strong>Mata Pelajaran:</strong> {{ $ujian->mapel?->mata_pelajaran ?? '-' }}</div>
-                    <div><strong>Kelas:</strong> {{ $ujian->kelas?->nama_kelas ?? '-' }}</div>
-                    <div><strong>Guru Pengampu:</strong> {{ $ujian->guru?->name ?? '-' }}</div>
-                    <div><strong>Jumlah Soal:</strong> {{ $ujian->ringkasan_soal }}@if($ujian->hasPg()) ({{ $ujian->jumlah_opsi }} Opsi)@endif</div>
+                <div class="ljk-info-list">
+                    <div class="ljk-info-row">
+                        <span class="ljk-info-label">Mata Pelajaran</span>
+                        <span class="ljk-info-val" style="color:#0052FF; font-weight:700;">{{ $ujian->mapel?->mata_pelajaran ?? '-' }}</span>
+                    </div>
+                    <div class="ljk-info-row">
+                        <span class="ljk-info-label">Kelas</span>
+                        <span class="ljk-info-val">{{ $ujian->kelas?->nama_kelas ?? '-' }}</span>
+                    </div>
+                    <div class="ljk-info-row">
+                        <span class="ljk-info-label">Kode Ujian</span>
+                        <span class="ljk-info-val" style="font-family:monospace; color:#334155;">{{ $ujian->kode_ujian }}</span>
+                    </div>
+                    <div class="ljk-info-row">
+                        <span class="ljk-info-label">Guru Pengampu</span>
+                        <span class="ljk-info-val">{{ $ujian->guru?->name ?? '-' }}</span>
+                    </div>
+                    <div class="ljk-info-row">
+                        <span class="ljk-info-label">Jumlah Soal</span>
+                        <span class="ljk-info-val">{{ $ujian->ringkasan_soal }}@if($ujian->hasPg()) ({{ $ujian->jumlah_opsi }} Opsi)@endif</span>
+                    </div>
                     @if($ujian->hasEssay())
                         @php $w = $ujian->getEffectiveWeights(); @endphp
-                        <div><strong>Bobot Nilai:</strong> PG {{ $w['pg'] }}% &bull; Essay {{ $w['essay'] }}%</div>
+                        <div class="ljk-info-row">
+                            <span class="ljk-info-label">Bobot Nilai</span>
+                            <span class="ljk-info-val">PG {{ $w['pg'] }}% &bull; Essay {{ $w['essay'] }}%</span>
+                        </div>
                     @endif
-                    <div><strong>Total Siswa:</strong> {{ $siswas->count() }} Santri/Siswa</div>
+                    <div class="ljk-info-row">
+                        <span class="ljk-info-label">Total Siswa</span>
+                        <span class="ljk-info-val">{{ $siswas->count() }} Santri/Siswa</span>
+                    </div>
                 </div>
                 @endif
             </div>
@@ -109,7 +221,7 @@
                 <form method="POST" action="{{ route('ujian.update-peraturan', $ujian->id) }}">
                     @csrf
                     <textarea name="peraturan_ujian" class="peraturan-textarea">{{ $ujian->peraturan_efektif }}</textarea>
-                    
+
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
                         <button type="button" class="btn btn-secondary" onclick="resetDefaultPeraturan()" style="font-size:12px; padding:6px 10px;">
                             Pakai Template Bawaan
@@ -128,7 +240,12 @@
             @if($ujian)
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
                 <div>
-                    <h3 style="font-size:16px; font-weight:700; color:#1e293b; margin:0;">Daftar Siswa Kelas {{ $ujian->kelas?->nama_kelas ?? '-' }}</h3>
+                    <h3 style="font-size:16px; font-weight:700; color:#1e293b; margin:0;">
+                        Daftar Siswa Kelas {{ $ujian->kelas?->nama_kelas ?? '-' }}
+                        @if($ujian->mapel?->mata_pelajaran)
+                            <span style="color:#0052FF;">&bull; {{ $ujian->mapel->mata_pelajaran }}</span>
+                        @endif
+                    </h3>
                     <p style="font-size:12.5px; color:#64748b; margin:2px 0 0;">
                         Pilih jenis kode identitas (QR Code atau Barcode Garis) yang ingin dicetak pada lembar LJK.
                     </p>
@@ -224,6 +341,52 @@
         }
     }
 
+    function filterLjkUjians() {
+        const kelasVal = (document.getElementById('ljkFilterKelas')?.value || '').trim();
+        const mapelVal = (document.getElementById('ljkFilterMapel')?.value || '').trim();
+        const query = (document.getElementById('ljkSearchInput')?.value || '').trim().toLowerCase();
+        const select = document.getElementById('ljkUjianSelect');
+        if (!select) return;
+
+        let visibleCount = 0;
+        let firstVisibleOption = null;
+        let selectedStillVisible = false;
+
+        select.querySelectorAll('optgroup').forEach(group => {
+            let groupVisible = 0;
+            group.querySelectorAll('option').forEach(opt => {
+                const optKelas = opt.getAttribute('data-kelas-id') || '';
+                const optMapel = opt.getAttribute('data-mapel-id') || '';
+                const optSearch = opt.getAttribute('data-search') || '';
+
+                const matchKelas = !kelasVal || optKelas === kelasVal;
+                const matchMapel = !mapelVal || optMapel === mapelVal;
+                const matchQuery = !query || optSearch.includes(query);
+                const show = matchKelas && matchMapel && matchQuery;
+
+                opt.hidden = !show;
+                opt.disabled = !show;
+                if (show) {
+                    groupVisible++;
+                    visibleCount++;
+                    if (!firstVisibleOption) firstVisibleOption = opt;
+                    if (opt.selected) selectedStillVisible = true;
+                }
+            });
+            group.hidden = (groupVisible === 0);
+        });
+
+        const badge = document.getElementById('ljkCountBadge');
+        if (badge) {
+            badge.textContent = visibleCount + ' Ujian';
+        }
+
+        // Jika opsi terpilih tersembunyi oleh filter dan ada kecocokan, sorot opsi pertama agar mudah klik/enter
+        if (!selectedStillVisible && firstVisibleOption) {
+            firstVisibleOption.selected = true;
+        }
+    }
+
     function setLjkCodeType(type) {
         const btnQr = document.getElementById('btnModeQr');
         const btnBc = document.getElementById('btnModeBarcode');
@@ -249,4 +412,3 @@
     }
 </script>
 @endsection
-

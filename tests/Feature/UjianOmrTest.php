@@ -1811,4 +1811,88 @@ class UjianOmrTest extends TestCase
 
         @unlink($tmpDocx);
     }
+
+    public function test_halaman_ljk_menyertakan_mapel_dan_cetak_ljk_menggunakan_kop_masing_masing_lembaga(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        \Illuminate\Support\Facades\Storage::disk('public')->put('logos/smp-ljk.png', 'smp');
+        \Illuminate\Support\Facades\Storage::disk('public')->put('logos/sma-ljk.png', 'sma');
+
+        $lembagaSmp = \App\Models\Lembaga::where('kode', 'smp')->firstOrFail();
+        $lembagaSmp->update([
+            'logo'   => 'logos/smp-ljk.png',
+            'alamat' => 'Jl. SMP Al Muttaqin No. 7 Madiun',
+        ]);
+
+        $lembagaSma = \App\Models\Lembaga::where('kode', 'sma')->firstOrFail();
+        $lembagaSma->update([
+            'logo'   => 'logos/sma-ljk.png',
+            'alamat' => 'Jl. SMA Al Muttaqin No. 10 Madiun',
+        ]);
+
+        $kelasSma = Classroom::create([
+            'lembaga_id' => $lembagaSma->id,
+            'jenjang'    => 'SMA',
+            'nama_kelas' => '10A',
+            'tingkat'    => 10,
+            'urutan'     => 1,
+            'is_active'  => true,
+        ]);
+
+        $mapelSma = MataPelajaran::create([
+            'lembaga_id'     => $lembagaSma->id,
+            'kode'           => 'FIS-10',
+            'mata_pelajaran' => 'Fisika',
+        ]);
+
+        $ujianSmp = Ujian::create([
+            'kode_ujian'    => 'UJN-SMP-LJK1',
+            'nama_ujian'    => 'PAS Semester 1',
+            'kelas_id'      => $this->kelas->id,
+            'mapel_id'      => $this->mapel->id,
+            'guru_id'       => $this->admin->id,
+            'jumlah_soal'   => 20,
+            'jumlah_opsi'   => 4,
+            'bobot_benar'   => 1,
+            'tanggal_ujian' => now()->toDateString(),
+            'status'        => 'aktif',
+        ]);
+
+        $ujianSma = Ujian::create([
+            'kode_ujian'    => 'UJN-SMA-LJK1',
+            'nama_ujian'    => 'PAS Semester 1',
+            'kelas_id'      => $kelasSma->id,
+            'mapel_id'      => $mapelSma->id,
+            'guru_id'       => $this->admin->id,
+            'jumlah_soal'   => 20,
+            'jumlah_opsi'   => 4,
+            'bobot_benar'   => 1,
+            'tanggal_ujian' => now()->toDateString(),
+            'status'        => 'aktif',
+        ]);
+
+        // 1. Halaman Pilih LJK menampilkan nama mata pelajaran pada dropdown & filter cepat
+        $ljkRes = $this->actingAs($this->admin)->get(route('ujian.ljk', ['ujian_id' => $ujianSmp->id]));
+        $ljkRes->assertStatus(200);
+        $ljkRes->assertSee('Matematika — PAS Semester 1 (7A)');
+        $ljkRes->assertSee('Fisika — PAS Semester 1 (10A)');
+        $ljkRes->assertSee('ljkFilterKelas', false);
+        $ljkRes->assertSee('ljkFilterMapel', false);
+
+        // 2. Cetak LJK SMP menampilkan KOP resmi SMP (logo SMP, nama SMP, alamat SMP)
+        $cetakSmp = $this->actingAs($this->admin)->get(route('ujian.cetak-ljk', $ujianSmp->id));
+        $cetakSmp->assertStatus(200);
+        $cetakSmp->assertSee($lembagaSmp->fresh()->logo_url, false);
+        $cetakSmp->assertSee('SEKOLAH MENENGAH PERTAMA AL MUTTAQIN');
+        $cetakSmp->assertSee('Jl. SMP Al Muttaqin No. 7 Madiun');
+        $cetakSmp->assertDontSee($lembagaSma->fresh()->logo_url, false);
+
+        // 3. Cetak LJK SMA menampilkan KOP resmi SMA (logo SMA, nama SMA, alamat SMA)
+        $cetakSma = $this->actingAs($this->admin)->get(route('ujian.cetak-ljk', $ujianSma->id));
+        $cetakSma->assertStatus(200);
+        $cetakSma->assertSee($lembagaSma->fresh()->logo_url, false);
+        $cetakSma->assertSee('SEKOLAH MENENGAH ATAS AL MUTTAQIN');
+        $cetakSma->assertSee('Jl. SMA Al Muttaqin No. 10 Madiun');
+        $cetakSma->assertDontSee($lembagaSmp->fresh()->logo_url, false);
+    }
 }

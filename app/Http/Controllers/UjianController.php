@@ -1415,10 +1415,19 @@ class UjianController extends Controller
     public function ljkIndex(Request $request)
     {
         $scoped = $this->scopedFormal();
-        $ujians = Ujian::with(['mapel', 'kelas', 'guru'])
+        $ujians = Ujian::with(['mapel', 'kelas.lembaga', 'guru'])
             ->forLembaga($scoped)
-            ->latest('tanggal_ujian')
-            ->get();
+            ->get()
+            ->sortBy(function (Ujian $u) {
+                $tingkat = str_pad((string) ($u->kelas?->tingkat ?? 99), 2, '0', STR_PAD_LEFT);
+                $urutan = str_pad((string) ($u->kelas?->urutan ?? 99), 2, '0', STR_PAD_LEFT);
+                $kelasNama = strtolower(trim((string) ($u->kelas?->nama_kelas ?? 'zzz')));
+                $mapelNama = strtolower(trim((string) ($u->mapel?->mata_pelajaran ?? 'zzz')));
+                $ujianNama = strtolower(trim((string) $u->nama_ujian));
+
+                return "{$tingkat}_{$urutan}_{$kelasNama}_{$mapelNama}_{$ujianNama}";
+            })
+            ->values();
 
         $selectedUjianId = $request->input('ujian_id') ?: ($ujians->first()?->id ?? null);
         $ujian = $selectedUjianId ? $ujians->firstWhere('id', (int) $selectedUjianId) : null;
@@ -1428,7 +1437,18 @@ class UjianController extends Controller
             $siswas = $this->getSiswasForKelas($ujian->kelas, $scoped);
         }
 
-        return view('ujian.ljk-index', compact('ujians', 'ujian', 'siswas'));
+        // Opsi filter cepat kelas & mapel agar admin mudah mencari LJK saat jumlah ujian banyak
+        $kelasOptions = $ujians->map(fn ($u) => $u->kelas)
+            ->filter()
+            ->unique('id')
+            ->values();
+        $mapelOptions = $ujians->map(fn ($u) => $u->mapel)
+            ->filter()
+            ->unique('id')
+            ->sortBy(fn ($m) => strtolower((string) $m->mata_pelajaran))
+            ->values();
+
+        return view('ujian.ljk-index', compact('ujians', 'ujian', 'siswas', 'kelasOptions', 'mapelOptions'));
     }
 
     /**
@@ -1455,7 +1475,13 @@ class UjianController extends Controller
     {
         $this->ensureUjianInRoom($ujian);
         $scoped = $this->scopedFormal();
-        $ujian->load(['mapel', 'kelas', 'guru']);
+        $ujian->load(['mapel', 'kelas.lembaga', 'guru']);
+
+        $lembagaLjk = $ujian->kelas
+            ? $this->resolveLembagaForKelas($ujian->kelas, $scoped)
+            : ($ujian->lembaga_id ? Lembaga::find($ujian->lembaga_id) : $scoped);
+        $kopJenjang = $lembagaLjk?->jenjang_key ?? $ujian->kelas?->jenjang ?? $scoped?->jenjang_key ?? 'yayasan';
+        $kop = Lembaga::kopForJenjang($kopJenjang);
 
         if ($ujian->kelas_id && $ujian->kelas) {
             $siswas = $this->getSiswasForKelas($ujian->kelas, $scoped);
@@ -1505,7 +1531,7 @@ class UjianController extends Controller
             (int) ($ujian->jumlah_soal_essay ?? 0)
         );
 
-        return view('ujian.cetak-ljk', compact('ujian', 'siswas', 'qrCodes', 'barcodes', 'tipeKode', 'bubbleCoords', 'essayLayout'));
+        return view('ujian.cetak-ljk', compact('ujian', 'siswas', 'qrCodes', 'barcodes', 'tipeKode', 'bubbleCoords', 'essayLayout', 'kop'));
     }
 
     // =========================================================================
