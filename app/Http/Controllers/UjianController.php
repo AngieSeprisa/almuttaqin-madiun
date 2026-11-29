@@ -1431,13 +1431,8 @@ class UjianController extends Controller
             })
             ->values();
 
-        $selectedUjianId = $request->input('ujian_id') ?: ($ujians->first()?->id ?? null);
-        $ujian = $selectedUjianId ? $ujians->firstWhere('id', (int) $selectedUjianId) : null;
-
-        $siswas = collect();
-        if ($ujian && $ujian->kelas) {
-            $siswas = $this->getSiswasForKelas($ujian->kelas, $scoped);
-        }
+        $filterKelasId = $request->filled('filter_kelas_id') ? (int) $request->input('filter_kelas_id') : null;
+        $filterMapelId = $request->filled('filter_mapel_id') ? (int) $request->input('filter_mapel_id') : null;
 
         // Opsi filter cepat kelas & mapel agar admin mudah mencari LJK saat jumlah ujian banyak
         $kelasOptions = $ujians->map(fn ($u) => $u->kelas)
@@ -1450,7 +1445,38 @@ class UjianController extends Controller
             ->sortBy(fn ($m) => strtolower((string) $m->mata_pelajaran))
             ->values();
 
-        return view('ujian.ljk-index', compact('ujians', 'ujian', 'siswas', 'kelasOptions', 'mapelOptions'));
+        $filteredUjians = $ujians->filter(function (Ujian $u) use ($filterKelasId, $filterMapelId) {
+            if ($filterKelasId && (int) $u->kelas_id !== $filterKelasId) {
+                return false;
+            }
+            if ($filterMapelId && (int) $u->mapel_id !== $filterMapelId) {
+                return false;
+            }
+
+            return true;
+        })->values();
+
+        $selectedUjianId = $request->input('ujian_id');
+        $ujian = $selectedUjianId ? $filteredUjians->firstWhere('id', (int) $selectedUjianId) : null;
+        if (!$ujian) {
+            $ujian = $filteredUjians->first();
+        }
+
+        $siswas = collect();
+        if ($ujian && $ujian->kelas) {
+            $siswas = $this->getSiswasForKelas($ujian->kelas, $scoped);
+        }
+
+        return view('ujian.ljk-index', [
+            'ujians'        => $filteredUjians,
+            'allUjiansCount'=> $ujians->count(),
+            'ujian'         => $ujian,
+            'siswas'        => $siswas,
+            'kelasOptions'  => $kelasOptions,
+            'mapelOptions'  => $mapelOptions,
+            'filterKelasId' => $filterKelasId,
+            'filterMapelId' => $filterMapelId,
+        ]);
     }
 
     /**
@@ -1721,12 +1747,29 @@ class UjianController extends Controller
             })
             ->values();
 
-        $selectedUjianId = $request->input('ujian_id') ?: ($ujians->first()?->id ?? null);
-        $ujian = $selectedUjianId ? $ujians->firstWhere('id', (int) $selectedUjianId) : null;
-        $activeTab = $request->input('tab') === 'berita_acara' ? 'berita_acara' : 'daftar_hadir';
+        $filterKelasId = $request->filled('filter_kelas_id') ? (int) $request->input('filter_kelas_id') : null;
+        $filterMapelId = $request->filled('filter_mapel_id') ? (int) $request->input('filter_mapel_id') : null;
 
         $kelasOptions = $ujians->map(fn ($u) => $u->kelas)->filter()->unique('id')->values();
         $mapelOptions = $ujians->map(fn ($u) => $u->mapel)->filter()->unique('id')->sortBy(fn ($m) => strtolower((string) $m->mata_pelajaran))->values();
+
+        $filteredUjians = $ujians->filter(function (Ujian $u) use ($filterKelasId, $filterMapelId) {
+            if ($filterKelasId && (int) $u->kelas_id !== $filterKelasId) {
+                return false;
+            }
+            if ($filterMapelId && (int) $u->mapel_id !== $filterMapelId) {
+                return false;
+            }
+
+            return true;
+        })->values();
+
+        $selectedUjianId = $request->input('ujian_id');
+        $ujian = $selectedUjianId ? $filteredUjians->firstWhere('id', (int) $selectedUjianId) : null;
+        if (!$ujian) {
+            $ujian = $filteredUjians->first();
+        }
+        $activeTab = $request->input('tab') === 'berita_acara' ? 'berita_acara' : 'daftar_hadir';
 
         $sesiJams = UjianSesiJam::active()
             ->forLembaga($scoped)
@@ -1755,7 +1798,18 @@ class UjianController extends Controller
             ];
 
         return view('ujian.berita-acara', array_merge(
-            compact('ujians', 'ujian', 'activeTab', 'kelasOptions', 'mapelOptions', 'sesiJams', 'gurus'),
+            [
+                'ujians'        => $filteredUjians,
+                'allUjians'     => $ujians,
+                'ujian'         => $ujian,
+                'activeTab'     => $activeTab,
+                'kelasOptions'  => $kelasOptions,
+                'mapelOptions'  => $mapelOptions,
+                'filterKelasId' => $filterKelasId,
+                'filterMapelId' => $filterMapelId,
+                'sesiJams'      => $sesiJams,
+                'gurus'         => $gurus,
+            ],
             $ctx
         ));
     }

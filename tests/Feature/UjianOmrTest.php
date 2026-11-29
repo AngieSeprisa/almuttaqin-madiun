@@ -1879,6 +1879,28 @@ class UjianOmrTest extends TestCase
         $ljkRes->assertSee('ljkFilterKelas', false);
         $ljkRes->assertSee('ljkFilterMapel', false);
 
+        // 1b. Filter Kelas + Mapel otomatis sinkron berpindah ke ujian SMA (10A • Fisika) tanpa butuh ujian_id
+        $filteredLjkRes = $this->actingAs($this->admin)->get(route('ujian.ljk', [
+            'filter_kelas_id' => $kelasSma->id,
+            'filter_mapel_id' => $mapelSma->id,
+        ]));
+        $filteredLjkRes->assertStatus(200);
+        $filteredLjkRes->assertSee('Daftar Siswa Kelas 10A');
+        $filteredLjkRes->assertSee('Fisika — PAS Semester 1 (10A)');
+        $filteredLjkRes->assertSee('UJN-SMA-LJK1');
+        $filteredLjkRes->assertSee('Reset');
+        $filteredLjkRes->assertDontSee('Daftar Siswa Kelas 7A');
+        $filteredLjkRes->assertDontSee('Matematika — PAS Semester 1 (7A)');
+
+        // 1c. Jika filter tidak cocok dengan ujian mana pun, tampilkan info kosong & tombol Reset Filter
+        $emptyFilterRes = $this->actingAs($this->admin)->get(route('ujian.ljk', [
+            'filter_kelas_id' => $kelasSma->id,
+            'filter_mapel_id' => $this->mapel->id,
+        ]));
+        $emptyFilterRes->assertStatus(200);
+        $emptyFilterRes->assertSee('Tidak ada ujian yang cocok dengan filter yang dipilih.');
+        $emptyFilterRes->assertSee('Reset Filter');
+
         // 2. Cetak LJK SMP menampilkan KOP resmi SMP (logo SMP, nama SMP, alamat SMP)
         $cetakSmp = $this->actingAs($this->admin)->get(route('ujian.cetak-ljk', $ujianSmp->id));
         $cetakSmp->assertStatus(200);
@@ -1954,6 +1976,16 @@ class UjianOmrTest extends TestCase
         $pageRes->assertSee('Ahmad Santri Uji');
         $pageRes->assertSee('Bima Sakti');
         $pageRes->assertSee('Cahya Pratama');
+
+        // 2b. Filter server-side kelas & mapel langsung menampilkan ujian yang cocok
+        $filteredBaRes = $this->actingAs($this->admin)->get(route('ujian.berita-acara', [
+            'filter_kelas_id' => $this->kelas->id,
+            'filter_mapel_id' => $this->mapel->id,
+        ]));
+        $filteredBaRes->assertStatus(200);
+        $filteredBaRes->assertSee('Matematika — PAS Ganjil 2026 (7A)');
+        $filteredBaRes->assertSee('Ahmad Santri Uji');
+        $filteredBaRes->assertSee('Reset');
 
         // 3. Simpan Daftar Hadir: 2 hadir, 1 sakit (Cahya Pratama)
         $saveDhRes = $this->actingAs($this->admin)->post(route('ujian.daftar-hadir.save', $ujian->id), [

@@ -121,34 +121,44 @@
         <div>
             <!-- Pilih Ujian -->
             <div class="panel-card" style="margin-bottom:20px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px;">
                     <h3 style="font-size:15px; font-weight:700; color:#1e293b; margin:0;">Pilih Ujian</h3>
-                    <span id="ljkCountBadge" style="font-size:11.5px; font-weight:600; color:#64748b;">{{ $ujians->count() }} Ujian</span>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        @if(!empty($filterKelasId) || !empty($filterMapelId))
+                            <a href="{{ route('ujian.ljk') }}" style="font-size:11.5px; font-weight:700; color:#dc2626; text-decoration:none;">Reset</a>
+                        @endif
+                        <span id="ljkCountBadge" style="font-size:11.5px; font-weight:600; color:#64748b;">{{ $ujians->count() }} Ujian</span>
+                    </div>
                 </div>
-
-                @if($ujians->isNotEmpty())
-                <div class="ljk-filter-row">
-                    <select id="ljkFilterKelas" class="ljk-select" onchange="filterLjkUjians()" aria-label="Filter Kelas">
-                        <option value="">Semua Kelas</option>
-                        @foreach(($kelasOptions ?? collect()) as $kOpt)
-                            <option value="{{ $kOpt->id }}">Kelas {{ $kOpt->nama_kelas }}</option>
-                        @endforeach
-                    </select>
-                    <select id="ljkFilterMapel" class="ljk-select" onchange="filterLjkUjians()" aria-label="Filter Mata Pelajaran">
-                        <option value="">Semua Mapel</option>
-                        @foreach(($mapelOptions ?? collect()) as $mOpt)
-                            <option value="{{ $mOpt->id }}">{{ $mOpt->mata_pelajaran }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div style="margin-bottom:10px;">
-                    <input type="text" id="ljkSearchInput" class="ljk-search-input" oninput="filterLjkUjians()" placeholder="Cari mapel, kelas, atau nama ujian...">
-                </div>
-                @endif
 
                 <form method="GET" action="{{ route('ujian.ljk') }}" id="ljkSelectForm">
-                    <select name="ujian_id" id="ljkUjianSelect" onchange="this.form.submit()" class="ljk-select" style="padding:9px 12px; font-size:13px; font-weight:600;">
+                    @if(($allUjiansCount ?? $ujians->count()) > 0)
+                    <div class="ljk-filter-row">
+                        <select name="filter_kelas_id" id="ljkFilterKelas" class="ljk-select" onchange="onLjkFilterChanged()" aria-label="Filter Kelas">
+                            <option value="">Semua Kelas</option>
+                            @foreach(($kelasOptions ?? collect()) as $kOpt)
+                                <option value="{{ $kOpt->id }}" {{ (int) ($filterKelasId ?? 0) === (int) $kOpt->id ? 'selected' : '' }}>
+                                    Kelas {{ $kOpt->nama_kelas }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <select name="filter_mapel_id" id="ljkFilterMapel" class="ljk-select" onchange="onLjkFilterChanged()" aria-label="Filter Mata Pelajaran">
+                            <option value="">Semua Mapel</option>
+                            @foreach(($mapelOptions ?? collect()) as $mOpt)
+                                <option value="{{ $mOpt->id }}" {{ (int) ($filterMapelId ?? 0) === (int) $mOpt->id ? 'selected' : '' }}>
+                                    {{ $mOpt->mata_pelajaran }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div style="margin-bottom:10px;">
+                        <input type="text" id="ljkSearchInput" class="ljk-search-input" oninput="filterLjkUjians()" onkeydown="onLjkSearchKeydown(event)" placeholder="Cari mapel, kelas, atau nama ujian...">
+                    </div>
+                    @endif
+
+                    <select name="ujian_id" id="ljkUjianSelect" onchange="if(this.value) this.form.submit();" class="ljk-select" style="padding:9px 12px; font-size:13px; font-weight:600;">
+                        <option value="" id="ljkSearchPlaceholder" hidden disabled>-- Pilih ujian hasil pencarian --</option>
                         @forelse($groupedUjians as $groupLabel => $groupItems)
                             <optgroup label="{{ $groupLabel }}">
                                 @foreach($groupItems as $u)
@@ -157,8 +167,6 @@
                                         $kelasNama = $u->kelas?->nama_kelas ?? 'Kelas -';
                                     @endphp
                                     <option value="{{ $u->id }}"
-                                            data-kelas-id="{{ $u->kelas_id ?? '' }}"
-                                            data-mapel-id="{{ $u->mapel_id ?? '' }}"
                                             data-search="{{ strtolower($mapelNama . ' ' . $u->nama_ujian . ' ' . $kelasNama . ' ' . $u->kode_ujian) }}"
                                             {{ $ujian && $ujian->id === $u->id ? 'selected' : '' }}>
                                         {{ $mapelNama }} — {{ $u->nama_ujian }} ({{ $kelasNama }})
@@ -166,7 +174,7 @@
                                 @endforeach
                             </optgroup>
                         @empty
-                            <option value="">Belum ada data ujian</option>
+                            <option value="">Tidak ada ujian yang cocok dengan filter</option>
                         @endforelse
                     </select>
                 </form>
@@ -320,8 +328,14 @@
                 </div>
             </div>
             @else
-            <div style="text-align:center; padding:50px; color:#94a3b8;">
-                Silakan pilih ujian terlebih dahulu pada panel sebelah kiri.
+            <div style="text-align:center; padding:50px 20px; color:#64748b;">
+                @if(!empty($filterKelasId) || !empty($filterMapelId))
+                    <div style="font-weight:700; color:#334155; margin-bottom:6px;">Tidak ada ujian yang cocok dengan filter yang dipilih.</div>
+                    <div style="font-size:13px; margin-bottom:14px;">Silakan ubah pilihan kelas/mapel atau reset filter untuk melihat semua ujian.</div>
+                    <a href="{{ route('ujian.ljk') }}" class="btn btn-secondary" style="font-size:12.5px; padding:7px 14px; text-decoration:none;">Reset Filter</a>
+                @else
+                    Silakan pilih ujian terlebih dahulu pada panel sebelah kiri.
+                @endif
             </div>
             @endif
         </div>
@@ -341,36 +355,43 @@
         }
     }
 
+    function onLjkFilterChanged() {
+        const select = document.getElementById('ljkUjianSelect');
+        if (select) {
+            // Kosongkan ujian_id agar server otomatis memilih ujian pertama yang sesuai dengan filter kelas/mapel baru
+            select.disabled = true;
+        }
+        document.getElementById('ljkSelectForm')?.submit();
+    }
+
+    const activeLjkUjianId = @json($ujian?->id ? (string) $ujian->id : '');
+
     function filterLjkUjians() {
-        const kelasVal = (document.getElementById('ljkFilterKelas')?.value || '').trim();
-        const mapelVal = (document.getElementById('ljkFilterMapel')?.value || '').trim();
         const query = (document.getElementById('ljkSearchInput')?.value || '').trim().toLowerCase();
         const select = document.getElementById('ljkUjianSelect');
+        const placeholder = document.getElementById('ljkSearchPlaceholder');
         if (!select) return;
 
         let visibleCount = 0;
-        let firstVisibleOption = null;
         let selectedStillVisible = false;
 
         select.querySelectorAll('optgroup').forEach(group => {
             let groupVisible = 0;
             group.querySelectorAll('option').forEach(opt => {
-                const optKelas = opt.getAttribute('data-kelas-id') || '';
-                const optMapel = opt.getAttribute('data-mapel-id') || '';
                 const optSearch = opt.getAttribute('data-search') || '';
-
-                const matchKelas = !kelasVal || optKelas === kelasVal;
-                const matchMapel = !mapelVal || optMapel === mapelVal;
-                const matchQuery = !query || optSearch.includes(query);
-                const show = matchKelas && matchMapel && matchQuery;
+                const show = !query || optSearch.includes(query);
 
                 opt.hidden = !show;
                 opt.disabled = !show;
                 if (show) {
                     groupVisible++;
                     visibleCount++;
-                    if (!firstVisibleOption) firstVisibleOption = opt;
-                    if (opt.selected) selectedStillVisible = true;
+                    if (opt.value === activeLjkUjianId && activeLjkUjianId !== '') {
+                        if (query === '') opt.selected = true;
+                        if (opt.selected) selectedStillVisible = true;
+                    } else if (opt.selected) {
+                        selectedStillVisible = true;
+                    }
                 }
             });
             group.hidden = (groupVisible === 0);
@@ -381,9 +402,29 @@
             badge.textContent = visibleCount + ' Ujian';
         }
 
-        // Jika opsi terpilih tersembunyi oleh filter dan ada kecocokan, sorot opsi pertama agar mudah klik/enter
-        if (!selectedStillVisible && firstVisibleOption) {
-            firstVisibleOption.selected = true;
+        // Gunakan placeholder agar bahkan 1 hasil pencarian tetap memicu onchange saat dipilih
+        if (placeholder) {
+            if (!selectedStillVisible && query !== '') {
+                placeholder.hidden = false;
+                placeholder.textContent = visibleCount > 0
+                    ? `-- Pilih (${visibleCount} ujian cocok) --`
+                    : '-- Tidak ada ujian cocok --';
+                placeholder.selected = true;
+            } else {
+                placeholder.hidden = true;
+            }
+        }
+    }
+
+    function onLjkSearchKeydown(e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const select = document.getElementById('ljkUjianSelect');
+        if (!select) return;
+        const firstVisible = Array.from(select.querySelectorAll('optgroup option')).find(o => !o.hidden && !o.disabled && o.value);
+        if (firstVisible) {
+            firstVisible.selected = true;
+            document.getElementById('ljkSelectForm')?.submit();
         }
     }
 

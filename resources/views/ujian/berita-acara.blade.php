@@ -692,34 +692,44 @@
         {{-- DESKTOP SIDEBAR: PEMILIH UJIAN & RINGKASAN --}}
         <div class="ba-desktop-sidebar">
             <div class="ba-panel">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
                     <h3 style="font-size:15px; font-weight:700; color:#0f172a; margin:0;">Pilih Ujian</h3>
-                    <span id="baCountBadge" style="font-size:11.5px; font-weight:600; color:#64748b;">{{ $ujians->count() }} Ujian</span>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        @if(!empty($filterKelasId) || !empty($filterMapelId))
+                            <a href="{{ route('ujian.berita-acara', ['tab' => $activeTab]) }}" style="font-size:11.5px; font-weight:700; color:#dc2626; text-decoration:none;">Reset</a>
+                        @endif
+                        <span id="baCountBadge" style="font-size:11.5px; font-weight:600; color:#64748b;">{{ $ujians->count() }} Ujian</span>
+                    </div>
                 </div>
-
-                @if($ujians->isNotEmpty())
-                <div class="ba-filter-grid">
-                    <select id="baFilterKelas" class="ba-select" onchange="filterBaUjians()" aria-label="Filter Kelas">
-                        <option value="">Semua Kelas</option>
-                        @foreach($kelasOptions as $kOpt)
-                            <option value="{{ $kOpt->id }}">Kelas {{ $kOpt->nama_kelas }}</option>
-                        @endforeach
-                    </select>
-                    <select id="baFilterMapel" class="ba-select" onchange="filterBaUjians()" aria-label="Filter Mapel">
-                        <option value="">Semua Mapel</option>
-                        @foreach($mapelOptions as $mOpt)
-                            <option value="{{ $mOpt->id }}">{{ $mOpt->mata_pelajaran }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div style="margin-bottom:10px;">
-                    <input type="text" id="baSearchUjian" class="ba-input" oninput="filterBaUjians()" placeholder="Cari mapel, kelas, atau nama ujian...">
-                </div>
-                @endif
 
                 <form method="GET" action="{{ route('ujian.berita-acara') }}" id="baSelectForm">
                     <input type="hidden" name="tab" id="baSelectTabHidden" value="{{ $activeTab }}">
-                    <select name="ujian_id" id="baUjianSelect" onchange="this.form.submit()" class="ba-select" style="font-weight:600;">
+                    @if(($allUjians ?? $ujians)->isNotEmpty())
+                    <div class="ba-filter-grid">
+                        <select name="filter_kelas_id" id="baFilterKelas" class="ba-select" onchange="onBaFilterChanged()" aria-label="Filter Kelas">
+                            <option value="">Semua Kelas</option>
+                            @foreach($kelasOptions as $kOpt)
+                                <option value="{{ $kOpt->id }}" {{ (int) ($filterKelasId ?? 0) === (int) $kOpt->id ? 'selected' : '' }}>
+                                    Kelas {{ $kOpt->nama_kelas }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <select name="filter_mapel_id" id="baFilterMapel" class="ba-select" onchange="onBaFilterChanged()" aria-label="Filter Mapel">
+                            <option value="">Semua Mapel</option>
+                            @foreach($mapelOptions as $mOpt)
+                                <option value="{{ $mOpt->id }}" {{ (int) ($filterMapelId ?? 0) === (int) $mOpt->id ? 'selected' : '' }}>
+                                    {{ $mOpt->mata_pelajaran }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div style="margin-bottom:10px;">
+                        <input type="text" id="baSearchUjian" class="ba-input" oninput="filterBaUjians()" onkeydown="onBaSearchKeydown(event)" placeholder="Cari mapel, kelas, atau nama ujian...">
+                    </div>
+                    @endif
+
+                    <select name="ujian_id" id="baUjianSelect" onchange="if(this.value) this.form.submit();" class="ba-select" style="font-weight:600;">
+                        <option value="" id="baSearchPlaceholder" hidden disabled>-- Pilih ujian hasil pencarian --</option>
                         @forelse($groupedUjians as $groupLabel => $groupItems)
                             <optgroup label="{{ $groupLabel }}">
                                 @foreach($groupItems as $u)
@@ -728,8 +738,6 @@
                                         $kNama = $u->kelas?->nama_kelas ?? 'Kelas -';
                                     @endphp
                                     <option value="{{ $u->id }}"
-                                            data-kelas-id="{{ $u->kelas_id ?? '' }}"
-                                            data-mapel-id="{{ $u->mapel_id ?? '' }}"
                                             data-search="{{ strtolower($mNama . ' ' . $u->nama_ujian . ' ' . $kNama . ' ' . $u->kode_ujian) }}"
                                             {{ $ujian && $ujian->id === $u->id ? 'selected' : '' }}>
                                         {{ $mNama }} — {{ $u->nama_ujian }} ({{ $kNama }})
@@ -737,7 +745,7 @@
                                 @endforeach
                             </optgroup>
                         @empty
-                            <option value="">Belum ada data ujian</option>
+                            <option value="">Tidak ada ujian yang cocok dengan filter</option>
                         @endforelse
                     </select>
                 </form>
@@ -1026,7 +1034,13 @@
             </div>
             @else
             <div style="text-align:center; padding:48px 20px; color:#64748b;">
-                Belum ada data ujian yang tersedia. Silakan buat ujian terlebih dahulu pada menu <strong>Soal Ujian</strong>.
+                @if(!empty($filterKelasId) || !empty($filterMapelId))
+                    <div style="font-weight:700; color:#334155; margin-bottom:6px;">Tidak ada ujian yang cocok dengan filter yang dipilih.</div>
+                    <div style="font-size:13px; margin-bottom:14px;">Silakan ubah pilihan kelas/mapel atau reset filter untuk melihat semua ujian.</div>
+                    <a href="{{ route('ujian.berita-acara', ['tab' => $activeTab]) }}" class="btn btn-secondary" style="font-size:12.5px; padding:7px 14px; text-decoration:none;">Reset Filter</a>
+                @else
+                    Belum ada data ujian yang tersedia. Silakan buat ujian terlebih dahulu pada menu <strong>Soal Ujian</strong>.
+                @endif
             </div>
             @endif
         </div>
@@ -1078,7 +1092,7 @@
     </div>
     <input type="text" id="mobSearchExam" class="ba-input" oninput="filterMobileExamList()" placeholder="Cari mapel atau kelas..." style="margin-bottom:12px;">
     <div id="mobExamList">
-        @foreach($ujians as $u)
+        @foreach(($allUjians ?? $ujians) as $u)
             @php
                 $mNama = $u->mapel?->mata_pelajaran ?? 'Mapel -';
                 $kNama = $u->kelas?->nama_kelas ?? 'Kelas -';
@@ -1214,30 +1228,38 @@
         });
     }
 
+    function onBaFilterChanged() {
+        const sel = document.getElementById('baUjianSelect');
+        if (sel) sel.disabled = true;
+        document.getElementById('baSelectForm')?.submit();
+    }
+
+    const activeBaUjianId = @json($ujian?->id ? (string) $ujian->id : '');
+
     function filterBaUjians() {
-        const kVal = (document.getElementById('baFilterKelas')?.value || '').trim();
-        const mVal = (document.getElementById('baFilterMapel')?.value || '').trim();
         const q = (document.getElementById('baSearchUjian')?.value || '').trim().toLowerCase();
         const sel = document.getElementById('baUjianSelect');
+        const placeholder = document.getElementById('baSearchPlaceholder');
         if (!sel) return;
 
         let visible = 0;
-        let firstOpt = null;
         let selVisible = false;
 
         sel.querySelectorAll('optgroup').forEach(g => {
             let gCount = 0;
             g.querySelectorAll('option').forEach(o => {
-                const ok = (!kVal || o.getAttribute('data-kelas-id') === kVal)
-                    && (!mVal || o.getAttribute('data-mapel-id') === mVal)
-                    && (!q || (o.getAttribute('data-search') || '').includes(q));
+                const ok = !q || (o.getAttribute('data-search') || '').includes(q);
                 o.hidden = !ok;
                 o.disabled = !ok;
                 if (ok) {
                     gCount++;
                     visible++;
-                    if (!firstOpt) firstOpt = o;
-                    if (o.selected) selVisible = true;
+                    if (o.value === activeBaUjianId && activeBaUjianId !== '') {
+                        if (q === '') o.selected = true;
+                        if (o.selected) selVisible = true;
+                    } else if (o.selected) {
+                        selVisible = true;
+                    }
                 }
             });
             g.hidden = (gCount === 0);
@@ -1245,7 +1267,30 @@
 
         const badge = document.getElementById('baCountBadge');
         if (badge) badge.textContent = visible + ' Ujian';
-        if (!selVisible && firstOpt) firstOpt.selected = true;
+
+        if (placeholder) {
+            if (!selVisible && q !== '') {
+                placeholder.hidden = false;
+                placeholder.textContent = visible > 0
+                    ? `-- Pilih (${visible} ujian cocok) --`
+                    : '-- Tidak ada ujian cocok --';
+                placeholder.selected = true;
+            } else {
+                placeholder.hidden = true;
+            }
+        }
+    }
+
+    function onBaSearchKeydown(e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const sel = document.getElementById('baUjianSelect');
+        if (!sel) return;
+        const firstVisible = Array.from(sel.querySelectorAll('optgroup option')).find(o => !o.hidden && !o.disabled && o.value);
+        if (firstVisible) {
+            firstVisible.selected = true;
+            document.getElementById('baSelectForm')?.submit();
+        }
     }
 
     function filterMobileExamList() {
