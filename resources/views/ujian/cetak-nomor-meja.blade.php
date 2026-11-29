@@ -93,51 +93,51 @@
             border-bottom: 1.5px solid #0f172a;
             padding-bottom: 2.2mm;
             display: flex;
+            flex-direction: column;
             align-items: center;
-            gap: 2.8mm;
+            justify-content: center;
+            text-align: center;
+            gap: 0.8mm;
+        }
+        .meja-head-brand {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2.6mm;
+            max-width: 100%;
         }
         .meja-logo-wrap {
-            width: 10.5mm;
-            height: 10.5mm;
+            width: 10mm;
+            height: 10mm;
             flex-shrink: 0;
             display: flex;
             align-items: center;
             justify-content: center;
         }
         .meja-logo {
-            max-width: 10.5mm;
-            max-height: 10.5mm;
+            max-width: 10mm;
+            max-height: 10mm;
             width: auto;
             height: auto;
             object-fit: contain;
             display: block;
         }
-        .meja-head-text {
-            flex: 1;
-            min-width: 0;
-            text-align: left;
-        }
         .meja-lembaga {
-            font-size: 7.5pt;
-            font-weight: 700;
-            letter-spacing: 0.03em;
-            color: #334155;
-            text-transform: uppercase;
-            line-height: 1.2;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-        .meja-judul {
-            font-size: 9pt;
+            font-size: 10pt;
             font-weight: 800;
+            letter-spacing: 0.03em;
             color: #0f172a;
             text-transform: uppercase;
-            margin-top: 0.6mm;
+            line-height: 1.2;
+            text-align: center;
+        }
+        .meja-judul {
+            font-size: 8pt;
+            font-weight: 700;
+            color: #334155;
+            text-transform: uppercase;
             line-height: 1.15;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            text-align: center;
         }
         .meja-number-wrap {
             text-align: center;
@@ -151,7 +151,7 @@
             text-transform: uppercase;
         }
         .meja-number-val {
-            font-size: 29pt;
+            font-size: 30pt;
             font-weight: 900;
             line-height: 1.05;
             color: #0f172a;
@@ -164,7 +164,7 @@
             text-align: center;
         }
         .meja-student-name {
-            font-size: 10.2pt;
+            font-size: 10.5pt;
             font-weight: 800;
             color: #0f172a;
             text-transform: uppercase;
@@ -173,13 +173,14 @@
             text-overflow: ellipsis;
             white-space: nowrap;
         }
-        .meja-student-meta {
-            margin-top: 1.2mm;
-            font-size: 7.8pt;
+        .meja-student-nisn {
+            margin-top: 1mm;
+            font-size: 9pt;
+            font-weight: 600;
             color: #334155;
-            display: flex;
-            justify-content: space-between;
-            gap: 6px;
+            letter-spacing: 0.04em;
+            min-height: 11pt;
+            line-height: 1.2;
         }
     </style>
 </head>
@@ -215,16 +216,19 @@
                         @php
                             $nomorUrut = ($pageIdx * 8) + $itemIdx + 1;
                             $nomorMeja = ($awalan !== '' ? $awalan : '') . str_pad((string) $nomorUrut, 2, '0', STR_PAD_LEFT);
+                            $nisnValue = trim((string) ($siswa->nisn ?: ($siswa->pendaftaran?->nisn ?? '')));
                         @endphp
                         <div class="meja-card" data-kelas="{{ $groupKelas->nama_kelas }}" data-nomor="{{ $nomorUrut }}">
                             <div class="meja-card-head">
-                                <div class="meja-logo-wrap">
-                                    <img src="{{ $group['logo_url'] }}" alt="Logo {{ $group['lembaga_nama'] }}" class="meja-logo">
-                                </div>
-                                <div class="meja-head-text">
+                                <div class="meja-head-brand">
+                                    <div class="meja-logo-wrap">
+                                        <img src="{{ $group['logo_url'] }}" alt="Logo {{ $group['lembaga_nama'] }}" class="meja-logo">
+                                    </div>
                                     <div class="meja-lembaga">{{ $group['lembaga_nama'] }}</div>
-                                    <div class="meja-judul">{{ $judulUjian }}</div>
                                 </div>
+                                @if($judulUjian !== '')
+                                    <div class="meja-judul">{{ $judulUjian }}</div>
+                                @endif
                             </div>
 
                             <div class="meja-number-wrap">
@@ -234,11 +238,7 @@
 
                             <div class="meja-student-box">
                                 <div class="meja-student-name">{{ $siswa->nama_lengkap }}</div>
-                                <div class="meja-student-meta">
-                                    <span>Kelas: <strong>{{ $groupKelas->nama_kelas }}</strong></span>
-                                    <span>{{ $group['ruang_label'] }}</span>
-                                    <span>NISN: <strong>{{ $siswa->nisn ?: '-' }}</strong></span>
-                                </div>
+                                <div class="meja-student-nisn">{{ $nisnValue }}</div>
                             </div>
                         </div>
                     @endforeach

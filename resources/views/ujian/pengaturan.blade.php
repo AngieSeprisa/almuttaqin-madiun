@@ -73,7 +73,7 @@
     }
     .meja-form-grid {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
         gap: 12px;
         align-items: end;
     }
@@ -295,11 +295,7 @@
                     </div>
                     <div class="s-field">
                         <label for="mejaJudulInput">Nama Kegiatan Ujian</label>
-                        <input type="text" id="mejaJudulInput" name="judul_ujian" class="s-input" placeholder="Contoh: PAS Ganjil 2026/2027" value="NOMOR UJIAN">
-                    </div>
-                    <div class="s-field">
-                        <label for="mejaRuangInput">Nama Ruang</label>
-                        <input type="text" id="mejaRuangInput" name="ruang" class="s-input" placeholder="Otomatis sesuai kelas">
+                        <input type="text" id="mejaJudulInput" name="judul_ujian" class="s-input" placeholder="Opsional, mis. PAS Ganjil 2026/2027" value="">
                     </div>
                     <div class="s-field">
                         <label for="mejaAwalanInput">Awalan Nomor</label>

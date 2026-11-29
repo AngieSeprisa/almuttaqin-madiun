@@ -1350,20 +1350,22 @@ class UjianOmrTest extends TestCase
         $sesiRes->assertSee('Sesi 1 (07:30 - 09:15)');
         $sesiRes->assertDontSee('Jam Ke-0 ( - )');
 
-        // 4. Cetak Nomor Meja per kelas (urut abjad: Aisyah Putri = 7A-01, Zaki Pratama = 7A-02, Siswa Kelas Lain tidak ikut)
+        // 4. Cetak Nomor Meja per kelas (urut abjad: Ahmad Santri Uji = 7A-01, Aisyah Putri = 7A-02, Zaki Pratama = 7A-03, Siswa Kelas Lain tidak ikut)
         $cetakMejaRes = $this->actingAs($this->admin)->get(route('ujian.cetak-nomor-meja', [
             'kelas_id'    => $this->kelas->id,
             'judul_ujian' => 'PAS Ganjil 2026',
-            'ruang'       => 'Ruang 01',
             'awalan'      => '7A-',
         ]));
         $cetakMejaRes->assertStatus(200);
         $cetakMejaRes->assertSee('PAS Ganjil 2026');
-        $cetakMejaRes->assertSee('Ruang 01');
         $cetakMejaRes->assertSee('7A-01');
         $cetakMejaRes->assertSee('7A-02');
         $cetakMejaRes->assertSee('Aisyah Putri');
         $cetakMejaRes->assertSee('Zaki Pratama');
+        $cetakMejaRes->assertSee('<div class="meja-student-nisn">1234567890</div>', false);
+        $cetakMejaRes->assertDontSee('Kelas:');
+        $cetakMejaRes->assertDontSee('Ruang 7A');
+        $cetakMejaRes->assertDontSee('NISN:');
         $cetakMejaRes->assertDontSee('Siswa Kelas Lain');
 
         // 5. Hapus jam sesi berjalan lancar
@@ -1475,13 +1477,18 @@ class UjianOmrTest extends TestCase
         $this->assertSame(4, substr_count($html, 'src="' . $smpLogoUrl . '"'));
         $this->assertSame(2, substr_count($html, 'src="' . $smaLogoUrl . '"'));
 
-        // Pastikan cetak per 1 kelas SMA juga menampilkan logo SMA & urut 01..02
+        // Pastikan cetak per 1 kelas SMA juga menampilkan logo SMA, kop bersih tanpa judul "NOMOR UJIAN", tanpa kelas/ruang/label NISN
         $smaOnly = $this->actingAs($this->admin)->get(route('ujian.cetak-nomor-meja', [
             'kelas_id' => $kelas10A->id,
         ]));
         $smaOnly->assertStatus(200);
+        $smaOnly->assertSee('class="meja-head-brand"', false);
         $smaOnly->assertSee('src="' . $smaLogoUrl . '"', false);
         $smaOnly->assertDontSee('src="' . $smpLogoUrl . '"', false);
+        $smaOnly->assertDontSee('<div class="meja-judul">', false);
+        $smaOnly->assertDontSee('Kelas:');
+        $smaOnly->assertDontSee('Ruang 10A');
+        $smaOnly->assertDontSee('NISN:');
         $smaOnly->assertSee('Eka Putra');
         $smaOnly->assertSee('Fajar Ramadhan');
         $smaOnly->assertDontSee('Citra Dewi');

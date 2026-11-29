@@ -328,8 +328,10 @@ class UjianController extends Controller
             $targetKelases = collect([$kelas]);
         }
 
-        $judulUjian = trim((string) ($validated['judul_ujian'] ?? '')) ?: 'NOMOR UJIAN';
-        $ruangInput = trim((string) ($validated['ruang'] ?? ''));
+        $rawJudul = trim((string) ($validated['judul_ujian'] ?? ''));
+        $judulUjian = in_array(strtoupper($rawJudul), ['', 'NOMOR UJIAN', 'NOMOR MEJA UJIAN'], true)
+            ? ''
+            : $rawJudul;
         $awalan = trim((string) ($validated['awalan'] ?? ''));
 
         $kelasGroups = collect();
@@ -349,14 +351,12 @@ class UjianController extends Controller
 
             $lembagaNama = $lembaga?->nama ?? 'YAYASAN PONDOK PESANTREN MUTTAQIN';
             $logoUrl = $lembaga ? $lembaga->logo_url : asset('images/logo.png');
-            $ruangLabel = $ruangInput !== '' ? $ruangInput : ('Ruang ' . $k->nama_kelas);
 
             $totalKartu += $siswas->count();
             $kelasGroups->push([
                 'kelas'        => $k,
                 'lembaga_nama' => $lembagaNama,
                 'logo_url'     => $logoUrl,
-                'ruang_label'  => $ruangLabel,
                 'siswas'       => $siswas,
             ]);
         }
