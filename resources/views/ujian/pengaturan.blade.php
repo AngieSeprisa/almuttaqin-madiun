@@ -271,23 +271,31 @@
         <div class="settings-card">
             <div class="settings-card-head">
                 <h2 class="settings-card-title">Cetak Nomor Meja Ujian per Kelas</h2>
+                <a href="{{ route('ujian.cetak-nomor-meja', ['kelas_id' => 'all']) }}" target="_blank" class="btn btn-sm btn-secondary" style="display:inline-flex; align-items:center; gap:6px; padding:7px 14px; font-size:12.5px; font-weight:600; text-decoration:none; border-radius:8px;">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                        <rect x="6" y="14" width="12" height="8"></rect>
+                    </svg>
+                    <span>Cetak Semua Kelas</span>
+                </a>
             </div>
             <div class="settings-card-body">
                 <form action="{{ route('ujian.cetak-nomor-meja') }}" method="GET" target="_blank" class="meja-form-grid" style="margin-bottom:20px;">
                     <div class="s-field">
                         <label for="mejaKelasSelect">Pilih Kelas</label>
                         <select id="mejaKelasSelect" name="kelas_id" class="s-select" required>
-                            <option value="">-- Pilih Kelas --</option>
+                            <option value="all">Semua Kelas (Urut 1 - Akhir per Kelas)</option>
                             @foreach($kelases as $k)
                                 <option value="{{ $k->id }}">
-                                    {{ $k->nama_kelas }} — {{ $siswaCountsByKelas[$k->id] ?? 0 }} Siswa
+                                    {{ $k->nama_kelas }}@if($k->lembaga?->singkatan || $k->jenjang) ({{ $k->lembaga?->singkatan ?: $k->jenjang }})@endif — {{ $siswaCountsByKelas[$k->id] ?? 0 }} Siswa
                                 </option>
                             @endforeach
                         </select>
                     </div>
                     <div class="s-field">
                         <label for="mejaJudulInput">Nama Kegiatan Ujian</label>
-                        <input type="text" id="mejaJudulInput" name="judul_ujian" class="s-input" placeholder="Contoh: PAS Ganjil 2026/2027" value="NOMOR MEJA UJIAN">
+                        <input type="text" id="mejaJudulInput" name="judul_ujian" class="s-input" placeholder="Contoh: PAS Ganjil 2026/2027" value="NOMOR UJIAN">
                     </div>
                     <div class="s-field">
                         <label for="mejaRuangInput">Nama Ruang</label>
@@ -315,9 +323,9 @@
                             <tr>
                                 <th style="width:56px; text-align:center;">No</th>
                                 <th>Kelas</th>
-                                <th style="width:140px; text-align:center;">Jenjang</th>
+                                <th style="width:160px; text-align:center;">Lembaga</th>
                                 <th style="width:140px; text-align:center;">Jumlah Siswa</th>
-                                <th style="width:170px; text-align:center;">Cetak Nomor Meja</th>
+                                <th style="width:170px; text-align:center;">Cetak Nomor Ujian</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -325,7 +333,7 @@
                             <tr>
                                 <td style="text-align:center; color:var(--text-muted); font-weight:600;">{{ $idx + 1 }}</td>
                                 <td style="font-weight:700; color:var(--text-primary);">{{ $k->nama_kelas }}</td>
-                                <td style="text-align:center; color:var(--text-secondary); font-weight:600;">{{ $k->jenjang ?: '-' }}</td>
+                                <td style="text-align:center; color:var(--text-secondary); font-weight:600;">{{ $k->lembaga?->singkatan ?: ($k->jenjang ?: '-') }}</td>
                                 <td style="text-align:center; font-weight:700; color:#0052FF;">{{ $siswaCountsByKelas[$k->id] ?? 0 }} Siswa</td>
                                 <td style="text-align:center;">
                                     <a href="{{ route('ujian.cetak-nomor-meja', ['kelas_id' => $k->id]) }}" target="_blank" class="btn btn-sm btn-secondary" style="display:inline-flex; align-items:center; gap:6px; padding:6px 12px; font-size:12px; font-weight:600; text-decoration:none; border-radius:8px;">

@@ -1371,4 +1371,125 @@ class UjianOmrTest extends TestCase
         $delJamRes->assertRedirect(route('ujian.pengaturan'));
         $this->assertDatabaseMissing('ujian_sesi_jams', ['id' => $sesiJam->id]);
     }
+
+    public function test_cetak_nomor_ujian_urut_per_kelas_dan_logo_masing_masing_lembaga(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        \Illuminate\Support\Facades\Storage::disk('public')->put('logos/smp-test.png', 'dummy-smp');
+        \Illuminate\Support\Facades\Storage::disk('public')->put('logos/sma-test.png', 'dummy-sma');
+
+        $lembagaSmp = \App\Models\Lembaga::where('kode', 'smp')->firstOrFail();
+        $lembagaSmp->update(['logo' => 'logos/smp-test.png']);
+
+        $lembagaSma = \App\Models\Lembaga::where('kode', 'sma')->firstOrFail();
+        $lembagaSma->update(['logo' => 'logos/sma-test.png']);
+
+        // Tambah 1 siswa di kelas 7A (total 2 siswa di 7A bersama Ahmad Santri Uji dari setUp)
+        Siswa::create([
+            'nama_lengkap' => 'Budi Santoso',
+            'nisn'         => '2222333344',
+            'jenjang'      => 'SMP',
+            'kelas'        => '7A',
+            'status'       => 'aktif',
+        ]);
+
+        // Buat kelas 7B (SMP) dengan 2 siswa
+        $kelas7B = Classroom::create([
+            'lembaga_id' => $lembagaSmp->id,
+            'jenjang'    => 'SMP',
+            'nama_kelas' => '7B',
+            'tingkat'    => 7,
+            'urutan'     => 2,
+            'is_active'  => true,
+        ]);
+        Siswa::create([
+            'nama_lengkap' => 'Citra Dewi',
+            'nisn'         => '3333444455',
+            'jenjang'      => 'SMP',
+            'kelas'        => '7B',
+            'status'       => 'aktif',
+        ]);
+        Siswa::create([
+            'nama_lengkap' => 'Doni Saputra',
+            'nisn'         => '4444555566',
+            'jenjang'      => 'SMP',
+            'kelas'        => '7B',
+            'status'       => 'aktif',
+        ]);
+
+        // Buat kelas 10A (SMA) dengan 2 siswa
+        $kelas10A = Classroom::create([
+            'lembaga_id' => $lembagaSma->id,
+            'jenjang'    => 'SMA',
+            'nama_kelas' => '10A',
+            'tingkat'    => 10,
+            'urutan'     => 1,
+            'is_active'  => true,
+        ]);
+        Siswa::create([
+            'nama_lengkap' => 'Eka Putra',
+            'nisn'         => '5555666677',
+            'jenjang'      => 'SMA',
+            'kelas'        => '10A',
+            'status'       => 'aktif',
+        ]);
+        Siswa::create([
+            'nama_lengkap' => 'Fajar Ramadhan',
+            'nisn'         => '6666777788',
+            'jenjang'      => 'SMA',
+            'kelas'        => '10A',
+            'status'       => 'aktif',
+        ]);
+
+        // Cetak semua kelas sekaligus
+        $res = $this->actingAs($this->admin)->get(route('ujian.cetak-nomor-meja', [
+            'kelas_id'    => 'all',
+            'judul_ujian' => 'PAS GANJIL 2026',
+        ]));
+
+        $res->assertStatus(200);
+        $html = $res->getContent();
+
+        // Kelas 7A urut 1..2, kelas 7B reset 1..2, kelas 10A reset 1..2
+        $res->assertSee('data-kelas="7A" data-nomor="1"', false);
+        $res->assertSee('data-kelas="7A" data-nomor="2"', false);
+        $res->assertDontSee('data-kelas="7A" data-nomor="3"', false);
+
+        $res->assertSee('data-kelas="7B" data-nomor="1"', false);
+        $res->assertSee('data-kelas="7B" data-nomor="2"', false);
+        $res->assertDontSee('data-kelas="7B" data-nomor="3"', false);
+
+        $res->assertSee('data-kelas="10A" data-nomor="1"', false);
+        $res->assertSee('data-kelas="10A" data-nomor="2"', false);
+        $res->assertDontSee('data-kelas="10A" data-nomor="3"', false);
+
+        // Pastikan nomor yang tampil adalah 01 & 02 di tiap kelas (tidak lanjut 03, 04, 05, 06)
+        $this->assertSame(3, substr_count($html, '<div class="meja-number-val">01</div>'));
+        $this->assertSame(3, substr_count($html, '<div class="meja-number-val">02</div>'));
+        $this->assertSame(0, substr_count($html, '<div class="meja-number-val">03</div>'));
+
+        // Pastikan logo masing-masing lembaga tampil pada kartu kelasnya (4 kartu SMP, 2 kartu SMA)
+        $smpLogoUrl = $lembagaSmp->fresh()->logo_url;
+        $smaLogoUrl = $lembagaSma->fresh()->logo_url;
+        $this->assertNotSame($smpLogoUrl, $smaLogoUrl);
+        $this->assertSame(4, substr_count($html, 'src="' . $smpLogoUrl . '"'));
+        $this->assertSame(2, substr_count($html, 'src="' . $smaLogoUrl . '"'));
+
+        // Pastikan cetak per 1 kelas SMA juga menampilkan logo SMA & urut 01..02
+        $smaOnly = $this->actingAs($this->admin)->get(route('ujian.cetak-nomor-meja', [
+            'kelas_id' => $kelas10A->id,
+        ]));
+        $smaOnly->assertStatus(200);
+        $smaOnly->assertSee('src="' . $smaLogoUrl . '"', false);
+        $smaOnly->assertDontSee('src="' . $smpLogoUrl . '"', false);
+        $smaOnly->assertSee('Eka Putra');
+        $smaOnly->assertSee('Fajar Ramadhan');
+        $smaOnly->assertDontSee('Citra Dewi');
+
+        // Halaman pengaturan menampilkan opsi Cetak Semua Kelas
+        $pengaturanRes = $this->actingAs($this->admin)->get(route('ujian.pengaturan'));
+        $pengaturanRes->assertStatus(200);
+        $pengaturanRes->assertSee('Cetak Semua Kelas');
+        $pengaturanRes->assertSee('value="all"', false);
+    }
 }

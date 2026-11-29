@@ -53,12 +53,74 @@ class UjianController extends Controller
     protected function scopedKelases()
     {
         $scoped = $this->scopedFormal();
-        $q = Classroom::active();
+        $q = Classroom::with('lembaga')->active();
         if ($scoped) {
             $q->forJenjang($scoped->kode);
         }
 
-        return $q->orderBy('tingkat')->orderBy('nama_kelas')->get();
+        return $q->orderBy('lembaga_id')
+            ->orderBy('jenjang')
+            ->orderBy('tingkat')
+            ->orderBy('urutan')
+            ->orderBy('nama_kelas')
+            ->get();
+    }
+
+    /**
+     * Resolve model Lembaga pemilik kelas (untuk nama & logo lembaga masing-masing).
+     */
+    protected function resolveLembagaForKelas(Classroom $kelas, ?Lembaga $scoped = null): ?Lembaga
+    {
+        if ($kelas->lembaga) {
+            return $kelas->lembaga;
+        }
+
+        if (!empty($kelas->jenjang)) {
+            $resolved = Lembaga::resolveForJenjang($kelas->jenjang);
+            if ($resolved) {
+                return $resolved;
+            }
+        }
+
+        return $scoped;
+    }
+
+    /**
+     * Query siswa aktif pada kelas tertentu, menghormati batas lembaga masing-masing.
+     */
+    protected function querySiswaAktifForKelas(Classroom $kelas, ?Lembaga $scoped = null, ?Lembaga $resolvedLembaga = null)
+    {
+        $namaKelas = $kelas->nama_kelas;
+        $lembaga = $resolvedLembaga ?: $this->resolveLembagaForKelas($kelas, $scoped);
+
+        $query = Siswa::with('pendaftaran')
+            ->where(function ($sub) use ($namaKelas) {
+                $sub->where('kelas', $namaKelas)
+                    ->orWhereHas('pendaftaran', fn ($sq) => $sq->where('kelas', $namaKelas));
+            })
+            ->where('status', 'aktif');
+
+        if ($scoped) {
+            $query->forLembaga($scoped->kode);
+        } elseif ($lembaga && !Lembaga::isGlobalRoom($lembaga->kode)) {
+            $kodeLembaga = $lembaga->kode;
+            $query->where(function ($w) use ($kodeLembaga) {
+                $w->forLembaga($kodeLembaga)
+                    ->orWhere(function ($unassigned) {
+                        $unassigned->where(function ($j) {
+                            $j->whereNull('jenjang')
+                                ->orWhere('jenjang', '')
+                                ->orWhereRaw("LOWER(TRIM(jenjang)) IN ('reguler', 'pondok')");
+                        })->whereDoesntHave('pendaftaran', function ($p) {
+                            $p->whereNotNull('jenjang')
+                                ->where('jenjang', '!=', '')
+                                ->whereRaw("LOWER(TRIM(jenjang)) NOT IN ('reguler', 'pondok')");
+                        });
+                    });
+            });
+        }
+
+        return $query;
     }
 
     protected function scopedMapels(bool $withLembaga = false)
@@ -147,15 +209,7 @@ class UjianController extends Controller
 
         $siswaCountsByKelas = [];
         foreach ($kelases as $k) {
-            $namaKelas = $k->nama_kelas;
-            $q = Siswa::where(function ($sub) use ($namaKelas) {
-                $sub->where('kelas', $namaKelas)
-                    ->orWhereHas('pendaftaran', fn ($sq) => $sq->where('kelas', $namaKelas));
-            })->where('status', 'aktif');
-            if ($scoped) {
-                $q->forLembaga($scoped->kode);
-            }
-            $siswaCountsByKelas[$k->id] = $q->count();
+            $siswaCountsByKelas[$k->id] = $this->querySiswaAktifForKelas($k, $scoped)->count();
         }
 
         $nextUrutan = ($sesiJams->max('urutan') ?? 0) + 1;
@@ -244,46 +298,75 @@ class UjianController extends Controller
     }
 
     /**
-     * Cetak Kartu Nomor Meja Ujian per Kelas (Siap Print A4)
+     * Cetak Kartu Nomor Meja / Nomor Ujian per Kelas atau Semua Kelas (Siap Print A4).
+     * Penomoran selalu urut dari 1 s.d. siswa terakhir per kelas, dengan logo lembaga masing-masing.
      */
     public function cetakNomorMeja(Request $request)
     {
         $scoped = $this->scopedFormal();
         $validated = $request->validate([
-            'kelas_id'    => 'required|exists:classrooms,id',
+            'kelas_id'    => 'nullable|string|max:30',
             'judul_ujian' => 'nullable|string|max:120',
             'ruang'       => 'nullable|string|max:60',
             'awalan'      => 'nullable|string|max:20',
         ]);
 
-        $kelas = Classroom::with('lembaga')->findOrFail($validated['kelas_id']);
-        if ($scoped && !Classroom::forJenjang($scoped->kode)->whereKey($kelas->id)->exists()) {
-            abort(403, 'Kelas yang dipilih bukan milik lembaga ruang kerja Anda.');
+        $kelasIdParam = trim((string) ($validated['kelas_id'] ?? 'all'));
+        $isAllClasses = ($kelasIdParam === '' || strtolower($kelasIdParam) === 'all');
+
+        if ($isAllClasses) {
+            $targetKelases = $this->scopedKelases();
+            $kelas = null;
+        } else {
+            if (!ctype_digit($kelasIdParam)) {
+                abort(422, 'Kelas yang dipilih tidak valid.');
+            }
+            $kelas = Classroom::with('lembaga')->findOrFail((int) $kelasIdParam);
+            if ($scoped && !Classroom::forJenjang($scoped->kode)->whereKey($kelas->id)->exists()) {
+                abort(403, 'Kelas yang dipilih bukan milik lembaga ruang kerja Anda.');
+            }
+            $targetKelases = collect([$kelas]);
         }
 
-        $namaKelas = $kelas->nama_kelas;
-        $siswaQuery = Siswa::with('pendaftaran')
-            ->where(function ($sub) use ($namaKelas) {
-                $sub->where('kelas', $namaKelas)
-                    ->orWhereHas('pendaftaran', fn ($sq) => $sq->where('kelas', $namaKelas));
-            })
-            ->where('status', 'aktif');
-        if ($scoped) {
-            $siswaQuery->forLembaga($scoped->kode);
-        }
-        $siswas = $siswaQuery->orderBy('nama_lengkap')->get();
-
-        $lembagaNama = $kelas->lembaga?->nama ?? $scoped?->nama ?? 'YAYASAN PONDOK PESANTREN MUTTAQIN';
-        $judulUjian = trim((string) ($validated['judul_ujian'] ?? '')) ?: 'NOMOR MEJA UJIAN';
-        $ruangLabel = trim((string) ($validated['ruang'] ?? '')) ?: ('Ruang ' . $kelas->nama_kelas);
+        $judulUjian = trim((string) ($validated['judul_ujian'] ?? '')) ?: 'NOMOR UJIAN';
+        $ruangInput = trim((string) ($validated['ruang'] ?? ''));
         $awalan = trim((string) ($validated['awalan'] ?? ''));
+
+        $kelasGroups = collect();
+        $totalKartu = 0;
+
+        foreach ($targetKelases as $k) {
+            $lembaga = $this->resolveLembagaForKelas($k, $scoped);
+            $siswas = $this->querySiswaAktifForKelas($k, $scoped, $lembaga)
+                ->orderBy('nama_lengkap')
+                ->get()
+                ->values();
+
+            // Saat cetak semua kelas, lewati kelas yang belum memiliki siswa aktif agar tidak mencetak kertas kosong
+            if ($isAllClasses && $siswas->isEmpty()) {
+                continue;
+            }
+
+            $lembagaNama = $lembaga?->nama ?? 'YAYASAN PONDOK PESANTREN MUTTAQIN';
+            $logoUrl = $lembaga ? $lembaga->logo_url : asset('images/logo.png');
+            $ruangLabel = $ruangInput !== '' ? $ruangInput : ('Ruang ' . $k->nama_kelas);
+
+            $totalKartu += $siswas->count();
+            $kelasGroups->push([
+                'kelas'        => $k,
+                'lembaga_nama' => $lembagaNama,
+                'logo_url'     => $logoUrl,
+                'ruang_label'  => $ruangLabel,
+                'siswas'       => $siswas,
+            ]);
+        }
 
         return view('ujian.cetak-nomor-meja', compact(
             'kelas',
-            'siswas',
-            'lembagaNama',
+            'isAllClasses',
+            'kelasGroups',
+            'totalKartu',
             'judulUjian',
-            'ruangLabel',
             'awalan'
         ));
     }
