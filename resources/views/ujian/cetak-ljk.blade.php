@@ -93,7 +93,7 @@
         /* AREA KONTEN DI DALAM MARKER (Lebar bersih 162mm: 24mm kiri s.d. 24mm kanan) */
         .ljk-content {
             position: absolute;
-            top: 11.5mm;
+            top: 10.5mm;
             left: 24mm;
             right: 24mm;
             bottom: 24mm;
@@ -104,26 +104,26 @@
             display: flex;
             align-items: center;
             gap: 3mm;
-            padding-bottom: 1.8mm;
+            padding-bottom: 1.6mm;
         }
         .ljk-kop-logo-wrap {
-            width: 15.5mm;
-            height: 15.5mm;
+            width: 21mm;
+            height: 21mm;
             flex-shrink: 0;
             display: flex;
             align-items: center;
             justify-content: center;
         }
         .ljk-kop-logo {
-            max-width: 15.5mm;
-            max-height: 15.5mm;
-            width: auto;
-            height: auto;
+            max-width: 21mm;
+            max-height: 21mm;
+            width: 21mm;
+            height: 21mm;
             object-fit: contain;
             display: block;
         }
         .ljk-kop-spacer {
-            width: 15.5mm;
+            width: 14mm;
             flex-shrink: 0;
         }
         .ljk-kop-text {
@@ -416,8 +416,8 @@
             gap: 8px;
         }
         .essay-back-logo {
-            width: 11mm;
-            height: 11mm;
+            width: 14mm;
+            height: 14mm;
             object-fit: contain;
             flex-shrink: 0;
         }
