@@ -1901,13 +1901,16 @@ class UjianOmrTest extends TestCase
         $emptyFilterRes->assertSee('Tidak ada ujian yang cocok dengan filter yang dipilih.');
         $emptyFilterRes->assertSee('Reset Filter');
 
-        // 2. Cetak LJK SMP menampilkan KOP resmi SMP (logo SMP, nama SMP, alamat SMP)
+        // 2. Cetak LJK SMP menampilkan KOP resmi SMP (logo SMP, nama SMP, alamat SMP) dengan margin lebar 11mm
         $cetakSmp = $this->actingAs($this->admin)->get(route('ujian.cetak-ljk', $ujianSmp->id));
         $cetakSmp->assertStatus(200);
         $cetakSmp->assertSee($lembagaSmp->fresh()->logo_url, false);
         $cetakSmp->assertSee('SEKOLAH MENENGAH PERTAMA AL MUTTAQIN');
         $cetakSmp->assertSee('Jl. SMP Al Muttaqin No. 7 Madiun');
         $cetakSmp->assertDontSee($lembagaSma->fresh()->logo_url, false);
+        $cetakSmp->assertSee('left: 11mm;', false);
+        $cetakSmp->assertSee('right: 11mm;', false);
+        $cetakSmp->assertSee('info-val-nowrap', false);
 
         // 3. Cetak LJK SMA menampilkan KOP resmi SMA (logo SMA, nama SMA, alamat SMA)
         $cetakSma = $this->actingAs($this->admin)->get(route('ujian.cetak-ljk', $ujianSma->id));
@@ -2388,5 +2391,7 @@ class UjianOmrTest extends TestCase
         $proyektorRes->assertStatus(200);
         $proyektorRes->assertSee('pertanyaan_html', false);
         $proyektorRes->assertSee('soal-table', false);
+        $proyektorRes->assertSee('max-width: 100%;', false);
+        $proyektorRes->assertSee('adjustTextScale', false);
     }
 }

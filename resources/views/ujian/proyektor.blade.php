@@ -6,6 +6,9 @@
     <title>Proyektor Ujian: {{ $ujian->nama_ujian }}</title>
     <link rel="stylesheet" href="{{ asset('vendor/katex/katex.min.css') }}">
     <style>
+        :root {
+            --proy-scale: 1;
+        }
         * {
             box-sizing: border-box;
             margin: 0;
@@ -26,15 +29,15 @@
         .proyektor-header {
             background: #1e293b;
             border-bottom: 2px solid #334155;
-            padding: 14px 28px;
+            padding: 10px 24px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 16px;
+            gap: 12px;
         }
         .header-info-title {
-            font-size: 18px;
+            font-size: 17px;
             font-weight: 800;
             color: #ffffff;
             letter-spacing: -0.01em;
@@ -42,7 +45,7 @@
         .header-info-meta {
             font-size: 13px;
             color: #94a3b8;
-            margin-top: 3px;
+            margin-top: 2px;
         }
 
         /* TIMER BOX */
@@ -50,10 +53,10 @@
             background: #0052FF;
             color: #ffffff;
             border-radius: 12px;
-            padding: 8px 20px;
+            padding: 6px 18px;
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
             box-shadow: 0 4px 14px rgba(0, 82, 255, 0.4);
             transition: background 0.3s ease;
         }
@@ -72,41 +75,46 @@
         }
         .timer-digits {
             font-family: "Courier New", Courier, monospace;
-            font-size: 28px;
+            font-size: 26px;
             font-weight: 900;
             letter-spacing: 0.05em;
         }
 
-        /* MAIN QUESTION STAGE */
+        /* MAIN QUESTION STAGE — MEMENUHI LAYAR PROYEKTOR PENUH */
         .stage-container {
             flex: 1;
             display: flex;
             flex-direction: column;
-            justify-content: center;
-            max-width: 1280px;
             width: 100%;
-            margin: 0 auto;
-            padding: 24px 36px;
+            max-width: 100%;
+            margin: 0;
+            padding: 12px 18px;
         }
         .question-card {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
             background: #1e293b;
             border: 2px solid #334155;
-            border-radius: 20px;
-            padding: 30px 40px;
+            border-radius: 16px;
+            padding: clamp(20px, 3vh, 40px) clamp(26px, 3.6vw, 56px);
             box-shadow: 0 20px 40px rgba(0,0,0,0.3);
         }
         .q-number-pill {
             display: inline-block;
+            align-self: flex-start;
             background: rgba(0, 82, 255, 0.18);
             border: 1px solid #0052FF;
             color: #60a5fa;
-            font-size: 15px;
+            font-size: calc(clamp(14px, 1.15vw, 18px) * var(--proy-scale));
             font-weight: 800;
-            padding: 6px 16px;
+            padding: 6px 18px;
             border-radius: 999px;
             text-transform: uppercase;
             letter-spacing: 0.06em;
-            margin-bottom: 18px;
+            margin-bottom: clamp(14px, 2vh, 22px);
         }
         .q-number-pill.is-essay {
             background: rgba(168, 85, 247, 0.20);
@@ -121,7 +129,7 @@
             display: flex;
             align-items: center;
             gap: 16px;
-            font-size: 19px;
+            font-size: calc(clamp(18px, 1.45vw, 24px) * var(--proy-scale));
             color: #cbd5e1;
         }
         .drawer-section-title {
@@ -143,11 +151,11 @@
             color: #ffffff;
         }
         .q-text {
-            font-size: 25px;
-            line-height: 1.58;
+            font-size: calc(clamp(24px, 2.25vw, 36px) * var(--proy-scale));
+            line-height: 1.48;
             color: #ffffff;
             font-weight: 600;
-            margin-bottom: 22px;
+            margin-bottom: clamp(18px, 2.6vh, 30px);
             word-break: break-word;
         }
         .q-text .katex {
@@ -244,7 +252,7 @@
         .options-grid {
             display: grid;
             grid-template-columns: 1fr;
-            gap: 14px;
+            gap: clamp(12px, 1.6vh, 18px);
         }
         .options-grid.two-cols {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -258,12 +266,12 @@
             background: #0f172a;
             border: 2px solid #334155;
             border-radius: 14px;
-            padding: 14px 20px;
+            padding: clamp(13px, 1.7vh, 22px) clamp(18px, 2vw, 28px);
             display: flex;
             align-items: center;
-            gap: 16px;
-            font-size: 20px;
-            line-height: 1.45;
+            gap: 18px;
+            font-size: calc(clamp(20px, 1.75vw, 30px) * var(--proy-scale));
+            line-height: 1.42;
             color: #e2e8f0;
             transition: all 0.2s ease;
             min-width: 0;
@@ -301,13 +309,13 @@
             display: block;
         }
         .opt-letter {
-            width: 44px;
-            height: 44px;
+            width: clamp(44px, 3.3vw, 56px);
+            height: clamp(44px, 3.3vw, 56px);
             border-radius: 12px;
             background: #334155;
             color: #ffffff;
             font-weight: 800;
-            font-size: 20px;
+            font-size: calc(clamp(20px, 1.6vw, 28px) * var(--proy-scale));
             display: flex;
             align-items: center;
             justify-content: center;
@@ -350,12 +358,12 @@
         .bottom-toolbar {
             background: #1e293b;
             border-top: 2px solid #334155;
-            padding: 16px 28px;
+            padding: 12px 24px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 14px;
+            gap: 12px;
         }
         .btn-ctrl {
             background: #334155;
@@ -496,6 +504,11 @@
             <button type="button" class="btn-ctrl" onclick="addSeconds(30)">
                 +30 Detik
             </button>
+
+            <div style="display:inline-flex; align-items:center; gap:4px;">
+                <button type="button" class="btn-ctrl" onclick="adjustTextScale(-0.1)" title="Kecilkan ukuran teks soal" style="padding:10px 12px;">A&minus;</button>
+                <button type="button" class="btn-ctrl" onclick="adjustTextScale(0.1)" title="Besarkan ukuran teks soal" style="padding:10px 12px;">A+</button>
+            </div>
         </div>
 
         <div style="display:flex; align-items:center; gap:10px;">
@@ -854,6 +867,16 @@
             }
         }
 
+        let currentTextScale = 1;
+        function applyTextScale(val) {
+            currentTextScale = Math.max(0.75, Math.min(1.45, Math.round(val * 100) / 100));
+            document.documentElement.style.setProperty('--proy-scale', String(currentTextScale));
+            try { localStorage.setItem('proyektor_text_scale', String(currentTextScale)); } catch (e) {}
+        }
+        function adjustTextScale(delta) {
+            applyTextScale(currentTextScale + delta);
+        }
+
         // Keyboard Shortcuts
         document.addEventListener('keydown', (e) => {
             if (e.code === 'Escape') {
@@ -872,6 +895,12 @@
 
         // Initialize on load
         window.addEventListener('DOMContentLoaded', () => {
+            try {
+                const savedScale = parseFloat(localStorage.getItem('proyektor_text_scale'));
+                if (!isNaN(savedScale) && savedScale >= 0.75 && savedScale <= 1.45) {
+                    applyTextScale(savedScale);
+                }
+            } catch (e) {}
             initNumberGrid();
             renderQuestion(0);
         });

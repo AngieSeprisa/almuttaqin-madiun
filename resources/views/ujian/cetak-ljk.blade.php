@@ -77,7 +77,7 @@
             }
         }
 
-        /* 4 TITIK SUDUT HITAM PEKAT (FIDUCIAL MARKERS 10x10 mm) */
+        /* 4 TITIK SUDUT HITAM PEKAT (FIDUCIAL MARKERS 10x10 mm pada margin 8mm) */
         .fiducial-marker {
             position: absolute;
             width: 10mm;
@@ -85,26 +85,27 @@
             background: #000000 !important;
             z-index: 99;
         }
-        .marker-tl { top: 12mm; left: 12mm; }
-        .marker-tr { top: 12mm; right: 12mm; }
-        .marker-bl { bottom: 12mm; left: 12mm; }
-        .marker-br { bottom: 12mm; right: 12mm; }
+        .marker-tl { top: 8mm; left: 8mm; }
+        .marker-tr { top: 8mm; right: 8mm; }
+        .marker-bl { bottom: 8mm; left: 8mm; }
+        .marker-br { bottom: 8mm; right: 8mm; }
 
-        /* AREA KONTEN DI DALAM MARKER (Lebar bersih 162mm: 24mm kiri s.d. 24mm kanan) */
+        /* AREA KONTEN LEBAR PENUH (Lebar bersih 188mm: 11mm kiri s.d. 11mm kanan, sejajar tepi dalam kertas) */
         .ljk-content {
             position: absolute;
-            top: 10.5mm;
-            left: 24mm;
-            right: 24mm;
-            bottom: 24mm;
+            top: 6.5mm;
+            left: 11mm;
+            right: 11mm;
+            bottom: 18.5mm;
         }
 
-        /* KOP RESMI MASING-MASING LEMBAGA */
+        /* KOP RESMI MASING-MASING LEMBAGA (diberi inset 9mm agar aman dari kotak hitam sudut atas) */
         .ljk-kop {
             display: flex;
             align-items: center;
             gap: 3mm;
-            padding-bottom: 1.6mm;
+            margin: 0 9mm;
+            padding-bottom: 1.5mm;
         }
         .ljk-kop-logo-wrap {
             width: 21mm;
@@ -132,7 +133,7 @@
             text-align: center;
         }
         .ljk-kop-yayasan {
-            font-size: 7.2pt;
+            font-size: 7.4pt;
             font-weight: 700;
             letter-spacing: 0.06em;
             color: #1e293b;
@@ -140,7 +141,7 @@
             line-height: 1.2;
         }
         .ljk-kop-nama {
-            font-size: 11.2pt;
+            font-size: 11.4pt;
             font-weight: 900;
             letter-spacing: 0.03em;
             color: #000000;
@@ -149,7 +150,7 @@
             margin-top: 0.5mm;
         }
         .ljk-kop-alamat {
-            font-size: 6.5pt;
+            font-size: 6.7pt;
             color: #334155;
             line-height: 1.28;
             margin-top: 0.7mm;
@@ -158,7 +159,7 @@
             border-top: 2px solid #000000;
             border-bottom: 0.75px solid #000000;
             height: 3px;
-            margin-bottom: 1.8mm;
+            margin: 0 9mm 1.8mm;
         }
 
         /* JUDUL DOKUMEN LJK */
@@ -177,7 +178,7 @@
             display: flex;
             justify-content: space-between;
             align-items: stretch;
-            gap: 3mm;
+            gap: 2.5mm;
             margin-bottom: 2.2mm;
         }
         .ljk-identity-card {
@@ -185,7 +186,7 @@
             min-width: 0;
             border: 1px solid #94a3b8;
             border-radius: 4px;
-            padding: 4.5px 8px;
+            padding: 5px 8px;
             background: #ffffff;
             display: flex;
             align-items: center;
@@ -193,12 +194,12 @@
         .info-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 7.8pt;
+            font-size: 7.7pt;
         }
         .info-table td {
-            padding: 1.4px 3px 1.4px 0;
+            padding: 1.6px 3px 1.6px 0;
             vertical-align: top;
-            line-height: 1.25;
+            line-height: 1.28;
         }
         .info-table .info-lbl {
             color: #475569;
@@ -208,10 +209,14 @@
             width: 7px;
             text-align: center;
             color: #475569;
+            white-space: nowrap;
         }
         .info-table .info-val {
             font-weight: 700;
             color: #0f172a;
+        }
+        .info-table .info-val-nowrap {
+            white-space: nowrap;
         }
 
         /* QR CODE / BARCODE BOX (POJOK KANAN) */
@@ -396,10 +401,10 @@
         /* HALAMAN BELAKANG LANJUTAN ESSAY (OTOMATIS BILA RUANG HALAMAN 1 KURANG) */
         .ljk-sheet-essay .essay-back-content {
             position: absolute;
-            top: 14mm;
-            left: 18mm;
-            right: 18mm;
-            bottom: 16mm;
+            top: 11mm;
+            left: 11mm;
+            right: 11mm;
+            bottom: 13mm;
         }
         .essay-back-header {
             border-bottom: 2px solid #0f172a;
@@ -449,7 +454,7 @@
         /* FOOTER / TANDA TANGAN */
         .ljk-footer {
             position: absolute;
-            bottom: 2mm;
+            bottom: 0;
             left: 0;
             right: 0;
             display: flex;
@@ -552,13 +557,13 @@
                 <div class="ljk-identity-card">
                     <table class="info-table">
                         <tr>
-                            <td class="info-lbl" style="width:62px;">Nama Ujian</td>
+                            <td class="info-lbl" style="width:58px;">Nama Ujian</td>
                             <td class="info-sep">:</td>
-                            <td class="info-val" style="width:40%;">{{ $ujian->nama_ujian }}</td>
+                            <td class="info-val" style="width:45%;">{{ $ujian->nama_ujian }}</td>
                             <td style="width:10px;"></td>
-                            <td class="info-lbl" style="width:62px;">Nama Siswa</td>
+                            <td class="info-lbl" style="width:56px;">Nama Siswa</td>
                             <td class="info-sep">:</td>
-                            <td class="info-val" style="text-transform:uppercase;">{{ $siswa->nama_lengkap }}</td>
+                            <td class="info-val" style="text-transform:uppercase; word-break:break-word;">{{ $siswa->nama_lengkap }}</td>
                         </tr>
                         <tr>
                             <td class="info-lbl">Mata Pelajaran</td>
@@ -567,16 +572,16 @@
                             <td></td>
                             <td class="info-lbl">NISN</td>
                             <td class="info-sep">:</td>
-                            <td class="info-val" style="font-family:monospace;">{{ $siswa->nisn ?: '-' }}</td>
+                            <td class="info-val info-val-nowrap" style="font-family:monospace;">{{ $siswa->nisn ?: '-' }}</td>
                         </tr>
                         <tr>
                             <td class="info-lbl">Kelas / Ruang</td>
                             <td class="info-sep">:</td>
-                            <td class="info-val">{{ $ujian->kelas?->nama_kelas ?? '-' }}</td>
+                            <td class="info-val info-val-nowrap">{{ $ujian->kelas?->nama_kelas ?? '-' }}</td>
                             <td></td>
                             <td class="info-lbl">Tanggal Ujian</td>
                             <td class="info-sep">:</td>
-                            <td class="info-val">{{ $ujian->tanggal_ujian?->translatedFormat('d F Y') ?? date('d/m/Y') }}</td>
+                            <td class="info-val info-val-nowrap">{{ $ujian->tanggal_ujian?->translatedFormat('d F Y') ?? date('d/m/Y') }}</td>
                         </tr>
                     </table>
                 </div>

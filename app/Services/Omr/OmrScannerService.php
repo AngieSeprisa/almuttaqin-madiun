@@ -340,12 +340,12 @@ class OmrScannerService
             if ($center) {
                 $markers[$key] = $center;
             } else {
-                // Fallback proporsional pusat marker (17/210 = 0.081, 193/210 = 0.919, 17/297 = 0.057, 280/297 = 0.943)
+                // Fallback proporsional pusat marker (13/210 = 0.062, 197/210 = 0.938, 13/297 = 0.044, 284/297 = 0.956)
                 $markers[$key] = match ($key) {
-                    'TL' => ['x' => (int)($w * 0.081), 'y' => (int)($h * 0.057)],
-                    'TR' => ['x' => (int)($w * 0.919), 'y' => (int)($h * 0.057)],
-                    'BL' => ['x' => (int)($w * 0.081), 'y' => (int)($h * 0.943)],
-                    'BR' => ['x' => (int)($w * 0.919), 'y' => (int)($h * 0.943)],
+                    'TL' => ['x' => (int)($w * 0.062), 'y' => (int)($h * 0.044)],
+                    'TR' => ['x' => (int)($w * 0.938), 'y' => (int)($h * 0.044)],
+                    'BL' => ['x' => (int)($w * 0.062), 'y' => (int)($h * 0.956)],
+                    'BR' => ['x' => (int)($w * 0.938), 'y' => (int)($h * 0.956)],
                 };
             }
         }

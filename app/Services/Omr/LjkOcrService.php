@@ -180,8 +180,8 @@ class LjkOcrService
      */
     public static function decodeBarcode128FromRegion($im, array $markers): ?string
     {
-        $p1 = self::mapPoint(0.65, -0.01, $markers);
-        $p2 = self::mapPoint(0.96, 0.13, $markers);
+        $p1 = self::mapPoint(0.64, -0.01, $markers);
+        $p2 = self::mapPoint(1.02, 0.22, $markers);
 
         $imgW = imagesx($im);
         $imgH = imagesy($im);
@@ -195,7 +195,7 @@ class LjkOcrService
         }
 
         $patMap = array_flip(self::CODE128_PATTERNS);
-        $stepY = max(2, (int) floor(($y2 - $y1) / 14));
+        $stepY = max(2, (int) floor(($y2 - $y1) / 22));
 
         for ($y = $y1 + 4; $y <= $y2 - 4; $y += $stepY) {
             $lums = [];
@@ -317,8 +317,8 @@ class LjkOcrService
      */
     public static function recognizeIdCaption($im, array $markers, Ujian $ujian, iterable $candidateSiswas): array
     {
-        $p1 = self::mapPoint(0.68, 0.075, $markers);
-        $p2 = self::mapPoint(0.94, 0.145, $markers);
+        $p1 = self::mapPoint(0.66, 0.075, $markers);
+        $p2 = self::mapPoint(1.02, 0.24, $markers);
 
         $imgW = imagesx($im);
         $imgH = imagesy($im);

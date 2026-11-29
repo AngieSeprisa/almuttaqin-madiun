@@ -14,31 +14,31 @@ class LjkTemplateService
     public const PAGE_WIDTH_MM = 210.0;
     public const PAGE_HEIGHT_MM = 297.0;
 
-    // Posisi 4 Fiducial Markers (Kotak Hitam Sudut 10x10 mm pada margin 12mm)
-    // Pusat kotak marker berada pada 12mm + 5mm = 17mm dari tepi kertas
+    // Posisi 4 Fiducial Markers (Kotak Hitam Sudut 10x10 mm pada margin 8mm)
+    // Pusat kotak marker berada pada 8mm + 5mm = 13mm dari tepi kertas
     public const MARKER_SIZE_MM = 10.0;
-    public const TL_X_MM = 17.0;
-    public const TL_Y_MM = 17.0;
-    public const TR_X_MM = 193.0;
-    public const TR_Y_MM = 17.0;
-    public const BL_X_MM = 17.0;
-    public const BL_Y_MM = 280.0;
-    public const BR_X_MM = 193.0;
-    public const BR_Y_MM = 280.0;
+    public const TL_X_MM = 13.0;
+    public const TL_Y_MM = 13.0;
+    public const TR_X_MM = 197.0;
+    public const TR_Y_MM = 13.0;
+    public const BL_X_MM = 13.0;
+    public const BL_Y_MM = 284.0;
+    public const BR_X_MM = 197.0;
+    public const BR_Y_MM = 284.0;
 
     // Jarak aktif antara pusat marker TL dan BR sebagai bidang referensi OMR (0.0 s.d. 1.0)
-    public const REF_WIDTH_MM = self::TR_X_MM - self::TL_X_MM;   // 176 mm
-    public const REF_HEIGHT_MM = self::BL_Y_MM - self::TL_Y_MM; // 263 mm
+    public const REF_WIDTH_MM = self::TR_X_MM - self::TL_X_MM;   // 184 mm
+    public const REF_HEIGHT_MM = self::BL_Y_MM - self::TL_Y_MM; // 271 mm
 
     // Posisi nominal tepi bawah header hitam kolom (.omr-col-header) pada cetak-ljk.blade.php
-    public const NOMINAL_GRID_START_Y_MM = 86.2;
+    public const NOMINAL_GRID_START_Y_MM = 88.5;
 
     // Tinggi tiap baris soal (.omr-row = 3.5px + 17px + 3.5px + 1px = 25px @ 96dpi)
     public const ROW_HEIGHT_MM = 6.6146;
 
     /**
      * Hitung peta koordinat relatif normalisasi (u, v) untuk setiap bulatan nomor soal
-     * Mengikuti tata letak presisi CSS cetak-ljk.blade.php (A4 210x297mm, .ljk-content margin 24mm).
+     * Mengikuti tata letak presisi CSS cetak-ljk.blade.php (A4 210x297mm, .ljk-content margin 11mm).
      * u = (x_pos - TL_X_MM) / REF_WIDTH_MM
      * v = (y_pos - TL_Y_MM) / REF_HEIGHT_MM
      */
@@ -52,9 +52,9 @@ class LjkTemplateService
         $numCols = $jumlahSoal <= 40 ? 4 : 5;
         $soalPerCol = (int) ceil($jumlahSoal / $numCols);
 
-        // Lebar area konten: 210mm - 24mm (kiri) - 24mm (kanan) = 162mm
-        $contentLeft_mm = 24.0;
-        $contentWidth_mm = 162.0;
+        // Lebar area konten: 210mm - 11mm (kiri) - 11mm (kanan) = 188mm
+        $contentLeft_mm = 11.0;
+        $contentWidth_mm = 188.0;
         $colGap_mm = 12.0 / 3.77952756; // 12px = 3.175 mm
         $colWidth_mm = ($contentWidth_mm - (($numCols - 1) * $colGap_mm)) / $numCols;
 
@@ -104,8 +104,8 @@ class LjkTemplateService
     public static function getColumnHeaderBands(int $jumlahSoal = 40): array
     {
         $numCols = $jumlahSoal <= 40 ? 4 : 5;
-        $contentLeft_mm = 24.0;
-        $contentWidth_mm = 162.0;
+        $contentLeft_mm = 11.0;
+        $contentWidth_mm = 188.0;
         $colGap_mm = 12.0 / 3.77952756;
         $colWidth_mm = ($contentWidth_mm - (($numCols - 1) * $colGap_mm)) / $numCols;
 
@@ -131,15 +131,15 @@ class LjkTemplateService
     }
 
     /**
-     * Hitung posisi normalisasi area QR Code (Pojok kanan atas)
+     * Hitung posisi normalisasi area QR Code (Pojok kanan kotak identitas)
      */
     public static function getQrCodeArea(): array
     {
-        // QR Code terletak di x: 145mm - 182mm, y: 16mm - 53mm
-        $x1 = 145.0;
-        $y1 = 16.0;
-        $x2 = 182.0;
-        $y2 = 53.0;
+        // QR Code terletak di x: 152mm - 200mm, y: 32mm - 68mm
+        $x1 = 152.0;
+        $y1 = 32.0;
+        $x2 = 200.0;
+        $y2 = 68.0;
 
         return [
             'u1' => round(($x1 - self::TL_X_MM) / self::REF_WIDTH_MM, 5),
