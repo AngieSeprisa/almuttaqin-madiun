@@ -42,15 +42,16 @@ class WordQuestionParserService
             throw new \Exception("Format dokumen Word tidak valid (word/document.xml tidak ditemukan).");
         }
 
-        // Ambil definisi penomoran otomatis Microsoft Word bila tersedia (word/numbering.xml)
+        // Ambil definisi penomoran otomatis Microsoft Word bila tersedia (word/numbering.xml) dan style (word/styles.xml)
         $numberingXml = $zip->getFromName('word/numbering.xml') ?: null;
+        $stylesXml = $zip->getFromName('word/styles.xml') ?: null;
 
         // Ambil relasi gambar (word/_rels/document.xml.rels) untuk ekstraksi gambar otomatis
         $relsXml = $zip->getFromName('word/_rels/document.xml.rels') ?: null;
         $imageRelMap = $this->parseImageRelationships($relsXml);
 
-        // Bersihkan dan ekstrak teks per paragraf (termasuk OMML equation, vertAlign, auto-numbering, Shift+Enter, & token gambar)
-        $paragraphs = $this->extractParagraphs($xmlContent, $numberingXml, $imageRelMap);
+        // Bersihkan dan ekstrak teks per paragraf & tabel secara berurutan (OMML, vertAlign, auto-numbering, tabel, & gambar)
+        $paragraphs = $this->extractParagraphs($xmlContent, $numberingXml, $imageRelMap, $stylesXml);
 
         $parsed = $this->parseParagraphsToQuestions($paragraphs);
 
@@ -84,7 +85,7 @@ class WordQuestionParserService
         }
 
         $map = [];
-        $allowedExt = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'];
+        $allowedExt = ['png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'bmp', 'svg'];
 
         foreach ($dom->getElementsByTagName('Relationship') as $rel) {
             $id = (string) $rel->getAttribute('Id');
@@ -150,7 +151,7 @@ class WordQuestionParserService
             }
 
             $ext = strtolower(pathinfo($zipPath, PATHINFO_EXTENSION));
-            if ($ext === 'jpeg') {
+            if ($ext === 'jpeg' || $ext === 'jfif') {
                 $ext = 'jpg';
             }
 
@@ -225,6 +226,9 @@ class WordQuestionParserService
     /**
      * Ekstrak semua token [[DOCX_IMG:rId]] dari sebuah teks, kumpulkan path gambar hasil penyimpanan,
      * dan kembalikan teks bersih tanpa token.
+     *
+     * Khusus baris tabel Markdown (diawali "|"), gambar dipertahankan secara INLINE sebagai [[IMG:path]]
+     * tanpa deduplikasi agar tabel bergambar berulang (mis. piktogram/perbandingan jumlah benda) tetap utuh!
      */
     private function extractImageTokensFromText(string $text, array &$collectedPaths, callable $resolver): string
     {
@@ -232,19 +236,41 @@ class WordQuestionParserService
             return trim($text);
         }
 
-        $cleaned = preg_replace_callback(self::IMAGE_TOKEN_REGEX, function ($m) use (&$collectedPaths, $resolver) {
-            $path = $resolver($m[1]);
-            if ($path !== null && !in_array($path, $collectedPaths, true)) {
-                $collectedPaths[] = $path;
+        $outLines = [];
+        foreach (explode("\n", $text) as $rawLine) {
+            $trimmedLine = trim($rawLine);
+            if ($trimmedLine === '') {
+                continue;
             }
-            return '';
-        }, $text);
 
-        // Rapikan spasi/baris kosong sisa penghapusan token
-        $lines = array_map(fn ($l) => trim((string) preg_replace('/[ \t]+/', ' ', $l)), explode("\n", (string) $cleaned));
-        $lines = array_values(array_filter($lines, fn ($l) => $l !== ''));
+            if (str_starts_with($trimmedLine, '|') && str_ends_with($trimmedLine, '|')) {
+                // Pertahankan setiap gambar inline di dalam sel tabel (termasuk gambar berulang)
+                $tableLine = preg_replace_callback(self::IMAGE_TOKEN_REGEX, function ($m) use ($resolver) {
+                    $path = $resolver($m[1]);
+                    return $path !== null ? "[[IMG:{$path}]]" : '';
+                }, $trimmedLine);
+                $tableLine = trim((string) preg_replace('/[ \t]+/', ' ', (string) $tableLine));
+                if ($tableLine !== '') {
+                    $outLines[] = $tableLine;
+                }
+                continue;
+            }
 
-        return implode("\n", $lines);
+            $cleaned = preg_replace_callback(self::IMAGE_TOKEN_REGEX, function ($m) use (&$collectedPaths, $resolver) {
+                $path = $resolver($m[1]);
+                if ($path !== null && !in_array($path, $collectedPaths, true)) {
+                    $collectedPaths[] = $path;
+                }
+                return '';
+            }, $trimmedLine);
+
+            $cleaned = trim((string) preg_replace('/[ \t]+/', ' ', (string) $cleaned));
+            if ($cleaned !== '') {
+                $outLines[] = $cleaned;
+            }
+        }
+
+        return implode("\n", $outLines);
     }
 
     /**
@@ -303,6 +329,21 @@ class WordQuestionParserService
             foreach ($xpath->query('./w:lvlOverride', $numNode) as $ovNode) {
                 $ilvl = (int) ($ovNode->attributes?->getNamedItemNS(self::NS_W, 'ilvl')?->nodeValue
                     ?? $ovNode->attributes?->getNamedItem('ilvl')?->nodeValue ?? 0);
+
+                // Override definisi level penuh (<w:lvlOverride><w:lvl>)
+                $ovLvlNode = $xpath->query('./w:lvl', $ovNode)->item(0);
+                if ($ovLvlNode) {
+                    $ovFmtNode = $xpath->query('./w:numFmt', $ovLvlNode)->item(0);
+                    $ovStartNode = $xpath->query('./w:start', $ovLvlNode)->item(0);
+                    $ovFmt = $ovFmtNode?->attributes?->getNamedItemNS(self::NS_W, 'val')?->nodeValue
+                        ?? $ovFmtNode?->attributes?->getNamedItem('val')?->nodeValue
+                        ?? ($levels[$ilvl]['fmt'] ?? 'decimal');
+                    $ovStart = (int) ($ovStartNode?->attributes?->getNamedItemNS(self::NS_W, 'val')?->nodeValue
+                        ?? $ovStartNode?->attributes?->getNamedItem('val')?->nodeValue
+                        ?? ($levels[$ilvl]['start'] ?? 1));
+                    $levels[$ilvl] = ['fmt' => $ovFmt, 'start' => max(1, $ovStart)];
+                }
+
                 $soNode = $xpath->query('./w:startOverride', $ovNode)->item(0);
                 if ($soNode) {
                     $soVal = (int) ($soNode->attributes?->getNamedItemNS(self::NS_W, 'val')?->nodeValue
@@ -321,14 +362,59 @@ class WordQuestionParserService
     }
 
     /**
+     * Parsing word/styles.xml untuk mendeteksi style paragraf yang membawa <w:numPr> bawaan
+     *
+     * @return array<string, array{numId: string, ilvl: int}>
+     */
+    private function parseStyleNumbering(?string $stylesXml): array
+    {
+        if (empty($stylesXml)) {
+            return [];
+        }
+
+        $dom = new \DOMDocument();
+        if (!@$dom->loadXML($stylesXml, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET)) {
+            return [];
+        }
+
+        $xpath = new \DOMXPath($dom);
+        $xpath->registerNamespace('w', self::NS_W);
+
+        $styleMap = [];
+        foreach ($xpath->query('//w:style') as $styleNode) {
+            $styleId = $styleNode->attributes?->getNamedItemNS(self::NS_W, 'styleId')?->nodeValue
+                ?? $styleNode->attributes?->getNamedItem('styleId')?->nodeValue;
+            if (!$styleId) {
+                continue;
+            }
+            $numPr = $xpath->query('./w:pPr/w:numPr', $styleNode)->item(0);
+            if (!$numPr) {
+                continue;
+            }
+            $numIdNode = $xpath->query('./w:numId', $numPr)->item(0);
+            $ilvlNode = $xpath->query('./w:ilvl', $numPr)->item(0);
+            $numId = $numIdNode?->attributes?->getNamedItemNS(self::NS_W, 'val')?->nodeValue
+                ?? $numIdNode?->attributes?->getNamedItem('val')?->nodeValue;
+            $ilvl = (int) ($ilvlNode?->attributes?->getNamedItemNS(self::NS_W, 'val')?->nodeValue
+                ?? $ilvlNode?->attributes?->getNamedItem('val')?->nodeValue ?? 0);
+
+            if ($numId !== null && $numId !== '0') {
+                $styleMap[$styleId] = ['numId' => (string) $numId, 'ilvl' => $ilvl];
+            }
+        }
+
+        return $styleMap;
+    }
+
+    /**
      * Format angka/huruf untuk item daftar otomatis Word (<w:numPr>)
      */
     private function formatListMarker(string $fmt, int $val): string
     {
         return match ($fmt) {
             'decimal'     => $val . '. ',
-            'upperLetter',
-            'lowerLetter' => ($val >= 1 && $val <= 26) ? (chr(64 + $val) . '. ') : '',
+            'upperLetter' => ($val >= 1 && $val <= 26) ? (chr(64 + $val) . '. ') : '',
+            'lowerLetter' => ($val >= 1 && $val <= 26) ? (chr(96 + $val) . '. ') : '',
             'upperRoman',
             'lowerRoman'  => $this->toRoman($val) . '. ',
             default       => '',
@@ -352,13 +438,15 @@ class WordQuestionParserService
     }
 
     /**
-     * Ekstrak teks paragraf dari XML Word menggunakan DOMDocument
-     * (mendukung OMML <m:oMath>, superscript/subscript <w:vertAlign>, gambar <w:drawing>/<w:pict>, <w:br/>, & auto-numbering)
+     * Ekstrak teks paragraf dan tabel dari XML Word menggunakan DOMDocument secara berurutan
+     * (mendukung OMML <m:oMath>, superscript/subscript <w:vertAlign>, gambar <w:drawing>/<w:pict>,
+     * tabel <w:tbl>, <w:br/>, & auto-numbering termasuk paragraf bernomor sebelum tabel/gambar).
      */
-    private function extractParagraphs(string $xmlContent, ?string $numberingXml = null, array $imageRelMap = []): array
+    private function extractParagraphs(string $xmlContent, ?string $numberingXml = null, array $imageRelMap = [], ?string $stylesXml = null): array
     {
         $paragraphs = [];
         $numDefs = $this->parseNumberingDefinitions($numberingXml);
+        $styleNumMap = $this->parseStyleNumbering($stylesXml);
         $listCounters = []; // [numId][ilvl] => int
 
         $dom = new \DOMDocument();
@@ -367,89 +455,9 @@ class WordQuestionParserService
             $xpath->registerNamespace('w', self::NS_W);
             $xpath->registerNamespace('mc', self::NS_MC);
 
-            // Ambil semua <w:p> di dalam body (kecuali yang berada di dalam mc:Fallback agar tidak duplikat)
-            $pNodes = $xpath->query('//w:body//w:p[not(ancestor::mc:Fallback)]');
-
-            foreach ($pNodes as $pNode) {
-                // Ekstrak teks dengan memisahkan <w:br/> dan <w:cr/> menjadi baris tersendiri
-                $lines = [''];
-                $this->collectParagraphLines($pNode, $lines, $imageRelMap);
-
-                // Bersihkan whitespace (termasuk NBSP \u00A0 & zero-width space) dan gabungkan superscript/subscript berurutan
-                $cleanLines = [];
-                foreach ($lines as $rawLine) {
-                    $clean = preg_replace('/[\s\x{00A0}\x{200B}\x{FEFF}]+/u', ' ', $rawLine);
-                    $clean = $this->mergeAdjacentScripts(trim((string) $clean));
-                    if ($clean !== '') {
-                        $cleanLines[] = $clean;
-                    }
-                }
-
-                if (empty($cleanLines)) {
-                    continue;
-                }
-
-                // Cek penomoran otomatis Word (<w:pPr><w:numPr>)
-                $prefix = '';
-                $numPrNode = $xpath->query('./w:pPr/w:numPr', $pNode)->item(0);
-                if ($numPrNode) {
-                    $numIdNode = $xpath->query('./w:numId', $numPrNode)->item(0);
-                    $ilvlNode = $xpath->query('./w:ilvl', $numPrNode)->item(0);
-                    $numId = $numIdNode?->attributes?->getNamedItemNS(self::NS_W, 'val')?->nodeValue
-                        ?? $numIdNode?->attributes?->getNamedItem('val')?->nodeValue;
-                    $ilvl = (int) ($ilvlNode?->attributes?->getNamedItemNS(self::NS_W, 'val')?->nodeValue
-                        ?? $ilvlNode?->attributes?->getNamedItem('val')?->nodeValue ?? 0);
-
-                    if ($numId !== null && $numId !== '0') {
-                        $def = $numDefs[$numId][$ilvl] ?? [
-                            'fmt'   => $ilvl === 0 ? 'decimal' : 'upperLetter',
-                            'start' => 1,
-                        ];
-
-                        if (!isset($listCounters[$numId][$ilvl])) {
-                            $listCounters[$numId][$ilvl] = $def['start'];
-                        } else {
-                            $listCounters[$numId][$ilvl]++;
-                        }
-
-                        // Reset level anak pada numId yang sama (misal ilvl=0 maju ke soal berikutnya => opsi ilvl=1 reset ke A)
-                        foreach (array_keys($listCounters[$numId]) as $lvlKey) {
-                            if ($lvlKey > $ilvl) {
-                                unset($listCounters[$numId][$lvlKey]);
-                            }
-                        }
-
-                        // Jika sebuah item bernomor decimal baru muncul, reset semua daftar huruf (opsi A-E) yang terpisah
-                        if ($def['fmt'] === 'decimal') {
-                            foreach ($listCounters as $otherNumId => $lvls) {
-                                foreach ($lvls as $otherLvl => $v) {
-                                    $otherFmt = $numDefs[$otherNumId][$otherLvl]['fmt'] ?? ($otherLvl > 0 ? 'upperLetter' : 'decimal');
-                                    if (in_array($otherFmt, ['upperLetter', 'lowerLetter'], true)) {
-                                        unset($listCounters[$otherNumId][$otherLvl]);
-                                    }
-                                }
-                            }
-                        }
-
-                        $firstLine = $cleanLines[0];
-                        $alreadyHasPrefix =
-                            ($def['fmt'] === 'decimal' && preg_match('/^(?:(?:no|soal)\.?\s*)?\d+[\.\)\:\-]/i', $firstLine)) ||
-                            (in_array($def['fmt'], ['upperLetter', 'lowerLetter'], true) && preg_match('/^\(?[A-Ea-e][\.\)\:\-]/', $firstLine)) ||
-                            (in_array($def['fmt'], ['upperRoman', 'lowerRoman'], true) && preg_match('/^[IVX]+[\.\)]/i', $firstLine));
-
-                        if (!$alreadyHasPrefix) {
-                            $prefix = $this->formatListMarker($def['fmt'], $listCounters[$numId][$ilvl]);
-                        }
-                    }
-                }
-
-                if ($prefix !== '') {
-                    $cleanLines[0] = $prefix . $cleanLines[0];
-                }
-
-                foreach ($cleanLines as $cl) {
-                    $paragraphs[] = $cl;
-                }
+            $bodyNode = $xpath->query('//w:body')->item(0);
+            if ($bodyNode) {
+                $this->collectBodyNodes($bodyNode, $xpath, $numDefs, $styleNumMap, $listCounters, $imageRelMap, $paragraphs);
             }
 
             if (!empty($paragraphs)) {
@@ -477,6 +485,310 @@ class WordQuestionParserService
         }
 
         return $paragraphs;
+    }
+
+    /**
+     * Telusuri blok anak langsung pada <w:body> (atau <w:sdtContent>) secara berurutan
+     * agar posisi relatif antara paragraf (<w:p>) dan tabel (<w:tbl>) selalu terjaga 100%.
+     */
+    private function collectBodyNodes(
+        \DOMNode $container,
+        \DOMXPath $xpath,
+        array $numDefs,
+        array $styleNumMap,
+        array &$listCounters,
+        array $imageRelMap,
+        array &$paragraphs
+    ): void {
+        foreach ($container->childNodes as $child) {
+            if ($child->nodeType !== XML_ELEMENT_NODE) {
+                continue;
+            }
+
+            $local = $child->localName;
+            if ($local === 'Fallback') {
+                continue;
+            }
+
+            if ($local === 'p') {
+                $this->processParagraphNode($child, $xpath, $numDefs, $styleNumMap, $listCounters, $imageRelMap, $paragraphs);
+            } elseif ($local === 'tbl') {
+                $tableLines = $this->extractTableLines($child, $xpath, $numDefs, $styleNumMap, $listCounters, $imageRelMap);
+                foreach ($tableLines as $tl) {
+                    $paragraphs[] = $tl;
+                }
+            } elseif ($local === 'sdt') {
+                foreach ($child->childNodes as $sdtChild) {
+                    if ($sdtChild->nodeType === XML_ELEMENT_NODE && $sdtChild->localName === 'sdtContent') {
+                        $this->collectBodyNodes($sdtChild, $xpath, $numDefs, $styleNumMap, $listCounters, $imageRelMap, $paragraphs);
+                    }
+                }
+            } elseif ($local === 'AlternateContent') {
+                $choice = null;
+                foreach ($child->childNodes as $acChild) {
+                    if ($acChild->nodeType === XML_ELEMENT_NODE && $acChild->localName === 'Choice') {
+                        $choice = $acChild;
+                        break;
+                    }
+                }
+                if ($choice) {
+                    $this->collectBodyNodes($choice, $xpath, $numDefs, $styleNumMap, $listCounters, $imageRelMap, $paragraphs);
+                }
+            }
+        }
+    }
+
+    /**
+     * Proses satu node <w:p> menjadi baris bersih dengan dukungan auto-numbering Word (<w:numPr> & style)
+     * termasuk paragraf kosong bernomor yang mendahului tabel atau gambar.
+     */
+    private function processParagraphNode(
+        \DOMNode $pNode,
+        \DOMXPath $xpath,
+        array $numDefs,
+        array $styleNumMap,
+        array &$listCounters,
+        array $imageRelMap,
+        array &$paragraphs
+    ): void {
+        $lines = [''];
+        $this->collectParagraphLines($pNode, $lines, $imageRelMap);
+
+        // Bersihkan whitespace (termasuk NBSP \u00A0 & zero-width space) dan gabungkan superscript/subscript berurutan
+        $cleanLines = [];
+        foreach ($lines as $rawLine) {
+            $clean = preg_replace('/[\s\x{00A0}\x{200B}\x{FEFF}]+/u', ' ', $rawLine);
+            $clean = $this->mergeAdjacentScripts(trim((string) $clean));
+            if ($clean !== '') {
+                $cleanLines[] = $clean;
+            }
+        }
+
+        // Resolusi penomoran otomatis Word (<w:pPr><w:numPr> atau warisan <w:pStyle>)
+        $numInfo = $this->resolveParagraphNumInfo($pNode, $xpath, $styleNumMap);
+
+        if (empty($cleanLines)) {
+            // PENTING: Jangan buang paragraf kosong yang punya nomor soal decimal (sering terjadi tepat sebelum Tabel/Gambar di Word!)
+            if ($numInfo !== null) {
+                $numId = $numInfo['numId'];
+                $ilvl = $numInfo['ilvl'];
+                $def = $numDefs[$numId][$ilvl] ?? [
+                    'fmt'   => $ilvl === 0 ? 'decimal' : 'lowerLetter',
+                    'start' => 1,
+                ];
+
+                if ($def['fmt'] === 'decimal') {
+                    $val = $this->advanceListCounter($listCounters, $numDefs, $numId, $ilvl, $def);
+                    $paragraphs[] = $val . '.';
+                }
+            }
+            return;
+        }
+
+        $prefix = '';
+        if ($numInfo !== null) {
+            $numId = $numInfo['numId'];
+            $ilvl = $numInfo['ilvl'];
+            $def = $numDefs[$numId][$ilvl] ?? [
+                'fmt'   => $ilvl === 0 ? 'decimal' : 'lowerLetter',
+                'start' => 1,
+            ];
+
+            $val = $this->advanceListCounter($listCounters, $numDefs, $numId, $ilvl, $def);
+
+            $firstLine = $cleanLines[0];
+            $alreadyHasPrefix =
+                ($def['fmt'] === 'decimal' && $this->matchQuestionNumberLine($firstLine) !== null) ||
+                (in_array($def['fmt'], ['upperLetter', 'lowerLetter'], true) && preg_match('/^\(?[A-Ea-e][\.\)]\s*/', $firstLine)) ||
+                (in_array($def['fmt'], ['upperRoman', 'lowerRoman'], true) && preg_match('/^[IVX]+[\.\)]\s+/i', $firstLine));
+
+            if (!$alreadyHasPrefix) {
+                $prefix = $this->formatListMarker($def['fmt'], $val);
+            }
+        }
+
+        if ($prefix !== '') {
+            $cleanLines[0] = $prefix . $cleanLines[0];
+        }
+
+        foreach ($cleanLines as $cl) {
+            $paragraphs[] = $cl;
+            // Jika baris Kunci Jawaban atau pemisah bagian [ESSAY]/[PILIHAN GANDA] muncul (termasuk via Shift+Enter),
+            // reset counter daftar huruf (opsi A-E / sub-soal a-b) agar soal berikutnya selalu mulai dari a.
+            if (
+                preg_match('/^(?:kunci\s*jawaban|jawaban\s*benar|kunci|jawaban|ans|key)\s*[:=\-]?\s*\(?[A-Ea-e]\)?(?:\b|\.)/i', $cl) ||
+                $this->isEssaySectionHeader($cl) ||
+                $this->isPgSectionHeader($cl)
+            ) {
+                foreach ($listCounters as $otherNumId => $lvls) {
+                    foreach ($lvls as $otherLvl => $v) {
+                        $otherFmt = $numDefs[$otherNumId][$otherLvl]['fmt'] ?? ($otherLvl > 0 ? 'lowerLetter' : 'decimal');
+                        if (in_array($otherFmt, ['upperLetter', 'lowerLetter'], true)) {
+                            unset($listCounters[$otherNumId][$otherLvl]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Ambil pasangan numId & ilvl dari <w:pPr><w:numPr>, atau fallback dari style paragraf di styles.xml
+     */
+    private function resolveParagraphNumInfo(\DOMNode $pNode, \DOMXPath $xpath, array $styleNumMap): ?array
+    {
+        $numPrNode = $xpath->query('./w:pPr/w:numPr', $pNode)->item(0);
+        if ($numPrNode) {
+            $numIdNode = $xpath->query('./w:numId', $numPrNode)->item(0);
+            $ilvlNode = $xpath->query('./w:ilvl', $numPrNode)->item(0);
+            $numId = $numIdNode?->attributes?->getNamedItemNS(self::NS_W, 'val')?->nodeValue
+                ?? $numIdNode?->attributes?->getNamedItem('val')?->nodeValue;
+            $ilvl = (int) ($ilvlNode?->attributes?->getNamedItemNS(self::NS_W, 'val')?->nodeValue
+                ?? $ilvlNode?->attributes?->getNamedItem('val')?->nodeValue ?? 0);
+
+            if ($numId === '0') {
+                return null; // Explicitly disabled numbering on this paragraph
+            }
+            if ($numId !== null && $numId !== '') {
+                return ['numId' => (string) $numId, 'ilvl' => $ilvl];
+            }
+        }
+
+        if (!empty($styleNumMap)) {
+            $pStyleNode = $xpath->query('./w:pPr/w:pStyle', $pNode)->item(0);
+            $styleId = $pStyleNode?->attributes?->getNamedItemNS(self::NS_W, 'val')?->nodeValue
+                ?? $pStyleNode?->attributes?->getNamedItem('val')?->nodeValue;
+            if ($styleId && isset($styleNumMap[$styleId])) {
+                return $styleNumMap[$styleId];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Naikkan counter list Word & reset level anak / counter huruf opsi yang terpisah
+     */
+    private function advanceListCounter(array &$listCounters, array $numDefs, string $numId, int $ilvl, array $def): int
+    {
+        if (!isset($listCounters[$numId][$ilvl])) {
+            $listCounters[$numId][$ilvl] = $def['start'];
+        } else {
+            $listCounters[$numId][$ilvl]++;
+        }
+
+        // Reset level anak pada numId yang sama (misal ilvl=0 maju ke soal berikutnya => opsi ilvl=1 reset ke a)
+        foreach (array_keys($listCounters[$numId]) as $lvlKey) {
+            if ($lvlKey > $ilvl) {
+                unset($listCounters[$numId][$lvlKey]);
+            }
+        }
+
+        // Jika sebuah item bernomor decimal baru muncul, reset semua daftar huruf (opsi A-E / sub-soal a-b) yang terpisah
+        if ($def['fmt'] === 'decimal') {
+            foreach ($listCounters as $otherNumId => $lvls) {
+                foreach ($lvls as $otherLvl => $v) {
+                    $otherFmt = $numDefs[$otherNumId][$otherLvl]['fmt'] ?? ($otherLvl > 0 ? 'lowerLetter' : 'decimal');
+                    if (in_array($otherFmt, ['upperLetter', 'lowerLetter'], true)) {
+                        unset($listCounters[$otherNumId][$otherLvl]);
+                    }
+                }
+            }
+        }
+
+        return $listCounters[$numId][$ilvl];
+    }
+
+    /**
+     * Ekstrak node tabel Word (<w:tbl>) menjadi tabel Markdown (| col1 | col2 |) yang utuh beserta rumus & gambar inline,
+     * atau bongkar menjadi baris paragraf bila tabel dipakai guru murni sebagai layout soal/opsi.
+     */
+    private function extractTableLines(
+        \DOMNode $tblNode,
+        \DOMXPath $xpath,
+        array $numDefs,
+        array $styleNumMap,
+        array &$listCounters,
+        array $imageRelMap
+    ): array {
+        $rows = [];
+        $maxCols = 0;
+
+        foreach ($xpath->query('./w:tr', $tblNode) as $trNode) {
+            $rowCells = [];
+            foreach ($xpath->query('./w:tc', $trNode) as $tcNode) {
+                $cellParts = [];
+                foreach ($xpath->query('./w:p[not(ancestor::mc:Fallback)]', $tcNode) as $cellP) {
+                    $pLines = [''];
+                    $this->collectParagraphLines($cellP, $pLines, $imageRelMap);
+                    foreach ($pLines as $rl) {
+                        $clean = preg_replace('/[\s\x{00A0}\x{200B}\x{FEFF}]+/u', ' ', $rl);
+                        $clean = $this->mergeAdjacentScripts(trim((string) $clean));
+                        if ($clean !== '') {
+                            $cellParts[] = $clean;
+                        }
+                    }
+                }
+                $rowCells[] = trim(implode(' ', $cellParts));
+            }
+
+            // Lewati baris tabel yang seluruh selnya kosong
+            $hasContent = false;
+            foreach ($rowCells as $c) {
+                if ($c !== '') {
+                    $hasContent = true;
+                    break;
+                }
+            }
+            if ($hasContent) {
+                $rows[] = $rowCells;
+                $maxCols = max($maxCols, count($rowCells));
+            }
+        }
+
+        if (empty($rows)) {
+            return [];
+        }
+
+        // Cek apakah tabel dipakai sebagai layout pembungkus soal/opsi (misal kolom 1 = "1."/"A.", kolom 2 = teks, atau berisi Kunci)
+        $containsKunci = false;
+        $layoutMarkerRows = 0;
+        foreach ($rows as $r) {
+            $firstCol = trim($r[0] ?? '');
+            if ($maxCols === 2 && preg_match('/^(?:(?:no|soal)\.?\s*)?\d{1,3}[\.\)]$|^\(?[A-Ea-e][\.\)]$/i', $firstCol)) {
+                $layoutMarkerRows++;
+            }
+            foreach ($r as $cell) {
+                if (preg_match('/\b(?:kunci\s*jawaban|jawaban\s*benar)\s*[:=\-]/i', $cell)) {
+                    $containsKunci = true;
+                }
+            }
+        }
+
+        if ($containsKunci || ($maxCols === 2 && count($rows) >= 2 && $layoutMarkerRows >= ceil(count($rows) * 0.6))) {
+            $flatLines = [];
+            foreach ($rows as $r) {
+                $joined = trim(implode(' ', array_filter($r, fn ($c) => $c !== '')));
+                if ($joined !== '') {
+                    $flatLines[] = $joined;
+                }
+            }
+            return $flatLines;
+        }
+
+        // Tabel data / tabel ilustrasi bergambar -> konversi menjadi tabel Markdown pipa (| ... |)
+        $mdLines = [];
+        foreach ($rows as $idx => $r) {
+            $padded = array_pad($r, $maxCols, '');
+            $escapedCells = array_map(fn ($c) => str_replace('|', '\\|', trim((string) $c)), $padded);
+            $mdLines[] = '| ' . implode(' | ', $escapedCells) . ' |';
+
+            if ($idx === 0 && count($rows) >= 2) {
+                $mdLines[] = '| ' . implode(' | ', array_fill(0, $maxCols, '---')) . ' |';
+            }
+        }
+
+        return $mdLines;
     }
 
     /**
@@ -595,6 +907,7 @@ class WordQuestionParserService
 
     /**
      * Ekstrak seluruh rId gambar dari subtree <w:drawing> atau <w:pict>
+     * (mempertahankan kemunculan berulang di dalam grup gambar dan mengabaikan mc:Fallback)
      */
     private function extractImageRidsFromNode(\DOMNode $node): array
     {
@@ -608,18 +921,25 @@ class WordQuestionParserService
             }
 
             $local = $curr->localName;
+            if ($local === 'Fallback') {
+                continue;
+            }
+
             if ($local === 'blip') {
                 $rid = $curr->attributes?->getNamedItemNS(self::NS_R, 'embed')?->nodeValue
                     ?? $curr->attributes?->getNamedItem('r:embed')?->nodeValue
-                    ?? $curr->attributes?->getNamedItem('embed')?->nodeValue;
-                if ($rid && !in_array($rid, $rIds, true)) {
+                    ?? $curr->attributes?->getNamedItem('embed')?->nodeValue
+                    ?? $curr->attributes?->getNamedItemNS(self::NS_R, 'link')?->nodeValue;
+                if ($rid) {
                     $rIds[] = $rid;
                 }
             } elseif ($local === 'imagedata') {
                 $rid = $curr->attributes?->getNamedItemNS(self::NS_R, 'id')?->nodeValue
                     ?? $curr->attributes?->getNamedItem('r:id')?->nodeValue
-                    ?? $curr->attributes?->getNamedItem('id')?->nodeValue;
-                if ($rid && !in_array($rid, $rIds, true)) {
+                    ?? $curr->attributes?->getNamedItem('id')?->nodeValue
+                    ?? $curr->attributes?->getNamedItem('o:relid')?->nodeValue
+                    ?? $curr->attributes?->getNamedItem('relid')?->nodeValue;
+                if ($rid) {
                     $rIds[] = $rid;
                 }
             }
@@ -1020,7 +1340,8 @@ class WordQuestionParserService
     // =========================================================================
 
     /**
-     * Kelompokkan baris paragraf menjadi struktur soal Pilihan Ganda (PG) dan Essay/Uraian
+     * Kelompokkan baris paragraf & tabel menjadi struktur soal Pilihan Ganda (PG) dan Essay/Uraian
+     * dengan urutan asli dokumen terjaga (anti-timpa saat numbering Word restart, aman untuk tabel & gambar pra-soal).
      */
     private function parseParagraphsToQuestions(array $paragraphs): array
     {
@@ -1031,17 +1352,46 @@ class WordQuestionParserService
         $inPedoman = false;
         $maxOpsiCount = 4;
 
-        $flushCurrent = function () use (&$currentSoal, &$soalsPg, &$soalsEssay) {
+        $isSoalEmpty = function (array $s): bool {
+            if (trim((string) ($s['pertanyaan'] ?? '')) !== '') {
+                return false;
+            }
+            foreach (($s['opsi'] ?? []) as $optVal) {
+                if (trim((string) $optVal) !== '') {
+                    return false;
+                }
+            }
+            return true;
+        };
+
+        $flushCurrent = function () use (&$currentSoal, &$soalsPg, &$soalsEssay, $isSoalEmpty) {
             if ($currentSoal === null) {
                 return;
             }
-            $finalized = $this->finalizeSoal($currentSoal);
-            if ($finalized['tipe_soal'] === 'essay') {
-                $soalsEssay[$finalized['nomor']] = $finalized;
-            } else {
-                $soalsPg[$finalized['nomor']] = $finalized;
+            if (!$isSoalEmpty($currentSoal)) {
+                $finalized = $this->finalizeSoal($currentSoal);
+                if ($finalized['tipe_soal'] === 'essay') {
+                    $soalsEssay[] = $finalized;
+                } else {
+                    $soalsPg[] = $finalized;
+                }
             }
             $currentSoal = null;
+        };
+
+        $makeNewSoal = function (string $mode, int $nomor, string $teks = '', bool $autoOpened = false): array {
+            return [
+                'tipe_soal'       => $mode,
+                'nomor'           => $nomor,
+                'pertanyaan'      => $teks,
+                'opsi'            => [],
+                'kunci'           => $mode === 'pg' ? 'A' : null,
+                'has_kunci'       => false,
+                'skor_maks'       => null,
+                'pedoman_jawaban' => null,
+                'timer_detik'     => null,
+                '_auto_opened'    => $autoOpened,
+            ];
         };
 
         foreach ($paragraphs as $line) {
@@ -1090,6 +1440,8 @@ class WordQuestionParserService
                 if (preg_match('/^(?:kunci\s*jawaban|jawaban\s*benar|kunci|jawaban|ans|key)\s*[:=\-]?\s*\(?([A-Ea-e])\)?(?:\b|\.)/i', $line, $km)) {
                     if ($currentSoal !== null) {
                         $currentSoal['kunci'] = strtoupper($km[1]);
+                        $currentSoal['has_kunci'] = true;
+                        $currentSoal['_auto_opened'] = false;
                     }
                     continue;
                 }
@@ -1104,27 +1456,56 @@ class WordQuestionParserService
                 }
             }
 
-            // 3. Cek baris nomor soal baru (misal: "1.", "1)", "No. 1.", "Soal 1.") — hindari angka desimal/ribuan atau ekspresi math
-            if (!str_starts_with($line, '$') && preg_match('/^(?:(?:no|soal)\.?\s*)?(\d{1,3})([\.\)\:\-])(?:\s+(.*)|$|(?=\D)(.*))$/iu', $line, $qm)) {
-                $nomor = (int) $qm[1];
-                $teks = trim(($qm[3] ?? '') !== '' ? $qm[3] : ($qm[4] ?? ''));
+            // 3. Cek baris nomor soal baru (misal: "1.", "1)", "No. 1.", "Soal 1.", "13.") — aman dari rasio/aritmatika matematika
+            $qMatch = $this->matchQuestionNumberLine($line);
+            if ($qMatch !== null) {
+                $nomor = $qMatch['nomor'];
+                $teks = $qMatch['teks'];
 
-                if ($nomor >= 1 && $nomor <= 200) {
-                    $flushCurrent();
-                    $inPedoman = false;
-
-                    $currentSoal = [
-                        'tipe_soal'       => $currentMode,
-                        'nomor'           => $nomor,
-                        'pertanyaan'      => $teks,
-                        'opsi'            => [],
-                        'kunci'           => $currentMode === 'pg' ? 'A' : null,
-                        'skor_maks'       => null,
-                        'pedoman_jawaban' => null,
-                        'timer_detik'     => null,
-                    ];
+                // Kasus khusus PG: tabel/gambar pengantar berada tepat di atas nomor soal (mis. tabel tanpa nomor lalu "13. Banyak pensil...")
+                if (
+                    $currentMode === 'pg' &&
+                    $currentSoal !== null &&
+                    !empty($currentSoal['_auto_opened']) &&
+                    empty($currentSoal['opsi']) &&
+                    empty($currentSoal['has_kunci']) &&
+                    $this->isMediaOrTableOnlyContent($currentSoal['pertanyaan'])
+                ) {
+                    $currentSoal['nomor'] = $nomor;
+                    if ($teks !== '') {
+                        $currentSoal['pertanyaan'] .= ($currentSoal['pertanyaan'] !== '' ? "\n" : '') . $teks;
+                    }
+                    $currentSoal['_auto_opened'] = false;
                     continue;
                 }
+
+                // Kasus khusus Essay: jika gambar pengantar soal baru ditaruh tanpa nomor tepat setelah sub-poin a./b. soal sebelumnya
+                $carriedLeadingImages = [];
+                if ($currentMode === 'essay' && $currentSoal !== null) {
+                    $carriedLeadingImages = $this->detachTrailingLeadingImagesForNextEssay($currentSoal, $inPedoman);
+                }
+
+                $flushCurrent();
+                $inPedoman = false;
+
+                $initialPertanyaan = implode("\n", array_filter(array_merge($carriedLeadingImages, [$teks]), fn ($v) => $v !== ''));
+                $currentSoal = $makeNewSoal($currentMode, $nomor, $initialPertanyaan, false);
+                continue;
+            }
+
+            // 3b. Pengaman PG: setelah baris "Kunci Jawaban : X" muncul, konten baru (tabel/gambar/teks soal) PASTI memulai soal baru
+            // meskipun nomor soal di Word hilang atau berada di bawah tabel!
+            if ($currentMode === 'pg' && $currentSoal !== null && !empty($currentSoal['has_kunci'])) {
+                $flushCurrent();
+                $nextAutoNo = count($soalsPg) + 1;
+                $currentSoal = $makeNewSoal('pg', $nextAutoNo, '', true);
+            }
+
+            // 3c. Pengaman tambahan PG: jika soal sudah punya >= 2 opsi (mis. tanpa baris Kunci) lalu tiba-tiba muncul baris tabel baru
+            if ($currentMode === 'pg' && $currentSoal !== null && count($currentSoal['opsi']) >= 2 && $this->isMarkdownTableLine($line)) {
+                $flushCurrent();
+                $nextAutoNo = count($soalsPg) + 1;
+                $currentSoal = $makeNewSoal('pg', $nextAutoNo, '', true);
             }
 
             // Jika belum ada nomor soal, lewati (kop soal / petunjuk awal)
@@ -1134,11 +1515,21 @@ class WordQuestionParserService
 
             // Mode Essay: lanjutan teks pertanyaan atau lanjutan pedoman jawaban
             if ($currentMode === 'essay') {
-                if ($inPedoman) {
+                if ($inPedoman && !$this->isImageOnlyLine($line) && !$this->isMarkdownTableLine($line)) {
                     $currentSoal['pedoman_jawaban'] = trim(($currentSoal['pedoman_jawaban'] ?? '') . "\n" . $line);
                 } else {
+                    if ($inPedoman) {
+                        // Gambar atau tabel setelah Pedoman menandai pra-konten soal berikutnya
+                        $inPedoman = false;
+                    }
                     $currentSoal['pertanyaan'] .= ($currentSoal['pertanyaan'] !== '' ? "\n" : '') . $line;
                 }
+                continue;
+            }
+
+            // Mode PG: baris tabel selalu masuk ke pertanyaan (jangan pernah dipecah sebagai opsi inline / opsi tunggal)
+            if ($this->isMarkdownTableLine($line)) {
+                $currentSoal['pertanyaan'] .= ($currentSoal['pertanyaan'] !== '' ? "\n" : '') . $line;
                 continue;
             }
 
@@ -1151,7 +1542,7 @@ class WordQuestionParserService
                 continue;
             }
 
-            // Mode PG: cek baris opsi tunggal (misal: "A. Jakarta" atau "A) $x^2$" atau "A. [[DOCX_IMG:rId5]]")
+            // Mode PG: cek baris opsi tunggal (misal: "A. Jakarta" atau "a. 25" atau "A) $x^2$" atau "A. [[DOCX_IMG:rId5]]")
             if (!str_starts_with($line, '$') && preg_match('/^\(?([A-Ea-e])[\.\)\:\-]\s*(.*)$/i', $line, $om)) {
                 $huruf = strtoupper($om[1]);
                 $currentSoal['opsi'][$huruf] = trim($om[2]);
@@ -1182,10 +1573,7 @@ class WordQuestionParserService
             }
         }
 
-        ksort($soalsPg);
-        ksort($soalsEssay);
-
-        // Normalisasi nomor PG menjadi 1..N agar selalu selaras dengan LJK dan kunci jawaban
+        // Normalisasi nomor PG menjadi 1..N sesuai urutan dokumen asli (tanpa ksort yang bisa mengacak/menimpa)
         $pgList = [];
         $pgSeq = 1;
         foreach ($soalsPg as $pg) {
@@ -1193,7 +1581,7 @@ class WordQuestionParserService
             $pgList[] = $pg;
         }
 
-        // Normalisasi nomor essay menjadi 1..N agar selalu selaras dengan nomor Essay pada LJK
+        // Normalisasi nomor essay menjadi 1..N sesuai urutan dokumen asli
         $normalizedEssay = [];
         $essaySeq = 1;
         foreach ($soalsEssay as $es) {
@@ -1210,6 +1598,112 @@ class WordQuestionParserService
             'total_soal_essay' => count($normalizedEssay),
             'jumlah_opsi'      => $maxOpsiCount,
         ];
+    }
+
+    /**
+     * Deteksi apakah baris diawali nomor soal (1., 2), No. 3, Soal 4:, 13.)
+     * sambil menghindari false positive dari ekspresi matematika (2:3, 1:50, 18-(-11), 3.676).
+     *
+     * @return array{nomor: int, teks: string}|null
+     */
+    private function matchQuestionNumberLine(string $line): ?array
+    {
+        $line = trim($line);
+        if ($line === '' || str_starts_with($line, '$') || str_starts_with($line, '|')) {
+            return null;
+        }
+
+        // Format eksplisit: "No. 1.", "No 1:", "Soal 1 - ..."
+        if (preg_match('/^(?:no|soal)\.?\s*(\d{1,3})\s*([\.\)\:\-])?\s*(.*)$/iu', $line, $m)) {
+            $nomor = (int) $m[1];
+            if ($nomor >= 1 && $nomor <= 200) {
+                return ['nomor' => $nomor, 'teks' => trim($m[3] ?? '')];
+            }
+            return null;
+        }
+
+        // Format standar angka + titik atau tutup kurung: "1.", "1. Teks", "1) Teks", "4. (-100) + 50 =", "13."
+        if (preg_match('/^(\d{1,3})([\.\)])(?:\s+(.*)|$|(?=\D)(.*))$/iu', $line, $m)) {
+            $nomor = (int) $m[1];
+            $teks = trim(($m[3] ?? '') !== '' ? $m[3] : ($m[4] ?? ''));
+            if ($nomor >= 1 && $nomor <= 200) {
+                return ['nomor' => $nomor, 'teks' => $teks];
+            }
+            return null;
+        }
+
+        // Format angka + ":" atau "-" hanya diterima bila diikuti spasi + teks kalimat alfabet (bukan rasio 1:50 / operasi 18 - (-11))
+        if (preg_match('/^(\d{1,3})([\:\-])\s+([A-Za-z][A-Za-z].*)$/u', $line, $m)) {
+            $nomor = (int) $m[1];
+            if ($nomor >= 1 && $nomor <= 200) {
+                return ['nomor' => $nomor, 'teks' => trim($m[3])];
+            }
+        }
+
+        return null;
+    }
+
+    private function isMarkdownTableLine(string $line): bool
+    {
+        $t = trim($line);
+        return strlen($t) >= 3 && str_starts_with($t, '|') && str_ends_with($t, '|');
+    }
+
+    private function isImageOnlyLine(string $line): bool
+    {
+        $t = trim($line);
+        if (!str_contains($t, '[[DOCX_IMG:')) {
+            return false;
+        }
+        $withoutTokens = trim((string) preg_replace(self::IMAGE_TOKEN_REGEX, '', $t));
+        return $withoutTokens === '';
+    }
+
+    private function isMediaOrTableOnlyContent(string $text): bool
+    {
+        $lines = array_values(array_filter(array_map('trim', explode("\n", $text)), fn ($l) => $l !== ''));
+        if (empty($lines)) {
+            return true;
+        }
+        foreach ($lines as $l) {
+            if (!$this->isMarkdownTableLine($l) && !$this->isImageOnlyLine($l)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Pada mode Essay, apabila guru menempel gambar pengantar soal baru pada paragraf tanpa nomor tepat setelah
+     * sub-poin berhuruf (a., b., ...) milik soal sebelumnya, pindahkan gambar tersebut ke soal Essay baru.
+     */
+    private function detachTrailingLeadingImagesForNextEssay(array &$prevEssay, bool $wasInPedoman): array
+    {
+        $lines = explode("\n", trim((string) ($prevEssay['pertanyaan'] ?? '')));
+        if (count($lines) < 2) {
+            return [];
+        }
+
+        $trailingImages = [];
+        while (!empty($lines) && $this->isImageOnlyLine(end($lines))) {
+            array_unshift($trailingImages, array_pop($lines));
+        }
+
+        if (empty($trailingImages) || empty($lines)) {
+            return [];
+        }
+
+        $lastNonImgLine = trim((string) end($lines));
+        $endsWithSubPoint = (bool) preg_match('/^\(?[a-e][\.\)]\s+/i', $lastNonImgLine);
+        $prevTextLower = strtolower(implode(' ', $lines));
+        $mentionsVisual = (bool) preg_match('/\b(gambar|ilustrasi|foto|peta|denah|grafik|diagram|tabel|bangun)\b/i', $prevTextLower);
+
+        if ($wasInPedoman || ($endsWithSubPoint && !$mentionsVisual)) {
+            $prevEssay['pertanyaan'] = implode("\n", $lines);
+            return $trailingImages;
+        }
+
+        return [];
     }
 
     /**
@@ -1253,10 +1747,14 @@ class WordQuestionParserService
     }
 
     /**
-     * Ekstrak beberapa opsi pilihan jika berada dalam 1 baris (aman terhadap rumus LaTeX $...$)
+     * Ekstrak beberapa opsi pilihan jika berada dalam 1 baris (aman terhadap rumus LaTeX $...$ dan baris tabel)
      */
     private function extractInlineOptions(string $line): array
     {
+        if (str_starts_with($line, '|') || str_starts_with($line, '[[DOCX_IMG:')) {
+            return [];
+        }
+
         // Mask sementara blok $...$ agar isi rumus tidak pernah salah dipecah sebagai opsi inline
         $masked = $line;
         $placeholders = [];
@@ -1271,7 +1769,7 @@ class WordQuestionParserService
         $options = [];
         $pattern = '/(?<=\s|^)([A-Ea-e])[\.\)]\s*(.*?)(?=(?:\s+[A-Ea-e][\.\)]|$))/i';
         if (preg_match_all($pattern, $masked, $matches, PREG_SET_ORDER)) {
-            if (count($matches) >= 2) {
+            if (count($matches) >= 2 && strtoupper(trim($matches[0][1])) === 'A') {
                 foreach ($matches as $m) {
                     $huruf = strtoupper(trim($m[1]));
                     $text = trim($m[2]);

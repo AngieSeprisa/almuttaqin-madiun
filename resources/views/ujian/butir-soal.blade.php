@@ -61,7 +61,60 @@
         font-size: 14.5px;
         line-height: 1.65;
         color: var(--text-primary, #0f172a);
-        white-space: pre-line;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .soal-text-block {
+        word-break: break-word;
+    }
+    .soal-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        margin: 4px 0;
+    }
+    .soal-table {
+        border-collapse: collapse;
+        min-width: 260px;
+        max-width: 100%;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        overflow: hidden;
+        font-size: 13.5px;
+    }
+    .soal-table th,
+    .soal-table td {
+        border: 1px solid #cbd5e1;
+        padding: 8px 12px;
+        text-align: center;
+        vertical-align: middle;
+        color: #0f172a;
+    }
+    .soal-table th {
+        background: #f1f5f9;
+        font-weight: 700;
+        color: #1e293b;
+    }
+    .soal-table td.soal-table-media-cell {
+        background: #ffffff;
+        padding: 10px 12px;
+    }
+    .soal-inline-img-group {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+    .soal-inline-img {
+        height: 56px;
+        width: auto;
+        max-width: 140px;
+        object-fit: contain;
+        vertical-align: middle;
+        cursor: zoom-in;
+        border-radius: 4px;
     }
     .butir-img-row {
         display: flex;
@@ -309,7 +362,7 @@
             </div>
 
             @if(trim((string) $s->pertanyaan) !== '')
-                <div class="butir-q-text">{{ $s->pertanyaan }}</div>
+                <div class="butir-q-text">{!! $s->pertanyaan_html !!}</div>
             @endif
 
             @if(!empty($qImgs))
@@ -404,7 +457,7 @@
             </div>
 
             @if(trim((string) $s->pertanyaan) !== '')
-                <div class="butir-q-text">{{ $s->pertanyaan }}</div>
+                <div class="butir-q-text">{!! $s->pertanyaan_html !!}</div>
             @endif
 
             @if(!empty($qImgs))
@@ -621,18 +674,82 @@
         target.dispatchEvent(new Event('input'));
     }
 
+    const storageBaseUrl = @json(rtrim(asset('storage'), '/'));
+
+    function renderRichQuestionPreview(raw) {
+        const lines = String(raw ?? '').split(/\r?\n/);
+        const isTbl = l => {
+            const t = l.trim();
+            return t.length >= 3 && t.startsWith('|') && t.endsWith('|');
+        };
+        const parseRow = l => l.trim().slice(1, -1).split(/(?<!\\)\|/).map(c => c.replace(/\\\|/g, '|').trim());
+        const isSep = cells => cells.length > 0 && cells.every(c => /^:?-{2,}:?$/.test(c));
+        const fmtCell = text => {
+            let count = 0;
+            const out = escapeHtml(text).replace(/\[\[IMG:([A-Za-z0-9_\-\/]+\.(?:png|jpg|jpeg|gif|webp|svg))\]\]/gi, (_, p) => {
+                if (p.includes('..')) return '';
+                count++;
+                const u = escapeHtml(storageBaseUrl + '/' + p.replace(/^\/+/, ''));
+                return `<img src="${u}" class="soal-inline-img" onclick="openImgZoom(this.src)" alt="Ilustrasi">`;
+            }).trim();
+            if (count > 0 && out.replace(/<img\b[^>]*>/g, '').trim() === '') {
+                return `<div class="soal-inline-img-group">${out}</div>`;
+            }
+            return out;
+        };
+
+        const blocks = [];
+        let i = 0;
+        while (i < lines.length) {
+            if (isTbl(lines[i])) {
+                const rows = [];
+                while (i < lines.length && isTbl(lines[i])) {
+                    rows.push(parseRow(lines[i]));
+                    i++;
+                }
+                const hasSep = rows.length >= 2 && isSep(rows[1]);
+                const firstHasImg = rows[0].some(c => c.includes('[[IMG:'));
+                let html = '<div class="soal-table-wrap"><table class="soal-table">';
+                if (hasSep && !firstHasImg) {
+                    html += '<thead><tr>' + rows[0].map(c => `<th>${fmtCell(c)}</th>`).join('') + '</tr></thead><tbody>';
+                    for (let r = 2; r < rows.length; r++) {
+                        html += '<tr>' + rows[r].map(c => `<td${c.includes('[[IMG:') ? ' class="soal-table-media-cell"' : ''}>${fmtCell(c)}</td>`).join('') + '</tr>';
+                    }
+                    html += '</tbody>';
+                } else {
+                    html += '<tbody>';
+                    rows.forEach((row, rIdx) => {
+                        if (rIdx === 1 && hasSep) return;
+                        html += '<tr>' + row.map(c => `<td${c.includes('[[IMG:') ? ' class="soal-table-media-cell"' : ''}>${fmtCell(c)}</td>`).join('') + '</tr>';
+                    });
+                    html += '</tbody>';
+                }
+                html += '</table></div>';
+                blocks.push(html);
+            } else {
+                const txt = [];
+                while (i < lines.length && !isTbl(lines[i])) {
+                    txt.push(fmtCell(lines[i]));
+                    i++;
+                }
+                blocks.push(`<div class="soal-text-block">${txt.join('<br>')}</div>`);
+            }
+        }
+        return blocks.join('');
+    }
+
     function updateMathPreview(inputId, previewId) {
         const input = document.getElementById(inputId);
         const box = document.getElementById(previewId);
         if (!input || !box) return;
         const val = input.value.trim();
-        if (val === '' || !val.includes('$')) {
+        if (val === '' || (!val.includes('$') && !val.includes('|') && !val.includes('[[IMG:'))) {
             box.style.display = 'none';
             box.innerHTML = '';
             return;
         }
         box.style.display = 'block';
-        box.innerHTML = escapeHtml(val).replace(/\r?\n/g, '<br>');
+        box.innerHTML = renderRichQuestionPreview(val);
         renderKaTeX(box);
     }
 

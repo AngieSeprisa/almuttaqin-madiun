@@ -863,8 +863,19 @@ class UjianController extends Controller
             return $p;
         };
 
-        $remapList = function (array &$list) use ($remapPath) {
+        $remapInlineImgs = function (?string $text) use ($remapPath): ?string {
+            if ($text === null || !str_contains($text, '[[IMG:')) {
+                return $text;
+            }
+            return preg_replace_callback('/\[\[IMG:([^\]]+)\]\]/', function ($m) use ($remapPath) {
+                $mapped = $remapPath(trim($m[1]));
+                return $mapped ? "[[IMG:{$mapped}]]" : '';
+            }, $text);
+        };
+
+        $remapList = function (array &$list) use ($remapPath, $remapInlineImgs) {
             foreach ($list as &$item) {
+                $item['pertanyaan'] = $remapInlineImgs($item['pertanyaan'] ?? null) ?? '';
                 $item['gambar'] = $remapPath($item['gambar'] ?? null);
                 if (!empty($item['gambar_tambahan']) && is_array($item['gambar_tambahan'])) {
                     $item['gambar_tambahan'] = array_values(array_filter(array_map($remapPath, $item['gambar_tambahan'])));

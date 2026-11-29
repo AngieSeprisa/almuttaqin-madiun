@@ -44,6 +44,7 @@ class UjianSoal extends Model
     protected $appends = [
         'gambar_urls',
         'opsi_gambar_urls',
+        'pertanyaan_html',
     ];
 
     public function isEssay(): bool
@@ -99,6 +100,151 @@ class UjianSoal extends Model
         }
 
         return $result;
+    }
+
+    /**
+     * HTML aman untuk pertanyaan (mendukung teks multi-baris, tabel Markdown | ... |,
+     * serta gambar inline [[IMG:path]] di dalam sel tabel maupun teks, tetap kompatibel dengan KaTeX).
+     */
+    public function getPertanyaanHtmlAttribute(): string
+    {
+        return self::renderRichText($this->pertanyaan);
+    }
+
+    /**
+     * Render teks soal menjadi HTML aman (XSS-safe):
+     * - Seluruh teks di-escape melalui e() terlebih dahulu
+     * - Blok baris tabel Markdown (| col1 | col2 |) dirender sebagai <table class="soal-table">
+     * - Token [[IMG:path]] yang valid pada storage publik dirender sebagai <img> inline
+     */
+    public static function renderRichText(?string $text): string
+    {
+        $raw = trim((string) $text);
+        if ($raw === '') {
+            return '';
+        }
+
+        $lines = preg_split('/\r\n|\r|\n/', $raw) ?: [];
+        $blocks = [];
+        $count = count($lines);
+        $i = 0;
+
+        $isTableLine = static function (string $l): bool {
+            $t = trim($l);
+            return strlen($t) >= 3 && str_starts_with($t, '|') && str_ends_with($t, '|');
+        };
+
+        $parseTableRow = static function (string $l): array {
+            $t = trim($l);
+            $inner = substr($t, 1, -1);
+            // Pisahkan berdasarkan '|' yang tidak didahului backslash
+            $cells = preg_split('/(?<!\\\\)\|/', $inner) ?: [];
+            return array_map(static fn ($c) => trim(str_replace('\\|', '|', $c)), $cells);
+        };
+
+        $isSeparatorRow = static function (array $cells): bool {
+            if (empty($cells)) {
+                return false;
+            }
+            foreach ($cells as $c) {
+                if (!preg_match('/^:?-{2,}:?$/', $c)) {
+                    return false;
+                }
+            }
+            return true;
+        };
+
+        $formatInlineCell = static function (string $cellText): string {
+            $escaped = e($cellText);
+            $imgCount = 0;
+            $rendered = preg_replace_callback(
+                '/\[\[IMG:([A-Za-z0-9_\-\/]+\.(?:png|jpg|jpeg|gif|webp|svg))\]\]/i',
+                static function ($m) use (&$imgCount) {
+                    $path = ltrim($m[1], '/');
+                    if (str_contains($path, '..')) {
+                        return '';
+                    }
+                    $imgCount++;
+                    $url = e(asset('storage/' . $path));
+                    return '<img src="' . $url . '" class="soal-inline-img" onclick="if(window.openImageZoom){window.openImageZoom(this.src)}else if(window.openImgZoom){window.openImgZoom(this.src)}" alt="Ilustrasi">';
+                },
+                $escaped
+            );
+
+            $rendered = trim((string) $rendered);
+            if ($imgCount > 0) {
+                $onlyImgs = trim((string) preg_replace('/<img\b[^>]*>/', '', $rendered)) === '';
+                if ($onlyImgs) {
+                    return '<div class="soal-inline-img-group">' . $rendered . '</div>';
+                }
+            }
+
+            return $rendered;
+        };
+
+        while ($i < $count) {
+            if ($isTableLine($lines[$i])) {
+                $tableRows = [];
+                while ($i < $count && $isTableLine($lines[$i])) {
+                    $tableRows[] = $parseTableRow($lines[$i]);
+                    $i++;
+                }
+
+                $hasSep = count($tableRows) >= 2 && $isSeparatorRow($tableRows[1]);
+                $firstRowHasImg = false;
+                foreach ($tableRows[0] as $c) {
+                    if (str_contains($c, '[[IMG:')) {
+                        $firstRowHasImg = true;
+                        break;
+                    }
+                }
+
+                $html = '<div class="soal-table-wrap"><table class="soal-table">';
+                if ($hasSep && !$firstRowHasImg) {
+                    $html .= '<thead><tr>';
+                    foreach ($tableRows[0] as $hCell) {
+                        $html .= '<th>' . $formatInlineCell($hCell) . '</th>';
+                    }
+                    $html .= '</tr></thead><tbody>';
+                    for ($r = 2; $r < count($tableRows); $r++) {
+                        $html .= '<tr>';
+                        foreach ($tableRows[$r] as $bCell) {
+                            $hasImg = str_contains($bCell, '[[IMG:');
+                            $cls = $hasImg ? ' class="soal-table-media-cell"' : '';
+                            $html .= '<td' . $cls . '>' . $formatInlineCell($bCell) . '</td>';
+                        }
+                        $html .= '</tr>';
+                    }
+                    $html .= '</tbody>';
+                } else {
+                    $html .= '<tbody>';
+                    foreach ($tableRows as $rIdx => $rowCells) {
+                        if ($rIdx === 1 && $hasSep) {
+                            continue;
+                        }
+                        $html .= '<tr>';
+                        foreach ($rowCells as $bCell) {
+                            $hasImg = str_contains($bCell, '[[IMG:');
+                            $cls = $hasImg ? ' class="soal-table-media-cell"' : '';
+                            $html .= '<td' . $cls . '>' . $formatInlineCell($bCell) . '</td>';
+                        }
+                        $html .= '</tr>';
+                    }
+                    $html .= '</tbody>';
+                }
+                $html .= '</table></div>';
+                $blocks[] = $html;
+            } else {
+                $textLines = [];
+                while ($i < $count && !$isTableLine($lines[$i])) {
+                    $textLines[] = $formatInlineCell($lines[$i]);
+                    $i++;
+                }
+                $blocks[] = '<div class="soal-text-block">' . implode('<br>', $textLines) . '</div>';
+            }
+        }
+
+        return implode('', $blocks);
     }
 
     /**

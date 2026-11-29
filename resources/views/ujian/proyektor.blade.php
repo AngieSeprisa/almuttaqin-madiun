@@ -154,6 +154,63 @@
             font-size: 1.08em;
             color: #ffffff;
         }
+        .q-text .soal-text-block {
+            margin-bottom: 10px;
+        }
+        .q-text .soal-text-block:last-child {
+            margin-bottom: 0;
+        }
+        .q-text .soal-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            margin: 14px 0;
+        }
+        .q-text .soal-table {
+            border-collapse: collapse;
+            min-width: 340px;
+            max-width: 100%;
+            background: #0f172a;
+            border: 2px solid #475569;
+            border-radius: 12px;
+            overflow: hidden;
+            font-size: 21px;
+            font-weight: 600;
+        }
+        .q-text .soal-table th,
+        .q-text .soal-table td {
+            border: 2px solid #475569;
+            padding: 12px 18px;
+            text-align: center;
+            vertical-align: middle;
+            color: #f8fafc;
+        }
+        .q-text .soal-table th {
+            background: #1e293b;
+            color: #93c5fd;
+            font-weight: 800;
+        }
+        .q-text .soal-table td.soal-table-media-cell {
+            background: #ffffff;
+            color: #0f172a;
+            padding: 14px 16px;
+        }
+        .q-text .soal-inline-img-group {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .q-text .soal-inline-img {
+            height: 78px;
+            width: auto;
+            max-width: 180px;
+            object-fit: contain;
+            vertical-align: middle;
+            cursor: zoom-in;
+            border-radius: 6px;
+            background: #ffffff;
+        }
 
         /* GAMBAR PERTANYAAN (Latar putih bersih agar grafik / diagram garis hitam tajam di layar proyektor) */
         .q-media-gallery {
@@ -579,7 +636,7 @@
             const pertanyaanStr = (q.pertanyaan || '').trim();
             if (pertanyaanStr !== '') {
                 qText.style.display = 'block';
-                qText.innerHTML = formatRichText(pertanyaanStr);
+                qText.innerHTML = q.pertanyaan_html || formatRichText(pertanyaanStr);
             } else {
                 qText.style.display = 'none';
                 qText.innerHTML = '';

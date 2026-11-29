@@ -2072,4 +2072,321 @@ class UjianOmrTest extends TestCase
         $cetakBa->assertSee('Demam tinggi');
         $cetakBa->assertSee('Ujian berlangsung tertib, 1 siswa sakit atas nama Cahya Pratama.');
     }
+
+    public function test_upload_word_20_pg_dan_5_essay_dengan_tabel_gambar_berulang_autonumbering_dan_restart_numbering(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        $ujian = Ujian::create([
+            'kode_ujian'        => 'UJN-MTK-20PG5E',
+            'nama_ujian'        => 'PAS Matematika 7A (20 PG + 5 Essay)',
+            'kelas_id'          => $this->kelas->id,
+            'mapel_id'          => $this->mapel->id,
+            'guru_id'           => $this->admin->id,
+            'jumlah_soal'       => 20,
+            'jumlah_soal_essay' => 5,
+            'jumlah_opsi'       => 4,
+            'bobot_benar'       => 1,
+            'bobot_pg'          => 70,
+            'bobot_essay'       => 30,
+            'tanggal_ujian'     => now()->toDateString(),
+            'status'            => 'aktif',
+        ]);
+
+        $tinyPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+        $tmpDocx = tempnam(sys_get_temp_dir(), 'mtk_20pg5e_') . '.docx';
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($tmpDocx, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true);
+
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+    <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+    <Default Extension="xml" ContentType="application/xml"/>
+    <Default Extension="png" ContentType="image/png"/>
+    <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+    <Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>
+</Types>');
+
+        $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>');
+
+        $zip->addFromString('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    <Relationship Id="rIdSiswa" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/siswa.png"/>
+    <Relationship Id="rIdPensil" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/pensil.png"/>
+    <Relationship Id="rIdTelur" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/telur.png"/>
+    <Relationship Id="rIdPeta" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/peta.png"/>
+</Relationships>');
+
+        // numbering.xml: numId=1 (ilvl 0 decimal soal, ilvl 1 lowerLetter opsi/sub-soal), numId=2 (restart numbering Essay)
+        $zip->addFromString('word/numbering.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+    <w:abstractNum w:abstractNumId="1">
+        <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/></w:lvl>
+        <w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/></w:lvl>
+    </w:abstractNum>
+    <w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num>
+    <w:num w:numId="2">
+        <w:abstractNumId w:val="1"/>
+        <w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride>
+    </w:num>
+    <w:num w:numId="3">
+        <w:abstractNumId w:val="1"/>
+        <w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride>
+    </w:num>
+</w:numbering>');
+
+        $zip->addFromString('word/media/siswa.png', $tinyPng);
+        $zip->addFromString('word/media/pensil.png', $tinyPng);
+        $zip->addFromString('word/media/telur.png', $tinyPng);
+        $zip->addFromString('word/media/peta.png', $tinyPng);
+
+        $esc = fn (string $t) => htmlspecialchars($t, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $pNum = fn (string $text, int $numId = 1, int $ilvl = 0) =>
+            '<w:p><w:pPr><w:numPr><w:ilvl w:val="' . $ilvl . '"/><w:numId w:val="' . $numId . '"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">' . $esc($text) . '</w:t></w:r></w:p>';
+        $pPlain = fn (string $text) =>
+            '<w:p><w:r><w:t xml:space="preserve">' . $esc($text) . '</w:t></w:r></w:p>';
+        $draw = fn (string $rId) =>
+            '<w:r><w:drawing><a:blip r:embed="' . $rId . '"/></w:drawing></w:r>';
+        $frac = fn (string $n, string $d) =>
+            '<m:oMath><m:f><m:num><m:r><m:t>' . $n . '</m:t></m:r></m:num><m:den><m:r><m:t>' . $d . '</m:t></m:r></m:den></m:f></m:oMath>';
+
+        $makePgBlock = function (string $qXml, array $opts, string $kunci) use ($pNum, $pPlain): string {
+            $out = $qXml;
+            foreach ($opts as $opt) {
+                $out .= $pNum($opt, 1, 1);
+            }
+            $out .= $pPlain('Kunci Jawaban : ' . $kunci);
+            return $out;
+        };
+
+        $body = '';
+        $body .= $pPlain('TEMPLATE NASKAH SOAL UJIAN');
+        $body .= $pPlain('Petunjuk: Tulis soal Pilihan Ganda dengan nomor (1, 2, 3...), opsi (A-E), dan Kunci:. Jika ada soal uraian, tulis pemisah [ESSAY] lalu nomor 1, 2, dst.');
+        $body .= $pPlain('[PILIHAN GANDA]');
+
+        // PG 1 (dengan superscript -4^0 C)
+        $body .= $pNum('Berikut ini yang bukan merupakan penerapan bilangan bulat positif adalah ...');
+        $body .= '<w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">Es krim akan membeku pada suhu -4</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>0</w:t></w:r><w:r><w:t xml:space="preserve"> C</w:t></w:r></w:p>';
+        $body .= $pNum('Soni mendaki gunung semeru dengan ketinggian 3.676 mdpl', 1, 1);
+        $body .= $pNum('Kecepatan kendaraan bermotor yang melaju di jalan raya-rata adalah 60 km/jam', 1, 1);
+        $body .= $pNum('Kecepatan seseorang berjalan kaki sebesar 20 km/jam', 1, 1);
+        $body .= $pPlain('Kunci jawaban : A');
+
+        // PG 2..9
+        $body .= $makePgBlock($pNum('Nilai dari 60 : 4 + (-5) adalah ....'), ['25', '20', '15', '10'], 'D');
+        $body .= $makePgBlock($pNum('Hasil 100 x 0,34 : 2 ='), ['340', '34', '170', '17'], 'D');
+        $body .= $makePgBlock($pNum('(-100) + 50 - 25 ='), ['75', '-75', '125', '-125'], 'B');
+        $body .= $makePgBlock($pNum('Dalam sebuah kompetisi Matematika, nilai yang diperoleh oleh Rani adalah ....'), ['80', '70', '75', '85'], 'C');
+        $body .= $makePgBlock($pNum('Jika a = 6, b = -5 dan c = 3, maka nilai dari (a+c)xb adalah .......'), ['54', '65', '-54', '-65'], 'C');
+        $body .= $makePgBlock($pNum('KPK dan FPB dari 24, 45 dan 60 adalah ...'), ['240 dan 9', '270 dan 8', '405 dan 2', '360 dan 3'], 'D');
+        $body .= $makePgBlock($pNum('Zaky berlatih ASAD setiap 4 hari sekali... mereka berlatih bersama lagi pada tanggal ....'), ['28 Januari 2026', '29 Januari 2026', '30 Januari 2026', '31 Januari 2026'], 'B');
+        $body .= $makePgBlock($pNum('Yang dimaksud dengan bilangan rasional adalah ....'), ['Bilangan prima', 'Bilangan bulat', 'Bilangan bentuk a/b dengan b != 0', 'Bilangan irasional'], 'C');
+
+        // PG 10 (pecahan OMML 5 4/5)
+        $q10 = '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">Bentuk desimal dari 5</w:t></w:r>' . $frac('4', '5') . '<w:r><w:t xml:space="preserve"> adalah ......</w:t></w:r></w:p>';
+        $body .= $makePgBlock($q10, ['5,6', '5,8', '0,58', '0,56'], 'B');
+
+        // PG 11
+        $body .= $makePgBlock($pNum('Hasil dari 0,35 x 60 : 7 = ......'), ['3', '0,3', '0,03', '0,003'], 'A');
+
+        // PG 12 (pecahan OMML 1/5)
+        $q12 = '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">Ibu memiliki beras sebanyak 2 kuintal. Sebanyak </w:t></w:r>' . $frac('1', '5') . '<w:r><w:t xml:space="preserve"> beras disumbangkan. Sisa beras ibu adalah .... Kg</w:t></w:r></w:p>';
+        $body .= $makePgBlock($q12, ['120', '140', '150', '160'], 'D');
+
+        // PG 13: Paragraf KOSONG bernomor 13. + TABEL 2x2 gambar berulang (2 siswa | 5 siswa // 4 pensil | ......) + teks tanpa nomor!
+        $body .= '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr></w:p>';
+        $body .= '<w:tbl>'
+            . '<w:tr>'
+            .   '<w:tc><w:p>' . $draw('rIdSiswa') . $draw('rIdSiswa') . '</w:p></w:tc>'
+            .   '<w:tc><w:p>' . $draw('rIdSiswa') . $draw('rIdSiswa') . $draw('rIdSiswa') . $draw('rIdSiswa') . $draw('rIdSiswa') . '</w:p></w:tc>'
+            . '</w:tr>'
+            . '<w:tr>'
+            .   '<w:tc><w:p>' . $draw('rIdPensil') . $draw('rIdPensil') . $draw('rIdPensil') . $draw('rIdPensil') . '</w:p></w:tc>'
+            .   '<w:tc><w:p><w:r><w:t>..................</w:t></w:r></w:p></w:tc>'
+            . '</w:tr>'
+            . '</w:tbl>';
+        $body .= $pPlain('Banyak pensil yang dibutuhkan oleh 5 orang siswa adalah ........');
+        $body .= $pNum('12', 1, 1) . $pNum('14', 1, 1) . $pNum('10', 1, 1) . $pNum('8', 1, 1) . $pPlain('Kunci Jawaban : C');
+
+        // PG 14
+        $body .= $makePgBlock($pNum('Peternak ayam memiliki persediaan makanan 80 kg untuk 200 ekor ayam...'), ['50 kg', '60 kg', '70 kg', '65 kg'], 'B');
+
+        // PG 15 (pecahan 2/5 & opsi rasio 2:3, 3:2, 2;5, 3:5)
+        $q15 = '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">Diketahui jumlah siswa SMP Al Muttaqin adalah 250 siswa. Jika </w:t></w:r>' . $frac('2', '5') . '<w:r><w:t xml:space="preserve"> bagian adalah laki-laki, berapa perbandingannya?</w:t></w:r></w:p>';
+        $body .= $makePgBlock($q15, ['2:3', '3:2', '2;5', '3:5'], 'A');
+
+        // PG 16 (tabel 4x3 Gelas / Air / Kopi di tengah soal)
+        $body .= $pNum('Perhatikan tabel berikut !');
+        $body .= '<w:tbl>'
+            . '<w:tr><w:tc><w:p><w:r><w:t>Gelas</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Air</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>kopi</w:t></w:r></w:p></w:tc></w:tr>'
+            . '<w:tr><w:tc><w:p><w:r><w:t>A</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>200 ml</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>1 sendok</w:t></w:r></w:p></w:tc></w:tr>'
+            . '<w:tr><w:tc><w:p><w:r><w:t>B</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>300 ml</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>2 sendok</w:t></w:r></w:p></w:tc></w:tr>'
+            . '<w:tr><w:tc><w:p><w:r><w:t>C</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>400 ml</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>3 sendok</w:t></w:r></w:p></w:tc></w:tr>'
+            . '</w:tbl>';
+        $body .= $pPlain('Dari data di atas manakah gelas dengan campuran air dan kopi yang paling pekat?');
+        $body .= $pNum('Gelas A', 1, 1) . $pNum('Gelas B', 1, 1) . $pNum('Gelas C', 1, 1) . $pNum('Semua sama pekatnya', 1, 1) . $pPlain('Kunci Jawaban : C');
+
+        // PG 17
+        $body .= $makePgBlock($pNum('Skala pada peta kota Madiun tertera 1:1.000.000, jika jarak pada peta 10 cm maka jarak sebenarnya adalah ....'), ['110 km', '100 km', '10 km', '1000 km'], 'B');
+
+        // PG 18: TANPA paragraf bernomor di atas tabel! Langsung tabel 3x4 setelah Kunci PG 17, lalu teks bernomor di bawah tabel!
+        $body .= '<w:tbl>'
+            . '<w:tr><w:tc><w:p><w:r><w:t>Jenis kue</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Gula</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Tepung</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Telur</w:t></w:r></w:p></w:tc></w:tr>'
+            . '<w:tr><w:tc><w:p><w:r><w:t>Donat</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>5 kg</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>10 kg</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>5 kg</w:t></w:r></w:p></w:tc></w:tr>'
+            . '<w:tr><w:tc><w:p><w:r><w:t>Bakpao</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>7 kg</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>21 kg</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>17 kg</w:t></w:r></w:p></w:tc></w:tr>'
+            . '</w:tbl>';
+        $body .= $makePgBlock($pNum('Seorang pengusaha kue setiap hari memproduksi donat dan bakpao. Perbandingan gula dan telur adalah ....'), ['11 : 8', '6 : 11', '31 : 22', '12 : 31'], 'B');
+
+        // PG 19 & PG 20 (opsi skala 1:5, 1:50, 1:500, 1:5000)
+        $body .= $makePgBlock($pNum('Kecepatan sebuah kendaraan menempuh 60 km adalah 40 km/jam. Jika 60 km/jam berapa jaraknya?'), ['40 km', '400 km', '90 km', '80 km'], 'C');
+        $body .= $makePgBlock($pNum('Suatu gedung sekolah memiliki ukuran 20m x 30m. Skala denah tersebut adalah ...'), ['1:5', '1:50', '1:500', '1:5000'], 'B');
+
+        // Bagian [ESSAY] (5 soal: termasuk gambar pra-soal tanpa nomor, paragraf kosong bernomor sebelum gambar, pecahan OMML, & restart numbering di Essay 5!)
+        $body .= $pPlain('[ESSAY]');
+
+        // Essay 1
+        $body .= $pNum('Tentukan hasil dari operasi bilangan berikut !', 2, 0);
+        $body .= $pNum('18 - (-11) x 20 =', 2, 1);
+        $body .= $pNum('15 x (-3) : 9 = ....', 2, 1);
+
+        // Essay 2 (gambar telur berada di paragraf tanpa nomor tepat sebelum nomor 2.)
+        $body .= '<w:p>' . $draw('rIdTelur') . '</w:p>';
+        $body .= $pNum('Ibu berencana membuat kue bolu sebanyak 50 pcs. Harga telur per kg Rp 28.000,00. Menurutmu:', 2, 0);
+        $body .= $pNum('Berapa kg telur yang dibutuhkan ibu untuk membuat bolu?', 2, 1);
+        $body .= $pNum('Berapa uang yang seharusnya dibayarkan oleh ibu ?', 2, 1);
+
+        // Essay 3 (pecahan OMML 5 1/4 x 7 3/8)
+        $body .= $pNum('Hitunglah operasi bilangan berikut !', 2, 0);
+        $body .= $pNum('(0,45 + 0,15) : 3 = .....', 2, 1);
+        $body .= '<w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>5</w:t></w:r>' . $frac('1', '4') . '<w:r><w:t xml:space="preserve"> x 7</w:t></w:r>' . $frac('3', '8') . '<w:r><w:t xml:space="preserve"> = .....</w:t></w:r></w:p>';
+
+        // Essay 4 (paragraf kosong bernomor 4. + gambar peta + teks dengan 30 km^2)
+        $body .= '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr></w:p>';
+        $body .= '<w:p>' . $draw('rIdPeta') . '</w:p>';
+        $body .= '<w:p><w:r><w:t xml:space="preserve">Walikota Madiun mengadakan lomba menggambar denah Kota Madiun. Luas sebenarnya 30 km</w:t></w:r><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>2</w:t></w:r><w:r><w:t xml:space="preserve">, menurutmu:</w:t></w:r></w:p>';
+        $body .= $pNum('Walikota harus menyiapkan berapa peserta untuk perlombaan ini ?', 2, 1);
+        $body .= $pNum('Panjang denah Kota Madiun yang harus digambar oleh peserta adalah...', 2, 1);
+
+        // Essay 5 (memakai numId=3 yang restart at 1 -> tidak boleh menimpa Essay 1!)
+        $body .= $pNum('Suatu pekerjaan membangun gedung selesai dalam 15 hari oleh 10 orang. Jika ditambah 5 pegawai, selesai berapa hari?', 3, 0);
+
+        $documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+            xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"
+            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+            xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+    <w:body>' . $body . '</w:body>
+</w:document>';
+
+        $zip->addFromString('word/document.xml', $documentXml);
+        $zip->close();
+
+        $uploadedWord = new UploadedFile(
+            $tmpDocx,
+            'soal_matematika_20pg_5essay.docx',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            null,
+            true
+        );
+
+        $res = $this->actingAs($this->admin)->post(route('ujian.upload-word', $ujian->id), [
+            'file_word'      => $uploadedWord,
+            'timer_per_soal' => 120,
+            'timer_essay'    => 240,
+        ]);
+        @unlink($tmpDocx);
+
+        $res->assertRedirect();
+        $res->assertSessionHas('success');
+
+        $ujian->refresh();
+        $this->assertSame(20, $ujian->jumlah_soal);
+        $this->assertSame(5, $ujian->jumlah_soal_essay);
+        $this->assertSame(4, $ujian->jumlah_opsi);
+
+        $pgList = $ujian->soalsPg()->orderBy('nomor_soal')->get()->keyBy('nomor_soal');
+        $essayList = $ujian->soalsEssay()->orderBy('nomor_soal')->get()->keyBy('nomor_soal');
+        $this->assertCount(20, $pgList);
+        $this->assertCount(5, $essayList);
+
+        // Verifikasi seluruh 20 kunci jawaban PG tepat urut 1..20
+        $expectedKeys = [
+            1 => 'A', 2 => 'D', 3 => 'D', 4 => 'B', 5 => 'C',
+            6 => 'C', 7 => 'D', 8 => 'B', 9 => 'C', 10 => 'B',
+            11 => 'A', 12 => 'D', 13 => 'C', 14 => 'B', 15 => 'A',
+            16 => 'C', 17 => 'B', 18 => 'B', 19 => 'C', 20 => 'B',
+        ];
+        foreach ($expectedKeys as $no => $expectedKey) {
+            $this->assertSame($expectedKey, $pgList[$no]->kunci_jawaban, "Kunci PG nomor {$no} tidak cocok.");
+        }
+
+        // PG 12 tetap utuh (tidak ditimpa tabel/opsi PG 13!)
+        $this->assertStringContainsString('Ibu memiliki beras', $pgList[12]->pertanyaan);
+        $this->assertStringContainsString('\frac{1}{5}', $pgList[12]->pertanyaan);
+        $this->assertSame('120', $pgList[12]->opsi_a);
+        $this->assertSame('160', $pgList[12]->opsi_d);
+
+        // PG 13: tabel 2x2 bergambar berulang (2 + 5 siswa = 7 img siswa, 4 img pensil -> total 11 inline [[IMG:...]])
+        $this->assertStringContainsString('Banyak pensil yang dibutuhkan oleh 5 orang siswa', $pgList[13]->pertanyaan);
+        $this->assertSame(11, preg_match_all('/\[\[IMG:ujian_soal_media\/ujian_' . $ujian->id . '\/[^\]]+\]\]/', $pgList[13]->pertanyaan));
+        $this->assertSame('12', $pgList[13]->opsi_a);
+        $this->assertSame('10', $pgList[13]->opsi_c);
+        $this->assertStringContainsString('<table class="soal-table">', $pgList[13]->pertanyaan_html);
+        $this->assertSame(11, substr_count($pgList[13]->pertanyaan_html, 'class="soal-inline-img"'));
+
+        // PG 16: tabel Gelas / Air / Kopi utuh
+        $this->assertStringContainsString('| Gelas | Air | kopi |', $pgList[16]->pertanyaan);
+        $this->assertStringContainsString('| A | 200 ml | 1 sendok |', $pgList[16]->pertanyaan);
+        $this->assertSame('Gelas A', $pgList[16]->opsi_a);
+        $this->assertSame('Gelas C', $pgList[16]->opsi_c);
+
+        // PG 17 utuh (tidak ditimpa PG 18!) & PG 18 punya tabel Jenis kue utuh
+        $this->assertStringContainsString('Skala pada peta kota Madiun', $pgList[17]->pertanyaan);
+        $this->assertSame('100 km', $pgList[17]->opsi_b);
+        $this->assertStringContainsString('| Jenis kue | Gula | Tepung | Telur |', $pgList[18]->pertanyaan);
+        $this->assertStringContainsString('Seorang pengusaha kue', $pgList[18]->pertanyaan);
+        $this->assertSame('6 : 11', $pgList[18]->opsi_b);
+
+        // PG 20 opsi rasio skala aman (tidak rusak dianggap nomor soal!)
+        $this->assertSame('1:5', $pgList[20]->opsi_a);
+        $this->assertSame('1:50', $pgList[20]->opsi_b);
+        $this->assertSame('1:5000', $pgList[20]->opsi_d);
+
+        // Essay 1..5 lengkap, gambar berada pada soal yang tepat, & Essay 5 tidak menimpa Essay 1
+        $this->assertStringContainsString('Tentukan hasil dari operasi bilangan berikut', $essayList[1]->pertanyaan);
+        $this->assertStringContainsString('a. 18 - (-11) x 20 =', $essayList[1]->pertanyaan);
+        $this->assertNull($essayList[1]->gambar); // Gambar telur pindah ke Essay 2!
+
+        $this->assertStringContainsString('Ibu berencana membuat kue bolu', $essayList[2]->pertanyaan);
+        $this->assertNotEmpty($essayList[2]->gambar);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($essayList[2]->gambar);
+
+        $this->assertStringContainsString('Hitunglah operasi bilangan berikut', $essayList[3]->pertanyaan);
+        $this->assertStringContainsString('\frac{1}{4}', $essayList[3]->pertanyaan);
+        $this->assertStringContainsString('\frac{3}{8}', $essayList[3]->pertanyaan);
+        $this->assertNull($essayList[3]->gambar);
+
+        $this->assertStringContainsString('Walikota Madiun mengadakan lomba', $essayList[4]->pertanyaan);
+        $this->assertStringContainsString('km$^{2}$', $essayList[4]->pertanyaan);
+        $this->assertNotEmpty($essayList[4]->gambar);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($essayList[4]->gambar);
+
+        $this->assertStringContainsString('Suatu pekerjaan membangun gedung', $essayList[5]->pertanyaan);
+
+        // Halaman Kelola Butir Soal & Proyektor merender tabel & gambar inline dengan aman
+        $butirRes = $this->actingAs($this->admin)->get(route('ujian.butir-soal', $ujian->id));
+        $butirRes->assertStatus(200);
+        $butirRes->assertSee('20 PG', false);
+        $butirRes->assertSee('5 Essay', false);
+        $butirRes->assertSee('<table class="soal-table">', false);
+        $butirRes->assertSee('class="soal-inline-img"', false);
+
+        $proyektorRes = $this->actingAs($this->admin)->get(route('ujian.proyektor', $ujian->id));
+        $proyektorRes->assertStatus(200);
+        $proyektorRes->assertSee('pertanyaan_html', false);
+        $proyektorRes->assertSee('soal-table', false);
+    }
 }
