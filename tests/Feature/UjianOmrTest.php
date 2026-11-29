@@ -1517,5 +1517,50 @@ class UjianOmrTest extends TestCase
         }
         $multiPage->assertDontSee('<div class="meja-number-val">12</div>', false);
         $multiPage->assertDontSee('<div class="meja-number-val">17</div>', false);
+
+        // Uji siswa kelas 7B dengan status pulang, sakit, & format penulisan kelas VII B / 7 B tetap ikut tercetak,
+        // sedangkan siswa lulus & mutasi tidak ikut
+        Siswa::create([
+            'nama_lengkap' => 'Siswa Izin Pulang 7B',
+            'jenjang'      => 'SMP',
+            'kelas'        => '7B',
+            'status'       => 'pulang',
+        ]);
+        Siswa::create([
+            'nama_lengkap' => 'Siswa Sakit VII B',
+            'jenjang'      => 'SMP',
+            'kelas'        => 'VII B',
+            'status'       => 'sakit',
+        ]);
+        Siswa::create([
+            'nama_lengkap' => 'Siswa Format Spasi 7 B',
+            'jenjang'      => 'SMP',
+            'kelas'        => '7 B',
+            'status'       => 'aktif',
+        ]);
+        Siswa::create([
+            'nama_lengkap' => 'Alumni Lulus 7B',
+            'jenjang'      => 'SMP',
+            'kelas'        => '7B',
+            'status'       => 'lulus',
+        ]);
+        Siswa::create([
+            'nama_lengkap' => 'Siswa Mutasi 7B',
+            'jenjang'      => 'SMP',
+            'kelas'        => '7B',
+            'status'       => 'mutasi',
+        ]);
+
+        // Kelas 7B awalnya punya 2 siswa (Citra Dewi, Doni Saputra) + 3 siswa di atas = 5 kartu (lulus/mutasi tidak ikut)
+        $res7B = $this->actingAs($this->admin)->get(route('ujian.cetak-nomor-meja', [
+            'kelas_id' => $kelas7B->id,
+        ]));
+        $res7B->assertStatus(200);
+        $res7B->assertSee('5 Kartu Nomor Ujian');
+        $res7B->assertSee('Siswa Izin Pulang 7B');
+        $res7B->assertSee('Siswa Sakit VII B');
+        $res7B->assertSee('Siswa Format Spasi 7 B');
+        $res7B->assertDontSee('Alumni Lulus 7B');
+        $res7B->assertDontSee('Siswa Mutasi 7B');
     }
 }

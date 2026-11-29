@@ -86,41 +86,85 @@ class UjianController extends Controller
     }
 
     /**
-     * Query siswa aktif pada kelas tertentu, menghormati batas lembaga masing-masing.
+     * Cek apakah siswa sesuai dengan lembaga pemilik kelas (mengizinkan siswa yang belum memiliki jenjang formal spesifik).
      */
-    protected function querySiswaAktifForKelas(Classroom $kelas, ?Lembaga $scoped = null, ?Lembaga $resolvedLembaga = null)
+    protected function siswaMatchesLembaga(Siswa $siswa, ?Lembaga $lembaga): bool
     {
-        $namaKelas = $kelas->nama_kelas;
+        if (!$lembaga || Lembaga::isGlobalRoom($lembaga->kode)) {
+            return true;
+        }
+
+        $aliases = array_map('strtolower', Lembaga::jenjangAliasesForRoom($lembaga->kode));
+        if (empty($aliases)) {
+            $aliases = [strtolower(trim((string) $lembaga->kode))];
+        }
+
+        $siswaJenjang = strtolower(trim((string) ($siswa->jenjang ?? '')));
+        $pendJenjang = strtolower(trim((string) ($siswa->pendaftaran?->jenjang ?? '')));
+
+        if (in_array($siswaJenjang, $aliases, true) || in_array($pendJenjang, $aliases, true)) {
+            return true;
+        }
+
+        $isNeutralSiswa = ($siswaJenjang === '' || in_array($siswaJenjang, ['reguler', 'pondok'], true));
+        $isNeutralPend = ($pendJenjang === '' || in_array($pendJenjang, ['reguler', 'pondok'], true));
+
+        return $isNeutralSiswa && $isNeutralPend;
+    }
+
+    /**
+     * Ambil seluruh siswa anggota aktif kelas (termasuk yang sedang izin pulang/sakit, kecualikan lulus/mutasi)
+     * menggunakan pencocokan nama kelas fleksibel yang sama dengan Plotting Kelas (mis. 7B == VII B == 7 B).
+     */
+    protected function getSiswasForKelas(Classroom $kelas, ?Lembaga $scoped = null, ?Lembaga $resolvedLembaga = null, $candidatePool = null)
+    {
         $lembaga = $resolvedLembaga ?: $this->resolveLembagaForKelas($kelas, $scoped);
 
-        $query = Siswa::with('pendaftaran')
-            ->where(function ($sub) use ($namaKelas) {
-                $sub->where('kelas', $namaKelas)
-                    ->orWhereHas('pendaftaran', fn ($sq) => $sq->where('kelas', $namaKelas));
+        if ($candidatePool === null) {
+            $query = Siswa::with('pendaftaran')
+                ->whereRaw("LOWER(TRIM(COALESCE(status, ''))) IN ('', 'aktif', 'pulang', 'sakit')")
+                ->whereNotNull('kelas')
+                ->where('kelas', '!=', '');
+
+            if ($scoped) {
+                $query->forLembaga($scoped->kode);
+            }
+
+            $candidatePool = $query->orderBy('nama_lengkap')->get();
+        }
+
+        $namaKelas = $kelas->nama_kelas;
+
+        return $candidatePool
+            ->filter(function (Siswa $s) use ($namaKelas, $scoped, $lembaga) {
+                if (!PlottingKelasController::isSameClass($s->kelas, $namaKelas)) {
+                    return false;
+                }
+                if (!$scoped && $lembaga && !$this->siswaMatchesLembaga($s, $lembaga)) {
+                    return false;
+                }
+
+                return true;
             })
-            ->where('status', 'aktif');
+            ->sortBy(fn (Siswa $s) => mb_strtolower(trim((string) $s->nama_lengkap), 'UTF-8'))
+            ->values();
+    }
+
+    /**
+     * Ambil pool kandidat siswa anggota kelas aktif (aktif, pulang, sakit) dalam 1 query untuk efisiensi multi-kelas.
+     */
+    protected function getSiswaCandidatePool(?Lembaga $scoped = null)
+    {
+        $query = Siswa::with('pendaftaran')
+            ->whereRaw("LOWER(TRIM(COALESCE(status, ''))) IN ('', 'aktif', 'pulang', 'sakit')")
+            ->whereNotNull('kelas')
+            ->where('kelas', '!=', '');
 
         if ($scoped) {
             $query->forLembaga($scoped->kode);
-        } elseif ($lembaga && !Lembaga::isGlobalRoom($lembaga->kode)) {
-            $kodeLembaga = $lembaga->kode;
-            $query->where(function ($w) use ($kodeLembaga) {
-                $w->forLembaga($kodeLembaga)
-                    ->orWhere(function ($unassigned) {
-                        $unassigned->where(function ($j) {
-                            $j->whereNull('jenjang')
-                                ->orWhere('jenjang', '')
-                                ->orWhereRaw("LOWER(TRIM(jenjang)) IN ('reguler', 'pondok')");
-                        })->whereDoesntHave('pendaftaran', function ($p) {
-                            $p->whereNotNull('jenjang')
-                                ->where('jenjang', '!=', '')
-                                ->whereRaw("LOWER(TRIM(jenjang)) NOT IN ('reguler', 'pondok')");
-                        });
-                    });
-            });
         }
 
-        return $query;
+        return $query->orderBy('nama_lengkap')->get();
     }
 
     protected function scopedMapels(bool $withLembaga = false)
@@ -207,9 +251,10 @@ class UjianController extends Controller
 
         $kelases = $this->scopedKelases();
 
+        $candidatePool = $this->getSiswaCandidatePool($scoped);
         $siswaCountsByKelas = [];
         foreach ($kelases as $k) {
-            $siswaCountsByKelas[$k->id] = $this->querySiswaAktifForKelas($k, $scoped)->count();
+            $siswaCountsByKelas[$k->id] = $this->getSiswasForKelas($k, $scoped, null, $candidatePool)->count();
         }
 
         $nextUrutan = ($sesiJams->max('urutan') ?? 0) + 1;
@@ -336,13 +381,11 @@ class UjianController extends Controller
 
         $kelasGroups = collect();
         $totalKartu = 0;
+        $candidatePool = $this->getSiswaCandidatePool($scoped);
 
         foreach ($targetKelases as $k) {
             $lembaga = $this->resolveLembagaForKelas($k, $scoped);
-            $siswas = $this->querySiswaAktifForKelas($k, $scoped, $lembaga)
-                ->orderBy('nama_lengkap')
-                ->get()
-                ->values();
+            $siswas = $this->getSiswasForKelas($k, $scoped, $lembaga, $candidatePool);
 
             // Saat cetak semua kelas, lewati kelas yang belum memiliki siswa aktif agar tidak mencetak kertas kosong
             if ($isAllClasses && $siswas->isEmpty()) {
@@ -1008,15 +1051,7 @@ class UjianController extends Controller
 
         $siswas = collect();
         if ($ujian && $ujian->kelas) {
-            $namaKelas = $ujian->kelas->nama_kelas;
-            $siswaQuery = Siswa::where(function ($q) use ($namaKelas) {
-                $q->where('kelas', $namaKelas)
-                  ->orWhereHas('pendaftaran', fn($sq) => $sq->where('kelas', $namaKelas));
-            })->where('status', 'aktif');
-            if ($scoped) {
-                $siswaQuery->forLembaga($scoped->kode);
-            }
-            $siswas = $siswaQuery->orderBy('nama_lengkap')->get();
+            $siswas = $this->getSiswasForKelas($ujian->kelas, $scoped);
         }
 
         return view('ujian.ljk-index', compact('ujians', 'ujian', 'siswas'));
@@ -1048,23 +1083,23 @@ class UjianController extends Controller
         $scoped = $this->scopedFormal();
         $ujian->load(['mapel', 'kelas', 'guru']);
 
-        $query = Siswa::query();
-        if ($scoped) {
-            $query->forLembaga($scoped->kode);
-        }
         if ($ujian->kelas_id && $ujian->kelas) {
-            $namaKelas = $ujian->kelas->nama_kelas;
-            $query->where(function ($q) use ($namaKelas) {
-                $q->where('kelas', $namaKelas)
-                  ->orWhereHas('pendaftaran', fn($sq) => $sq->where('kelas', $namaKelas));
-            });
+            $siswas = $this->getSiswasForKelas($ujian->kelas, $scoped);
+            if ($request->filled('siswa_id')) {
+                $targetId = (int) $request->siswa_id;
+                $siswas = $siswas->filter(fn (Siswa $s) => (int) $s->id === $targetId)->values();
+            }
+        } else {
+            $query = Siswa::with('pendaftaran')
+                ->whereRaw("LOWER(TRIM(COALESCE(status, ''))) IN ('', 'aktif', 'pulang', 'sakit')");
+            if ($scoped) {
+                $query->forLembaga($scoped->kode);
+            }
+            if ($request->filled('siswa_id')) {
+                $query->where('id', $request->siswa_id);
+            }
+            $siswas = $query->orderBy('nama_lengkap')->get();
         }
-
-        if ($request->filled('siswa_id')) {
-            $query->where('id', $request->siswa_id);
-        }
-
-        $siswas = $query->where('status', 'aktif')->orderBy('nama_lengkap')->get();
 
         if ($siswas->isEmpty()) {
             $siswas = collect([
@@ -1193,28 +1228,21 @@ class UjianController extends Controller
     // =========================================================================
 
     /**
-     * Helper daftar siswa kelas untuk ujian tertentu (aktif)
+     * Helper daftar siswa kelas untuk ujian tertentu (aktif, izin pulang, sakit)
      */
     protected function getSiswasForUjian(?Ujian $ujian, ?Lembaga $scoped)
     {
         $siswasKelas = collect();
         if ($ujian && $ujian->kelas_id && $ujian->kelas) {
-            $namaKelas = $ujian->kelas->nama_kelas;
-            $q = Siswa::where(function ($sub) use ($namaKelas) {
-                $sub->where('kelas', $namaKelas)
-                    ->orWhereHas('pendaftaran', fn ($sq) => $sq->where('kelas', $namaKelas));
-            })->where('status', 'aktif');
-            if ($scoped) {
-                $q->forLembaga($scoped->kode);
-            }
-            $siswasKelas = $q->orderBy('nama_lengkap')->get(['id', 'nama_lengkap', 'nisn']);
+            $siswasKelas = $this->getSiswasForKelas($ujian->kelas, $scoped);
         }
         if ($siswasKelas->isEmpty()) {
-            $fallback = Siswa::where('status', 'aktif');
+            $fallback = Siswa::with('pendaftaran')
+                ->whereRaw("LOWER(TRIM(COALESCE(status, ''))) IN ('', 'aktif', 'pulang', 'sakit')");
             if ($scoped) {
                 $fallback->forLembaga($scoped->kode);
             }
-            $siswasKelas = $fallback->orderBy('nama_lengkap')->take(100)->get(['id', 'nama_lengkap', 'nisn']);
+            $siswasKelas = $fallback->orderBy('nama_lengkap')->take(100)->get();
         }
 
         return $siswasKelas;
