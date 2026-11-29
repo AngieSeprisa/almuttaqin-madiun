@@ -1567,7 +1567,8 @@ class UjianController extends Controller
             : [];
         $essayLayout = LjkTemplateService::calculateEssayLayout(
             (int) $ujian->jumlah_soal,
-            (int) ($ujian->jumlah_soal_essay ?? 0)
+            (int) ($ujian->jumlah_soal_essay ?? 0),
+            $ujian->mapel?->mata_pelajaran
         );
 
         return view('ujian.cetak-ljk', compact('ujian', 'siswas', 'qrCodes', 'barcodes', 'tipeKode', 'bubbleCoords', 'essayLayout', 'kop'));

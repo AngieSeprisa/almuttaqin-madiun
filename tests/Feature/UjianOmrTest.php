@@ -2394,4 +2394,107 @@ class UjianOmrTest extends TestCase
         $proyektorRes->assertSee('max-width: 100%;', false);
         $proyektorRes->assertSee('adjustTextScale', false);
     }
+
+    public function test_lembar_essay_ljk_penuh_sampai_bawah_khusus_matematika_dan_ipa(): void
+    {
+        // 1. Verifikasi deteksi mata pelajaran khusus Matematika & IPA
+        $this->assertTrue(LjkTemplateService::isMathOrScienceSubject('Matematika'));
+        $this->assertTrue(LjkTemplateService::isMathOrScienceSubject('MTK'));
+        $this->assertTrue(LjkTemplateService::isMathOrScienceSubject('IPA'));
+        $this->assertTrue(LjkTemplateService::isMathOrScienceSubject('IPA Terpadu'));
+        $this->assertTrue(LjkTemplateService::isMathOrScienceSubject('Ilmu Pengetahuan Alam'));
+        $this->assertTrue(LjkTemplateService::isMathOrScienceSubject('IPAS'));
+
+        $this->assertFalse(LjkTemplateService::isMathOrScienceSubject('IPS'));
+        $this->assertFalse(LjkTemplateService::isMathOrScienceSubject('Pendidikan Pancasila'));
+        $this->assertFalse(LjkTemplateService::isMathOrScienceSubject('Bahasa Indonesia'));
+        $this->assertFalse(LjkTemplateService::isMathOrScienceSubject('PAI'));
+
+        // 2. Bandingkan layout 20 PG + 3 Essay: Matematika/IPA mengisi penuh sampai bawah (>5 garis), mapel lain tetap standar (<=5 garis)
+        $layoutMtk = LjkTemplateService::calculateEssayLayout(20, 3, 'Matematika');
+        $layoutIpa = LjkTemplateService::calculateEssayLayout(20, 3, 'IPA');
+        $layoutIps = LjkTemplateService::calculateEssayLayout(20, 3, 'IPS');
+
+        $this->assertTrue($layoutMtk['full_height']);
+        $this->assertTrue($layoutIpa['full_height']);
+        $this->assertFalse($layoutIps['full_height']);
+        $this->assertGreaterThan(5, $layoutMtk['page1_lines']);
+        $this->assertGreaterThan(5, $layoutIpa['page1_lines']);
+        $this->assertLessThanOrEqual(5, $layoutIps['page1_lines']);
+
+        // 3. Uji cetak LJK: IPA & Matematika memakai kelas full-height, sedangkan Pendidikan Pancasila tetap normal
+        $mapelIpa = MataPelajaran::create([
+            'lembaga_id'     => $this->kelas->lembaga_id,
+            'kode'           => 'IPA-07',
+            'mata_pelajaran' => 'IPA',
+        ]);
+        $mapelPkn = MataPelajaran::create([
+            'lembaga_id'     => $this->kelas->lembaga_id,
+            'kode'           => 'PKN-07',
+            'mata_pelajaran' => 'Pendidikan Pancasila',
+        ]);
+
+        $ujianMtk = Ujian::create([
+            'kode_ujian'        => 'UJN-MTK-FULL',
+            'nama_ujian'        => 'PAS Matematika Full Essay',
+            'kelas_id'          => $this->kelas->id,
+            'mapel_id'          => $this->mapel->id, // Matematika
+            'guru_id'           => $this->admin->id,
+            'jumlah_soal'       => 20,
+            'jumlah_soal_essay' => 5,
+            'jumlah_opsi'       => 4,
+            'bobot_benar'       => 1,
+            'bobot_pg'          => 70,
+            'bobot_essay'       => 30,
+            'tanggal_ujian'     => now()->toDateString(),
+            'status'            => 'aktif',
+        ]);
+
+        $ujianIpa = Ujian::create([
+            'kode_ujian'        => 'UJN-IPA-FULL',
+            'nama_ujian'        => 'PAS IPA Full Essay',
+            'kelas_id'          => $this->kelas->id,
+            'mapel_id'          => $mapelIpa->id,
+            'guru_id'           => $this->admin->id,
+            'jumlah_soal'       => 20,
+            'jumlah_soal_essay' => 3,
+            'jumlah_opsi'       => 4,
+            'bobot_benar'       => 1,
+            'bobot_pg'          => 70,
+            'bobot_essay'       => 30,
+            'tanggal_ujian'     => now()->toDateString(),
+            'status'            => 'aktif',
+        ]);
+
+        $ujianPkn = Ujian::create([
+            'kode_ujian'        => 'UJN-PKN-STD',
+            'nama_ujian'        => 'PAS Pendidikan Pancasila',
+            'kelas_id'          => $this->kelas->id,
+            'mapel_id'          => $mapelPkn->id,
+            'guru_id'           => $this->admin->id,
+            'jumlah_soal'       => 20,
+            'jumlah_soal_essay' => 5,
+            'jumlah_opsi'       => 4,
+            'bobot_benar'       => 1,
+            'bobot_pg'          => 70,
+            'bobot_essay'       => 30,
+            'tanggal_ujian'     => now()->toDateString(),
+            'status'            => 'aktif',
+        ]);
+
+        $resMtk = $this->actingAs($this->admin)->get(route('ujian.cetak-ljk', $ujianMtk->id));
+        $resMtk->assertStatus(200);
+        $resMtk->assertSee('ljk-content is-essay-full', false);
+        $resMtk->assertSee('essay-section-p1 is-full-height', false);
+
+        $resIpa = $this->actingAs($this->admin)->get(route('ujian.cetak-ljk', $ujianIpa->id));
+        $resIpa->assertStatus(200);
+        $resIpa->assertSee('ljk-content is-essay-full', false);
+        $resIpa->assertSee('essay-section-p1 is-full-height', false);
+
+        $resPkn = $this->actingAs($this->admin)->get(route('ujian.cetak-ljk', $ujianPkn->id));
+        $resPkn->assertStatus(200);
+        $resPkn->assertDontSee('ljk-content is-essay-full', false);
+        $resPkn->assertDontSee('essay-section-p1 is-full-height', false);
+    }
 }

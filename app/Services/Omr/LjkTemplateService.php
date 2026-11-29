@@ -172,34 +172,51 @@ class LjkTemplateService
     }
 
     /**
+     * Cek apakah mata pelajaran termasuk Matematika atau IPA (khusus mendapatkan ruang essay penuh sampai bawah A4)
+     */
+    public static function isMathOrScienceSubject(?string $mapelNama): bool
+    {
+        $name = trim((string) $mapelNama);
+        if ($name === '') {
+            return false;
+        }
+
+        return (bool) preg_match('/\b(?:matematika|mtk|ipa|ipas|ilmu\s+pengetahuan\s+alam)\b/i', $name);
+    }
+
+    /**
      * Hitung tata letak otomatis area jawaban Essay pada LJK A4:
      * - Prioritaskan muat dalam 1 halaman A4 (di bawah grid OMR PG tanpa menggeser koordinat OMR).
+     * - Khusus mata pelajaran Matematika & IPA, area essay memanjang penuh sampai batas bawah halaman (di atas footer)
+     *   dengan jumlah garis yang mengisi penuh ruang tersedia untuk langkah perhitungan/rumus.
      * - Jika ruang halaman 1 tidak mencukupi seluruh nomor essay, otomatis tambahkan halaman belakang lanjutan.
      */
-    public static function calculateEssayLayout(int $jumlahPg, int $jumlahEssay): array
+    public static function calculateEssayLayout(int $jumlahPg, int $jumlahEssay, ?string $mapelNama = null): array
     {
         $jumlahPg = max(0, $jumlahPg);
         $jumlahEssay = max(0, $jumlahEssay);
+        $fullHeight = self::isMathOrScienceSubject($mapelNama);
 
         if ($jumlahEssay === 0) {
             return [
-                'has_essay'            => false,
-                'page1_numbers'        => [],
-                'page1_lines'          => 0,
-                'extra_pages'          => [],
+                'has_essay'             => false,
+                'full_height'           => $fullHeight,
+                'page1_numbers'         => [],
+                'page1_lines'           => 0,
+                'extra_pages'           => [],
                 'total_pages_per_siswa' => 1,
             ];
         }
 
         // Batas bawah aman area konten halaman 1 (di atas .ljk-footer dan marker bawah)
-        $safeBottomPage1Mm = 255.0;
+        $safeBottomPage1Mm = $fullHeight ? 269.0 : 255.0;
         $essayHeaderMm = 8.5;
 
         if ($jumlahPg > 0) {
             $numCols = $jumlahPg <= 40 ? 4 : 5;
             $rows = (int) ceil($jumlahPg / $numCols);
             $pgBottomMm = self::NOMINAL_GRID_START_Y_MM + ($rows * self::ROW_HEIGHT_MM) + 4.0;
-            $minItemHeightMm = 21.5; // 1 baris label nomor + 3 garis tulis @ 5.3mm
+            $minItemHeightMm = $fullHeight ? 23.5 : 21.5; // Ruang lebih lega untuk perhitungan Matematika/IPA
         } else {
             // Ujian khusus Essay (tanpa grid bulatan PG)
             $pgBottomMm = 74.0;
@@ -217,7 +234,12 @@ class LjkTemplateService
         $page1Lines = 0;
         if ($countPage1 > 0) {
             $perItemMm = ($availPage1Mm - $essayHeaderMm) / $countPage1;
-            $page1Lines = min(5, max(3, (int) floor(($perItemMm - 5.5) / 5.3)));
+            if ($fullHeight) {
+                // Khusus Matematika & IPA: isi penuh sampai bawah kertas (hingga 18 baris/soal bila ruang sangat luas)
+                $page1Lines = min(18, max(4, (int) floor(($perItemMm - 2.0) / 5.4)));
+            } else {
+                $page1Lines = min(5, max(3, (int) floor(($perItemMm - 5.5) / 5.3)));
+            }
         }
 
         $extraPages = [];
@@ -228,8 +250,10 @@ class LjkTemplateService
 
             foreach ($chunks as $idx => $chunk) {
                 $chunkCount = count($chunk);
-                $perItemBackMm = 226.0 / max(1, $chunkCount);
-                $linesBack = min(8, max(4, (int) floor(($perItemBackMm - 6.5) / 6.0)));
+                $perItemBackMm = ($fullHeight ? 240.0 : 226.0) / max(1, $chunkCount);
+                $linesBack = $fullHeight
+                    ? min(18, max(5, (int) floor(($perItemBackMm - 4.0) / 6.0)))
+                    : min(8, max(4, (int) floor(($perItemBackMm - 6.5) / 6.0)));
 
                 $extraPages[] = [
                     'page_number' => $idx + 2,
@@ -241,6 +265,7 @@ class LjkTemplateService
 
         return [
             'has_essay'             => true,
+            'full_height'           => $fullHeight,
             'page1_numbers'         => $page1Numbers,
             'page1_lines'           => $page1Lines,
             'extra_pages'           => $extraPages,

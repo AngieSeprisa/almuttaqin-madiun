@@ -398,6 +398,47 @@
             border-bottom: 0.75pt dotted #64748b;
         }
 
+        /* MODE ESSAY PENUH SAMPAI BAWAH KHUSUS MATEMATIKA & IPA (TANPA MENGGESER OMR PG) */
+        .ljk-content.is-essay-full {
+            display: flex;
+            flex-direction: column;
+            padding-bottom: 7.5mm;
+        }
+        .ljk-content.is-essay-full > * {
+            flex-shrink: 0;
+        }
+        .ljk-content.is-essay-full > .essay-section-p1.is-full-height {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 6px 9px 8px;
+        }
+        .essay-section-p1.is-full-height .essay-items-wrap {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .essay-section-p1.is-full-height .essay-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            margin-bottom: 4px;
+            padding-bottom: 4px;
+            border-bottom: 0.6pt solid #e2e8f0;
+        }
+        .essay-section-p1.is-full-height .essay-item:last-child {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+        .essay-section-p1.is-full-height .essay-line-row {
+            flex: 1;
+            min-height: 4.8mm;
+            height: auto;
+        }
+
         /* HALAMAN BELAKANG LANJUTAN ESSAY (OTOMATIS BILA RUANG HALAMAN 1 KURANG) */
         .ljk-sheet-essay .essay-back-content {
             position: absolute;
@@ -405,6 +446,32 @@
             left: 11mm;
             right: 11mm;
             bottom: 13mm;
+        }
+        .ljk-sheet-essay .essay-back-content.is-essay-full {
+            display: flex;
+            flex-direction: column;
+            padding-bottom: 7.5mm;
+        }
+        .ljk-sheet-essay .essay-back-content.is-essay-full .essay-back-header {
+            flex-shrink: 0;
+        }
+        .ljk-sheet-essay .essay-back-content.is-essay-full .essay-back-items-wrap {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .ljk-sheet-essay .essay-back-content.is-essay-full .essay-back-item {
+            flex: 1;
+            margin-bottom: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .ljk-sheet-essay .essay-back-content.is-essay-full .essay-back-line-row {
+            flex: 1;
+            min-height: 5.2mm;
+            height: auto;
         }
         .essay-back-header {
             border-bottom: 2px solid #0f172a;
@@ -518,6 +585,7 @@
         $numCols = $hasPgGrid ? (count($bubbleCoords) <= 40 ? 4 : 5) : 4;
         $perCol = $hasPgGrid ? (int) ceil(count($bubbleCoords) / $numCols) : 0;
         $opsiList = $ujian->jumlah_opsi == 5 ? ['A', 'B', 'C', 'D', 'E'] : ['A', 'B', 'C', 'D'];
+        $isEssayFull = !empty($essayLayout['full_height']) && !empty($essayLayout['page1_numbers']);
     @endphp
 
     @foreach($siswas as $siswa)
@@ -528,7 +596,7 @@
         <div class="fiducial-marker marker-bl"></div>
         <div class="fiducial-marker marker-br"></div>
 
-        <div class="ljk-content">
+        <div class="ljk-content {{ $isEssayFull ? 'is-essay-full' : '' }}">
             {{-- KOP RESMI MASING-MASING LEMBAGA --}}
             <div class="ljk-kop">
                 <div class="ljk-kop-logo-wrap">
@@ -640,7 +708,7 @@
 
             {{-- AREA JAWABAN ESSAY PADA HALAMAN 1 (OTOMATIS SESUAI RUANG TERSEDIA) --}}
             @if(!empty($essayLayout['page1_numbers']))
-            <div class="essay-section-p1">
+            <div class="essay-section-p1 {{ $isEssayFull ? 'is-full-height' : '' }}">
                 <div class="essay-section-header">
                     <span>{{ $hasPgGrid ? 'BAGIAN II — JAWABAN ESSAY / URAIAN' : 'LEMBAR JAWABAN ESSAY / URAIAN' }}</span>
                     @if(!empty($essayLayout['extra_pages']))
@@ -648,16 +716,18 @@
                     @endif
                 </div>
 
-                @foreach($essayLayout['page1_numbers'] as $essayNo)
-                <div class="essay-item">
-                    @for($ln = 0; $ln < $essayLayout['page1_lines']; $ln++)
-                    <div class="essay-line-row">
-                        <span class="essay-num-label">{{ $ln === 0 ? $essayNo . '.' : '' }}</span>
-                        <div class="essay-write-line"></div>
+                <div class="essay-items-wrap">
+                    @foreach($essayLayout['page1_numbers'] as $essayNo)
+                    <div class="essay-item">
+                        @for($ln = 0; $ln < $essayLayout['page1_lines']; $ln++)
+                        <div class="essay-line-row">
+                            <span class="essay-num-label">{{ $ln === 0 ? $essayNo . '.' : '' }}</span>
+                            <div class="essay-write-line"></div>
+                        </div>
+                        @endfor
                     </div>
-                    @endfor
+                    @endforeach
                 </div>
-                @endforeach
             </div>
             @endif
 
@@ -677,7 +747,7 @@
     @if(!empty($essayLayout['extra_pages']))
         @foreach($essayLayout['extra_pages'] as $extraPage)
         <div class="ljk-sheet ljk-sheet-essay">
-            <div class="essay-back-content">
+            <div class="essay-back-content {{ !empty($essayLayout['full_height']) ? 'is-essay-full' : '' }}">
                 <div class="essay-back-header">
                     <div class="essay-back-brand">
                         <img src="{{ $kop['logo_url'] }}" alt="Logo {{ $kop['nama'] }}" class="essay-back-logo">
@@ -698,16 +768,18 @@
                     </div>
                 </div>
 
-                @foreach($extraPage['numbers'] as $essayNo)
-                <div class="essay-back-item">
-                    @for($ln = 0; $ln < $extraPage['lines']; $ln++)
-                    <div class="essay-back-line-row">
-                        <span class="essay-num-label">{{ $ln === 0 ? $essayNo . '.' : '' }}</span>
-                        <div class="essay-write-line"></div>
+                <div class="essay-back-items-wrap">
+                    @foreach($extraPage['numbers'] as $essayNo)
+                    <div class="essay-back-item">
+                        @for($ln = 0; $ln < $extraPage['lines']; $ln++)
+                        <div class="essay-back-line-row">
+                            <span class="essay-num-label">{{ $ln === 0 ? $essayNo . '.' : '' }}</span>
+                            <div class="essay-write-line"></div>
+                        </div>
+                        @endfor
                     </div>
-                    @endfor
+                    @endforeach
                 </div>
-                @endforeach
 
                 <div class="ljk-footer" style="bottom:0;">
                     <div>
