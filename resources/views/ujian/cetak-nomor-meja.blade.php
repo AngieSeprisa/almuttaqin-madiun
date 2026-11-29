@@ -73,8 +73,8 @@
         }
         .meja-grid {
             display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            grid-template-rows: repeat(4, 1fr);
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-rows: repeat(4, minmax(0, 1fr));
             gap: 6mm;
             width: 100%;
             height: 100%;
@@ -88,6 +88,8 @@
             justify-content: space-between;
             background: #ffffff;
             page-break-inside: avoid;
+            min-width: 0;
+            overflow: hidden;
         }
         .meja-card-head {
             border-bottom: 1.5px solid #0f172a;
@@ -208,13 +210,14 @@
             @php
                 $groupKelas = $group['kelas'];
                 $chunks = $group['siswas']->values()->chunk(8);
+                $nomorUrut = 0;
             @endphp
-            @foreach($chunks as $pageIdx => $pageItems)
+            @foreach($chunks as $pageItems)
             <div class="meja-page" data-kelas="{{ $groupKelas->nama_kelas }}">
                 <div class="meja-grid">
-                    @foreach($pageItems as $itemIdx => $siswa)
+                    @foreach($pageItems as $siswa)
                         @php
-                            $nomorUrut = ($pageIdx * 8) + $itemIdx + 1;
+                            $nomorUrut++;
                             $nomorMeja = ($awalan !== '' ? $awalan : '') . str_pad((string) $nomorUrut, 2, '0', STR_PAD_LEFT);
                             $nisnValue = trim((string) ($siswa->nisn ?: ($siswa->pendaftaran?->nisn ?? '')));
                         @endphp

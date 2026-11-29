@@ -1498,5 +1498,24 @@ class UjianOmrTest extends TestCase
         $pengaturanRes->assertStatus(200);
         $pengaturanRes->assertSee('Cetak Semua Kelas');
         $pengaturanRes->assertSee('value="all"', false);
+
+        // Uji multi-halaman A4 (>8 siswa dalam 1 kelas): pastikan halaman ke-2 berlanjut 09..11 (tidak melompat ke 17)
+        for ($i = 3; $i <= 11; $i++) {
+            Siswa::create([
+                'nama_lengkap' => 'Siswa Urut ' . str_pad((string) $i, 2, '0', STR_PAD_LEFT),
+                'jenjang'      => 'SMP',
+                'kelas'        => '7A',
+                'status'       => 'aktif',
+            ]);
+        }
+        $multiPage = $this->actingAs($this->admin)->get(route('ujian.cetak-nomor-meja', [
+            'kelas_id' => $this->kelas->id,
+        ]));
+        $multiPage->assertStatus(200);
+        for ($n = 1; $n <= 11; $n++) {
+            $multiPage->assertSee('<div class="meja-number-val">' . str_pad((string) $n, 2, '0', STR_PAD_LEFT) . '</div>', false);
+        }
+        $multiPage->assertDontSee('<div class="meja-number-val">12</div>', false);
+        $multiPage->assertDontSee('<div class="meja-number-val">17</div>', false);
     }
 }
