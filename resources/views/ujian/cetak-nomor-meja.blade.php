@@ -91,7 +91,7 @@
         }
         .meja-card-head {
             border-bottom: 1.5px solid #0f172a;
-            padding-bottom: 2.2mm;
+            padding-bottom: 2.4mm;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -103,32 +103,32 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 2.6mm;
+            gap: 3mm;
             max-width: 100%;
         }
         .meja-logo-wrap {
-            width: 10mm;
-            height: 10mm;
+            width: 12mm;
+            height: 12mm;
             flex-shrink: 0;
             display: flex;
             align-items: center;
             justify-content: center;
         }
         .meja-logo {
-            max-width: 10mm;
-            max-height: 10mm;
+            max-width: 12mm;
+            max-height: 12mm;
             width: auto;
             height: auto;
             object-fit: contain;
             display: block;
         }
         .meja-lembaga {
-            font-size: 10pt;
-            font-weight: 800;
-            letter-spacing: 0.03em;
+            font-size: 13.5pt;
+            font-weight: 900;
+            letter-spacing: 0.02em;
             color: #0f172a;
             text-transform: uppercase;
-            line-height: 1.2;
+            line-height: 1.15;
             text-align: center;
         }
         .meja-judul {
