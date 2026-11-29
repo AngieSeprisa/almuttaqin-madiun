@@ -162,27 +162,33 @@
         }
         .meja-student-box {
             border-top: 1px solid #cbd5e1;
-            padding-top: 2.2mm;
+            padding-top: 1.8mm;
             text-align: center;
         }
         .meja-student-name {
-            font-size: 10.5pt;
+            font-size: 10.2pt;
             font-weight: 800;
             color: #0f172a;
             text-transform: uppercase;
-            line-height: 1.25;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            line-height: 1.18;
+            white-space: normal;
+            overflow-wrap: break-word;
+            word-break: break-word;
+        }
+        .meja-student-name.is-long {
+            font-size: 9.2pt;
+        }
+        .meja-student-name.is-extra-long {
+            font-size: 8.4pt;
         }
         .meja-student-nisn {
-            margin-top: 1mm;
-            font-size: 9pt;
+            margin-top: 0.8mm;
+            font-size: 8.8pt;
             font-weight: 600;
             color: #334155;
             letter-spacing: 0.04em;
-            min-height: 11pt;
-            line-height: 1.2;
+            min-height: 10.5pt;
+            line-height: 1.15;
         }
     </style>
 </head>
@@ -220,6 +226,8 @@
                             $nomorUrut++;
                             $nomorMeja = ($awalan !== '' ? $awalan : '') . str_pad((string) $nomorUrut, 2, '0', STR_PAD_LEFT);
                             $nisnValue = trim((string) ($siswa->nisn ?: ($siswa->pendaftaran?->nisn ?? '')));
+                            $namaLen = mb_strlen(trim((string) $siswa->nama_lengkap), 'UTF-8');
+                            $namaSizeClass = $namaLen > 40 ? ' is-extra-long' : ($namaLen > 28 ? ' is-long' : '');
                         @endphp
                         <div class="meja-card" data-kelas="{{ $groupKelas->nama_kelas }}" data-nomor="{{ $nomorUrut }}">
                             <div class="meja-card-head">
@@ -240,7 +248,7 @@
                             </div>
 
                             <div class="meja-student-box">
-                                <div class="meja-student-name">{{ $siswa->nama_lengkap }}</div>
+                                <div class="meja-student-name{{ $namaSizeClass }}">{{ $siswa->nama_lengkap }}</div>
                                 <div class="meja-student-nisn">{{ $nisnValue }}</div>
                             </div>
                         </div>
