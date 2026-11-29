@@ -703,7 +703,9 @@ class UjianController extends Controller
     {
         $this->ensureUjianInRoom($ujian);
         $nama = $ujian->nama_ujian;
+        $ujianId = $ujian->id;
         $ujian->delete();
+        Storage::disk('public')->deleteDirectory('ujian_soal_media/ujian_' . $ujianId);
 
         return redirect()->route('ujian.soal')
             ->with('success', "Ujian {$nama} berhasil dihapus.");
@@ -784,8 +786,11 @@ class UjianController extends Controller
                 $parts[] = "{$parsed['total_soal_essay']} soal Essay";
             }
             $summary = implode(' dan ', $parts);
+            $imgInfo = ($parsed['total_gambar'] ?? 0) > 0
+                ? " ({$parsed['total_gambar']} gambar otomatis diekstrak)"
+                : '';
 
-            return redirect()->back()->with('success', "Naskah soal Word berhasil diproses! {$summary} terbaca dan kunci jawaban telah disinkronkan.");
+            return redirect()->back()->with('success', "Naskah soal Word berhasil diproses! {$summary}{$imgInfo} terbaca dan kunci jawaban telah disinkronkan.");
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Gagal upload/parse soal Word ujian #' . $ujian->id . ': ' . $e->getMessage());
             return redirect()->back()->with('error', 'Gagal memproses file Word: ' . $e->getMessage());
@@ -793,19 +798,32 @@ class UjianController extends Controller
     }
 
     /**
-     * Helper pemrosesan file Word (.docx) untuk PG dan/atau Essay
+     * Helper pemrosesan file Word (.docx) untuk PG dan/atau Essay (termasuk rumus OMML & ekstraksi gambar)
      */
     private function processUploadedWordFile($uploadedFile, Ujian $ujian, int $timerPg = 90, int $timerEssay = 180): array
     {
+        $mediaDir = 'ujian_soal_media/ujian_' . $ujian->id;
+        $tempMediaDir = $mediaDir . '_staging_' . uniqid();
+
         $parser = new WordQuestionParserService();
-        $parsed = $parser->parse($uploadedFile->getRealPath());
+        try {
+            $parsed = $parser->parse($uploadedFile->getRealPath(), $tempMediaDir);
+        } catch (\Throwable $e) {
+            Storage::disk('public')->deleteDirectory($tempMediaDir);
+            throw $e;
+        }
 
         $soalsPg = $parsed['soals_pg'] ?? $parsed['soals'] ?? [];
         $soalsEssay = $parsed['soals_essay'] ?? [];
 
         // Jika ujian khusus Essay (0 PG) dan guru menulis nomor 1, 2, 3 tanpa pemisah [ESSAY] serta tanpa opsi A-D, konversi otomatis ke Essay
         if (empty($soalsEssay) && !empty($soalsPg) && !$ujian->hasPg() && $ujian->hasEssay()) {
-            $allWithoutOptions = collect($soalsPg)->every(fn ($s) => empty($s['opsi_a']) && empty($s['opsi_b']) && empty($s['opsi_c']) && empty($s['opsi_d']));
+            $allWithoutOptions = collect($soalsPg)->every(fn ($s) =>
+                empty($s['opsi_a']) && empty($s['gambar_opsi_a']) &&
+                empty($s['opsi_b']) && empty($s['gambar_opsi_b']) &&
+                empty($s['opsi_c']) && empty($s['gambar_opsi_c']) &&
+                empty($s['opsi_d']) && empty($s['gambar_opsi_d'])
+            );
             if ($allWithoutOptions) {
                 $soalsEssay = array_map(function ($s) {
                     $s['tipe_soal'] = 'essay';
@@ -823,8 +841,44 @@ class UjianController extends Controller
         }
 
         if (empty($soalsPg) && empty($soalsEssay)) {
+            Storage::disk('public')->deleteDirectory($tempMediaDir);
             throw new \Exception("Tidak ada butir soal yang berhasil terdeteksi dalam file Word. Pastikan format penomoran sesuai template (misal: 1. Pertanyaan, A. Pilihan, B. Pilihan... atau bagian [ESSAY]).");
         }
+
+        // Pindahkan media staging yang valid ke folder permanen ujian ini (bersihkan media lama dahulu)
+        Storage::disk('public')->deleteDirectory($mediaDir);
+        $remapPath = function (?string $p) use ($tempMediaDir, $mediaDir): ?string {
+            if (empty($p)) {
+                return null;
+            }
+            if (str_starts_with($p, $tempMediaDir . '/')) {
+                $newPath = $mediaDir . substr($p, strlen($tempMediaDir));
+                if (Storage::disk('public')->exists($p)) {
+                    Storage::disk('public')->move($p, $newPath);
+                }
+                return $newPath;
+            }
+            return $p;
+        };
+
+        $remapList = function (array &$list) use ($remapPath) {
+            foreach ($list as &$item) {
+                $item['gambar'] = $remapPath($item['gambar'] ?? null);
+                if (!empty($item['gambar_tambahan']) && is_array($item['gambar_tambahan'])) {
+                    $item['gambar_tambahan'] = array_values(array_filter(array_map($remapPath, $item['gambar_tambahan'])));
+                } else {
+                    $item['gambar_tambahan'] = null;
+                }
+                foreach (['a', 'b', 'c', 'd', 'e'] as $letter) {
+                    $key = 'gambar_opsi_' . $letter;
+                    $item[$key] = $remapPath($item[$key] ?? null);
+                }
+            }
+            unset($item);
+        };
+        $remapList($soalsPg);
+        $remapList($soalsEssay);
+        Storage::disk('public')->deleteDirectory($tempMediaDir);
 
         // Simpan file asli ke storage
         $storedPath = $uploadedFile->store('naskah_ujian', 'public');
@@ -844,11 +898,18 @@ class UjianController extends Controller
                     'tipe_soal'       => 'pg',
                     'nomor_soal'      => $no,
                     'pertanyaan'      => $item['pertanyaan'],
+                    'gambar'          => $item['gambar'] ?? null,
+                    'gambar_tambahan' => !empty($item['gambar_tambahan']) ? json_encode($item['gambar_tambahan']) : null,
                     'opsi_a'          => $item['opsi_a'],
+                    'gambar_opsi_a'   => $item['gambar_opsi_a'] ?? null,
                     'opsi_b'          => $item['opsi_b'],
+                    'gambar_opsi_b'   => $item['gambar_opsi_b'] ?? null,
                     'opsi_c'          => $item['opsi_c'],
+                    'gambar_opsi_c'   => $item['gambar_opsi_c'] ?? null,
                     'opsi_d'          => $item['opsi_d'],
+                    'gambar_opsi_d'   => $item['gambar_opsi_d'] ?? null,
                     'opsi_e'          => $item['opsi_e'],
+                    'gambar_opsi_e'   => $item['gambar_opsi_e'] ?? null,
                     'kunci_jawaban'   => $item['kunci'] ?? 'A',
                     'skor_maks'       => null,
                     'pedoman_jawaban' => null,
@@ -867,11 +928,18 @@ class UjianController extends Controller
                     'tipe_soal'       => 'essay',
                     'nomor_soal'      => $no,
                     'pertanyaan'      => $item['pertanyaan'],
+                    'gambar'          => $item['gambar'] ?? null,
+                    'gambar_tambahan' => !empty($item['gambar_tambahan']) ? json_encode($item['gambar_tambahan']) : null,
                     'opsi_a'          => null,
+                    'gambar_opsi_a'   => null,
                     'opsi_b'          => null,
+                    'gambar_opsi_b'   => null,
                     'opsi_c'          => null,
+                    'gambar_opsi_c'   => null,
                     'opsi_d'          => null,
+                    'gambar_opsi_d'   => null,
                     'opsi_e'          => null,
+                    'gambar_opsi_e'   => null,
                     'kunci_jawaban'   => null,
                     'skor_maks'       => $item['skor_maks'] ?? null,
                     'pedoman_jawaban' => $item['pedoman_jawaban'] ?? null,
@@ -929,6 +997,312 @@ class UjianController extends Controller
         });
 
         return $parsed;
+    }
+
+    /**
+     * Halaman Kelola & Pratinjau Butir Soal (Preview KaTeX, Edit Rumus, & Upload/Hapus Gambar Soal/Opsi)
+     */
+    public function butirSoal(Ujian $ujian)
+    {
+        $this->ensureUjianInRoom($ujian);
+        $ujian->load(['mapel', 'kelas', 'guru', 'soals']);
+
+        $soalsPg = $ujian->soals->filter(fn ($s) => ($s->tipe_soal ?? 'pg') !== 'essay')->sortBy('nomor_soal')->values();
+        $soalsEssay = $ujian->soals->filter(fn ($s) => ($s->tipe_soal ?? 'pg') === 'essay')->sortBy('nomor_soal')->values();
+
+        return view('ujian.butir-soal', compact('ujian', 'soalsPg', 'soalsEssay'));
+    }
+
+    /**
+     * Tambah satu butir soal PG / Essay secara manual (mendukung rumus LaTeX & upload gambar soal/opsi)
+     */
+    public function storeButirSoal(Request $request, Ujian $ujian)
+    {
+        $this->ensureUjianInRoom($ujian);
+
+        $validated = $request->validate([
+            'tipe_soal'       => 'required|in:pg,essay',
+            'pertanyaan'      => 'nullable|string|max:10000',
+            'opsi_a'          => 'nullable|string|max:3000',
+            'opsi_b'          => 'nullable|string|max:3000',
+            'opsi_c'          => 'nullable|string|max:3000',
+            'opsi_d'          => 'nullable|string|max:3000',
+            'opsi_e'          => 'nullable|string|max:3000',
+            'kunci_jawaban'   => 'nullable|in:A,B,C,D,E,a,b,c,d,e',
+            'skor_maks'       => 'nullable|numeric|min:0|max:1000',
+            'pedoman_jawaban' => 'nullable|string|max:5000',
+            'timer_detik'     => 'nullable|integer|min:10|max:3600',
+            'gambar'          => 'nullable|image|max:5120',
+            'gambar_opsi_a'   => 'nullable|image|max:5120',
+            'gambar_opsi_b'   => 'nullable|image|max:5120',
+            'gambar_opsi_c'   => 'nullable|image|max:5120',
+            'gambar_opsi_d'   => 'nullable|image|max:5120',
+            'gambar_opsi_e'   => 'nullable|image|max:5120',
+        ]);
+
+        $pertanyaan = trim((string) ($validated['pertanyaan'] ?? ''));
+        if ($pertanyaan === '' && !$request->hasFile('gambar')) {
+            return redirect()->back()->with('error', 'Pertanyaan teks atau gambar soal wajib diisi minimal salah satunya.');
+        }
+
+        $isEssay = $validated['tipe_soal'] === 'essay';
+        $mediaDir = 'ujian_soal_media/ujian_' . $ujian->id;
+
+        $storeImg = function (string $field) use ($request, $mediaDir): ?string {
+            if ($request->hasFile($field) && $request->file($field)->isValid()) {
+                return $request->file($field)->store($mediaDir, 'public');
+            }
+            return null;
+        };
+
+        DB::transaction(function () use ($ujian, $validated, $pertanyaan, $isEssay, $storeImg) {
+            $nextNo = (int) (UjianSoal::where('ujian_id', $ujian->id)
+                ->where('tipe_soal', $isEssay ? 'essay' : 'pg')
+                ->max('nomor_soal') ?? 0) + 1;
+
+            $kunci = $isEssay ? null : strtoupper((string) ($validated['kunci_jawaban'] ?? 'A'));
+
+            $soal = UjianSoal::create([
+                'ujian_id'        => $ujian->id,
+                'tipe_soal'       => $isEssay ? 'essay' : 'pg',
+                'nomor_soal'      => $nextNo,
+                'pertanyaan'      => $pertanyaan,
+                'gambar'          => $storeImg('gambar'),
+                'opsi_a'          => $isEssay ? null : trim((string) ($validated['opsi_a'] ?? '')),
+                'gambar_opsi_a'   => $isEssay ? null : $storeImg('gambar_opsi_a'),
+                'opsi_b'          => $isEssay ? null : trim((string) ($validated['opsi_b'] ?? '')),
+                'gambar_opsi_b'   => $isEssay ? null : $storeImg('gambar_opsi_b'),
+                'opsi_c'          => $isEssay ? null : trim((string) ($validated['opsi_c'] ?? '')),
+                'gambar_opsi_c'   => $isEssay ? null : $storeImg('gambar_opsi_c'),
+                'opsi_d'          => $isEssay ? null : trim((string) ($validated['opsi_d'] ?? '')),
+                'gambar_opsi_d'   => $isEssay ? null : $storeImg('gambar_opsi_d'),
+                'opsi_e'          => $isEssay ? null : (trim((string) ($validated['opsi_e'] ?? '')) ?: null),
+                'gambar_opsi_e'   => $isEssay ? null : $storeImg('gambar_opsi_e'),
+                'kunci_jawaban'   => $kunci,
+                'skor_maks'       => $isEssay ? ($validated['skor_maks'] ?? null) : null,
+                'pedoman_jawaban' => $isEssay ? ($validated['pedoman_jawaban'] ?? null) : null,
+                'timer_detik'     => (int) ($validated['timer_detik'] ?: ($isEssay ? ($ujian->timer_essay_default ?: 180) : ($ujian->timer_default ?: 90))),
+            ]);
+
+            if (!$isEssay) {
+                UjianKunci::updateOrCreate(
+                    ['ujian_id' => $ujian->id, 'nomor_soal' => $soal->nomor_soal],
+                    ['kunci_jawaban' => $kunci, 'bobot' => $ujian->bobot_benar]
+                );
+            }
+
+            $this->syncUjianCountsFromSoals($ujian);
+        });
+
+        return redirect()->route('ujian.butir-soal', $ujian->id)
+            ->with('success', 'Butir soal baru berhasil ditambahkan.');
+    }
+
+    /**
+     * Perbarui satu butir soal (teks/rumus, opsi, kunci, timer, serta upload/hapus gambar soal & opsi)
+     */
+    public function updateButirSoal(Request $request, Ujian $ujian, UjianSoal $soal)
+    {
+        $this->ensureUjianInRoom($ujian);
+        if ((int) $soal->ujian_id !== (int) $ujian->id) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'pertanyaan'       => 'nullable|string|max:10000',
+            'opsi_a'           => 'nullable|string|max:3000',
+            'opsi_b'           => 'nullable|string|max:3000',
+            'opsi_c'           => 'nullable|string|max:3000',
+            'opsi_d'           => 'nullable|string|max:3000',
+            'opsi_e'           => 'nullable|string|max:3000',
+            'kunci_jawaban'    => 'nullable|in:A,B,C,D,E,a,b,c,d,e',
+            'skor_maks'        => 'nullable|numeric|min:0|max:1000',
+            'pedoman_jawaban'  => 'nullable|string|max:5000',
+            'timer_detik'      => 'nullable|integer|min:10|max:3600',
+            'gambar'           => 'nullable|image|max:5120',
+            'hapus_gambar'     => 'nullable|boolean',
+            'gambar_opsi_a'    => 'nullable|image|max:5120',
+            'hapus_gambar_opsi_a' => 'nullable|boolean',
+            'gambar_opsi_b'    => 'nullable|image|max:5120',
+            'hapus_gambar_opsi_b' => 'nullable|boolean',
+            'gambar_opsi_c'    => 'nullable|image|max:5120',
+            'hapus_gambar_opsi_c' => 'nullable|boolean',
+            'gambar_opsi_d'    => 'nullable|image|max:5120',
+            'hapus_gambar_opsi_d' => 'nullable|boolean',
+            'gambar_opsi_e'    => 'nullable|image|max:5120',
+            'hapus_gambar_opsi_e' => 'nullable|boolean',
+        ]);
+
+        $isEssay = $soal->isEssay();
+        $mediaDir = 'ujian_soal_media/ujian_' . $ujian->id;
+
+        $handleImageField = function (string $col, string $removeFlag) use ($request, $soal, $mediaDir): ?string {
+            $current = $soal->{$col};
+            if ($request->boolean($removeFlag) && !empty($current)) {
+                Storage::disk('public')->delete($current);
+                $current = null;
+            }
+            if ($request->hasFile($col) && $request->file($col)->isValid()) {
+                if (!empty($current)) {
+                    Storage::disk('public')->delete($current);
+                }
+                $current = $request->file($col)->store($mediaDir, 'public');
+            }
+            return $current;
+        };
+
+        $newGambar = $handleImageField('gambar', 'hapus_gambar');
+        $newGambarTambahan = $soal->gambar_tambahan;
+        if ($request->boolean('hapus_gambar') && is_array($newGambarTambahan)) {
+            foreach ($newGambarTambahan as $extraPath) {
+                if (is_string($extraPath) && $extraPath !== '') {
+                    Storage::disk('public')->delete($extraPath);
+                }
+            }
+            $newGambarTambahan = null;
+        }
+
+        $pertanyaan = trim((string) ($validated['pertanyaan'] ?? ''));
+        if ($pertanyaan === '' && empty($newGambar)) {
+            return redirect()->back()->with('error', 'Pertanyaan teks atau gambar soal wajib diisi minimal salah satunya.');
+        }
+
+        DB::transaction(function () use ($ujian, $soal, $validated, $pertanyaan, $isEssay, $newGambar, $newGambarTambahan, $handleImageField) {
+            $kunci = $isEssay ? null : strtoupper((string) ($validated['kunci_jawaban'] ?? $soal->kunci_jawaban ?? 'A'));
+
+            $payload = [
+                'pertanyaan'      => $pertanyaan,
+                'gambar'          => $newGambar,
+                'gambar_tambahan' => $newGambarTambahan,
+                'timer_detik'     => (int) ($validated['timer_detik'] ?: $soal->timer_detik ?: ($isEssay ? 180 : 90)),
+            ];
+
+            if ($isEssay) {
+                $payload['skor_maks'] = $validated['skor_maks'] ?? null;
+                $payload['pedoman_jawaban'] = $validated['pedoman_jawaban'] ?? null;
+            } else {
+                $payload['opsi_a'] = trim((string) ($validated['opsi_a'] ?? ''));
+                $payload['opsi_b'] = trim((string) ($validated['opsi_b'] ?? ''));
+                $payload['opsi_c'] = trim((string) ($validated['opsi_c'] ?? ''));
+                $payload['opsi_d'] = trim((string) ($validated['opsi_d'] ?? ''));
+                $opsiE = trim((string) ($validated['opsi_e'] ?? ''));
+                $payload['opsi_e'] = $opsiE !== '' ? $opsiE : null;
+                $payload['gambar_opsi_a'] = $handleImageField('gambar_opsi_a', 'hapus_gambar_opsi_a');
+                $payload['gambar_opsi_b'] = $handleImageField('gambar_opsi_b', 'hapus_gambar_opsi_b');
+                $payload['gambar_opsi_c'] = $handleImageField('gambar_opsi_c', 'hapus_gambar_opsi_c');
+                $payload['gambar_opsi_d'] = $handleImageField('gambar_opsi_d', 'hapus_gambar_opsi_d');
+                $payload['gambar_opsi_e'] = $handleImageField('gambar_opsi_e', 'hapus_gambar_opsi_e');
+                $payload['kunci_jawaban'] = $kunci;
+            }
+
+            $soal->update($payload);
+
+            if (!$isEssay) {
+                UjianKunci::updateOrCreate(
+                    ['ujian_id' => $ujian->id, 'nomor_soal' => $soal->nomor_soal],
+                    ['kunci_jawaban' => $kunci, 'bobot' => $ujian->bobot_benar]
+                );
+            }
+
+            $this->syncUjianCountsFromSoals($ujian);
+        });
+
+        return redirect()->route('ujian.butir-soal', $ujian->id)
+            ->with('success', 'Butir soal ' . ($isEssay ? 'Essay' : 'PG') . " nomor {$soal->nomor_soal} berhasil diperbarui.");
+    }
+
+    /**
+     * Hapus satu butir soal, hapus file gambarnya, dan rapikan nomor urut soal + kunci jawaban
+     */
+    public function destroyButirSoal(Ujian $ujian, UjianSoal $soal)
+    {
+        $this->ensureUjianInRoom($ujian);
+        if ((int) $soal->ujian_id !== (int) $ujian->id) {
+            abort(404);
+        }
+
+        $tipe = $soal->isEssay() ? 'essay' : 'pg';
+
+        // Hapus seluruh gambar milik soal ini dari storage
+        foreach (['gambar', 'gambar_opsi_a', 'gambar_opsi_b', 'gambar_opsi_c', 'gambar_opsi_d', 'gambar_opsi_e'] as $col) {
+            if (!empty($soal->{$col})) {
+                Storage::disk('public')->delete($soal->{$col});
+            }
+        }
+        if (is_array($soal->gambar_tambahan)) {
+            foreach ($soal->gambar_tambahan as $extra) {
+                if (is_string($extra) && $extra !== '') {
+                    Storage::disk('public')->delete($extra);
+                }
+            }
+        }
+
+        DB::transaction(function () use ($ujian, $soal, $tipe) {
+            $soal->delete();
+
+            // Re-index nomor urut pada tipe yang sama agar selalu rapi 1..N (hindari bentrok unique sementara dengan offset)
+            $remaining = UjianSoal::where('ujian_id', $ujian->id)
+                ->where('tipe_soal', $tipe)
+                ->orderBy('nomor_soal')
+                ->get();
+
+            foreach ($remaining as $idx => $item) {
+                $item->update(['nomor_soal' => 10000 + $idx + 1]);
+            }
+            foreach ($remaining as $idx => $item) {
+                $newNo = $idx + 1;
+                $item->update(['nomor_soal' => $newNo]);
+                if ($tipe === 'pg') {
+                    UjianKunci::updateOrCreate(
+                        ['ujian_id' => $ujian->id, 'nomor_soal' => $newNo],
+                        ['kunci_jawaban' => strtoupper($item->kunci_jawaban ?: 'A'), 'bobot' => $ujian->bobot_benar]
+                    );
+                }
+            }
+
+            if ($tipe === 'pg') {
+                UjianKunci::where('ujian_id', $ujian->id)
+                    ->where('nomor_soal', '>', $remaining->count())
+                    ->delete();
+            }
+
+            $this->syncUjianCountsFromSoals($ujian);
+        });
+
+        return redirect()->route('ujian.butir-soal', $ujian->id)
+            ->with('success', 'Butir soal berhasil dihapus dan nomor urut telah dirapikan.');
+    }
+
+    /**
+     * Sinkronkan jumlah soal PG/Essay & jumlah opsi pada record Ujian berdasarkan tabel ujian_soal
+     */
+    private function syncUjianCountsFromSoals(Ujian $ujian): void
+    {
+        $pgSoals = UjianSoal::where('ujian_id', $ujian->id)->where('tipe_soal', 'pg')->get();
+        $essayCount = UjianSoal::where('ujian_id', $ujian->id)->where('tipe_soal', 'essay')->count();
+        $pgCount = $pgSoals->count();
+
+        $hasOpsiE = $pgSoals->contains(fn ($s) => !empty($s->opsi_e) || !empty($s->gambar_opsi_e));
+        $bobotPg = (float) $ujian->bobot_pg;
+        $bobotEssay = (float) $ujian->bobot_essay;
+        if ($pgCount > 0 && $essayCount === 0) {
+            $bobotPg = 100.00;
+            $bobotEssay = 0.00;
+        } elseif ($pgCount === 0 && $essayCount > 0) {
+            $bobotPg = 0.00;
+            $bobotEssay = 100.00;
+        } elseif ($pgCount > 0 && $essayCount > 0 && ($bobotPg <= 0 || $bobotEssay <= 0 || abs(($bobotPg + $bobotEssay) - 100.0) > 0.05)) {
+            $bobotPg = 70.00;
+            $bobotEssay = 30.00;
+        }
+
+        $ujian->update([
+            'jumlah_soal'       => $pgCount,
+            'jumlah_soal_essay' => $essayCount,
+            'jumlah_opsi'       => $hasOpsiE ? 5 : max(4, (int) $ujian->jumlah_opsi),
+            'bobot_pg'          => $bobotPg,
+            'bobot_essay'       => $bobotEssay,
+        ]);
     }
 
     /**

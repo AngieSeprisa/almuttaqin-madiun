@@ -1563,4 +1563,252 @@ class UjianOmrTest extends TestCase
         $res7B->assertDontSee('Alumni Lulus 7B');
         $res7B->assertDontSee('Siswa Mutasi 7B');
     }
+
+    public function test_upload_word_rumus_matematika_omml_superscript_gambar_dan_kelola_butir_soal(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        $ujian = Ujian::create([
+            'kode_ujian'          => 'UJN-MTK-001',
+            'nama_ujian'          => 'PAS Matematika Kelas 7A',
+            'kelas_id'            => $this->kelas->id,
+            'mapel_id'            => $this->mapel->id,
+            'guru_id'             => $this->admin->id,
+            'jumlah_soal'         => 2,
+            'jumlah_soal_essay'   => 1,
+            'jumlah_opsi'         => 4,
+            'bobot_benar'         => 1,
+            'bobot_pg'            => 70,
+            'bobot_essay'         => 30,
+            'tanggal_ujian'       => now()->toDateString(),
+            'status'              => 'aktif',
+        ]);
+
+        // Buat 1x1 PNG dummy valid
+        $tinyPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+
+        // Rakit file .docx asli dengan Word Equation (OMML), superscript/subscript biasa, dan gambar di soal & opsi
+        $tmpDocx = tempnam(sys_get_temp_dir(), 'mtk_docx_') . '.docx';
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($tmpDocx, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true);
+
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+    <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+    <Default Extension="xml" ContentType="application/xml"/>
+    <Default Extension="png" ContentType="image/png"/>
+    <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>');
+
+        $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>');
+
+        $zip->addFromString('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    <Relationship Id="rIdImgQ1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>
+    <Relationship Id="rIdImgOptA" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image2.png"/>
+    <Relationship Id="rIdImgOptB" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image3.png"/>
+    <Relationship Id="rIdImgEssay" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image4.png"/>
+</Relationships>');
+
+        $zip->addFromString('word/media/image1.png', $tinyPng);
+        $zip->addFromString('word/media/image2.png', $tinyPng);
+        $zip->addFromString('word/media/image3.png', $tinyPng);
+        $zip->addFromString('word/media/image4.png', $tinyPng);
+
+        $documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+            xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"
+            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+            xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+    <w:body>
+        <w:p>
+            <w:r><w:t xml:space="preserve">1. Perhatikan bangun di bawah. Hitung nilai </w:t></w:r>
+            <m:oMath>
+                <m:f><m:num><m:r><m:t>3</m:t></m:r></m:num><m:den><m:r><m:t>4</m:t></m:r></m:den></m:f>
+                <m:r><m:t>+</m:t></m:r>
+                <m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup>
+                <m:r><m:t>+</m:t></m:r>
+                <m:rad><m:e><m:r><m:t>16</m:t></m:r></m:e></m:rad>
+                <m:r><m:t>-</m:t></m:r>
+                <m:rad><m:deg><m:r><m:t>3</m:t></m:r></m:deg><m:e><m:r><m:t>27</m:t></m:r></m:e></m:rad>
+            </m:oMath>
+        </w:p>
+        <w:p>
+            <w:r><w:drawing><a:blip r:embed="rIdImgQ1"/></w:drawing></w:r>
+        </w:p>
+        <w:p>
+            <w:r><w:t xml:space="preserve">A. Grafik I </w:t></w:r>
+            <w:r><w:drawing><a:blip r:embed="rIdImgOptA"/></w:drawing></w:r>
+        </w:p>
+        <w:p>
+            <w:r><w:t>B. </w:t></w:r>
+            <w:r><w:drawing><a:blip r:embed="rIdImgOptB"/></w:drawing></w:r>
+        </w:p>
+        <w:p><w:r><w:t>C. 5</w:t></w:r></w:p>
+        <w:p><w:r><w:t>D. 10</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Kunci: B</w:t></w:r></w:p>
+
+        <w:p>
+            <w:r><w:t xml:space="preserve">2. Persamaan kuadrat 2x</w:t></w:r>
+            <w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>2</w:t></w:r>
+            <w:r><w:t xml:space="preserve"> untuk molekul H</w:t></w:r>
+            <w:r><w:rPr><w:vertAlign w:val="subscript"/></w:rPr><w:t>2</w:t></w:r>
+            <w:r><w:t xml:space="preserve">O jika x &lt; 5 adalah...</w:t></w:r>
+        </w:p>
+        <w:p><w:r><w:t>A. Benar</w:t></w:r></w:p>
+        <w:p><w:t>B. Salah</w:t></w:p>
+        <w:p><w:r><w:t>C. Netral</w:t></w:r></w:p>
+        <w:p><w:r><w:t>D. Semua</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Kunci: A</w:t></w:r></w:p>
+
+        <w:p><w:r><w:t>[ESSAY]</w:t></w:r></w:p>
+        <w:p>
+            <w:r><w:t xml:space="preserve">1. Hitung determinan matriks </w:t></w:r>
+            <m:oMath>
+                <m:d>
+                    <m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/></m:dPr>
+                    <m:e>
+                        <m:m>
+                            <m:mr><m:e><m:r><m:t>2</m:t></m:r></m:e><m:e><m:r><m:t>1</m:t></m:r></m:e></m:mr>
+                            <m:mr><m:e><m:r><m:t>3</m:t></m:r></m:e><m:e><m:r><m:t>4</m:t></m:r></m:e></m:mr>
+                        </m:m>
+                    </m:e>
+                </m:d>
+            </m:oMath>
+        </w:p>
+        <w:p>
+            <w:r><w:drawing><a:blip r:embed="rIdImgEssay"/></w:drawing></w:r>
+        </w:p>
+        <w:p><w:r><w:t>Pedoman: det = 2*4 - 1*3 = 5</w:t></w:r></w:p>
+    </w:body>
+</w:document>';
+
+        $zip->addFromString('word/document.xml', $documentXml);
+        $zip->close();
+
+        $uploadedWord = new UploadedFile(
+            $tmpDocx,
+            'soal_matematika_gambar.docx',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            null,
+            true
+        );
+
+        // 1. Upload file Word Matematika & Gambar
+        $uploadRes = $this->actingAs($this->admin)->post(route('ujian.upload-word', $ujian->id), [
+            'file_word'      => $uploadedWord,
+            'timer_per_soal' => 120,
+            'timer_essay'    => 240,
+        ]);
+        $uploadRes->assertRedirect();
+        $uploadRes->assertSessionHas('success');
+
+        $soal1 = \App\Models\UjianSoal::where('ujian_id', $ujian->id)->where('tipe_soal', 'pg')->where('nomor_soal', 1)->firstOrFail();
+        $soal2 = \App\Models\UjianSoal::where('ujian_id', $ujian->id)->where('tipe_soal', 'pg')->where('nomor_soal', 2)->firstOrFail();
+        $essay1 = \App\Models\UjianSoal::where('ujian_id', $ujian->id)->where('tipe_soal', 'essay')->where('nomor_soal', 1)->firstOrFail();
+
+        // Verifikasi konversi rumus OMML -> LaTeX pada soal 1
+        $this->assertStringContainsString('\frac{3}{4}', $soal1->pertanyaan);
+        $this->assertStringContainsString('x^{2}', $soal1->pertanyaan);
+        $this->assertStringContainsString('\sqrt{16}', $soal1->pertanyaan);
+        $this->assertStringContainsString('\sqrt[3]{27}', $soal1->pertanyaan);
+        $this->assertStringNotContainsString('[[DOCX_IMG:', $soal1->pertanyaan);
+
+        // Verifikasi ekstraksi gambar soal 1 + gambar opsi A & opsi B (opsi B hanya gambar tanpa teks!)
+        $this->assertNotEmpty($soal1->gambar);
+        $this->assertNotEmpty($soal1->gambar_opsi_a);
+        $this->assertNotEmpty($soal1->gambar_opsi_b);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($soal1->gambar);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($soal1->gambar_opsi_a);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($soal1->gambar_opsi_b);
+        $this->assertSame('Grafik I', $soal1->opsi_a);
+        $this->assertSame('', (string) $soal1->opsi_b);
+        $this->assertSame('B', $soal1->kunci_jawaban);
+
+        // Verifikasi superscript & subscript teks biasa Word pada soal 2
+        $this->assertStringContainsString('2x$^{2}$', $soal2->pertanyaan);
+        $this->assertStringContainsString('H$_{2}$O', $soal2->pertanyaan);
+        $this->assertStringContainsString('x < 5', $soal2->pertanyaan);
+
+        // Verifikasi matriks OMML & gambar pada soal Essay 1
+        $this->assertStringContainsString('\begin{matrix}', $essay1->pertanyaan);
+        $this->assertNotEmpty($essay1->gambar);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($essay1->gambar);
+
+        // 2. Halaman Kelola Butir Soal menampilkan KaTeX lokal, rumus, dan gambar
+        $butirRes = $this->actingAs($this->admin)->get(route('ujian.butir-soal', $ujian->id));
+        $butirRes->assertStatus(200);
+        $butirRes->assertSee('vendor/katex/katex.min.css', false);
+        $butirRes->assertSee('vendor/katex/katex.min.js', false);
+        $butirRes->assertSee($soal1->gambar_urls[0], false);
+        $butirRes->assertSee($soal1->opsi_gambar_urls['B'], false);
+
+        // 3. Halaman Proyektor memuat KaTeX lokal dan payload gambar soal & opsi
+        $proyektorRes = $this->actingAs($this->admin)->get(route('ujian.proyektor', $ujian->id));
+        $proyektorRes->assertStatus(200);
+        $proyektorRes->assertSee('vendor/katex/katex.min.css', false);
+        $proyektorRes->assertSee('vendor/katex/auto-render.min.js', false);
+        $proyektorRes->assertSee('opsi_gambar_urls', false);
+        $proyektorRes->assertSee('gambar_urls', false);
+
+        // 4. Tambah butir soal manual dengan upload gambar (pertanyaan + opsi A)
+        $manualImg = UploadedFile::fake()->image('diagram_segitiga.png', 100, 100);
+        $manualOptImg = UploadedFile::fake()->image('opsi_grafik.png', 80, 80);
+        $addRes = $this->actingAs($this->admin)->post(route('ujian.butir-soal.store', $ujian->id), [
+            'tipe_soal'     => 'pg',
+            'pertanyaan'    => 'Luas segitiga pada gambar dengan alas $\dfrac{1}{2} a t$ adalah...',
+            'opsi_a'        => '12 cm$^{2}$',
+            'opsi_b'        => '24 cm$^{2}$',
+            'opsi_c'        => '36 cm$^{2}$',
+            'opsi_d'        => '48 cm$^{2}$',
+            'kunci_jawaban' => 'C',
+            'timer_detik'   => 90,
+            'gambar'        => $manualImg,
+            'gambar_opsi_a' => $manualOptImg,
+        ]);
+        $addRes->assertRedirect(route('ujian.butir-soal', $ujian->id));
+
+        $soal3 = \App\Models\UjianSoal::where('ujian_id', $ujian->id)->where('tipe_soal', 'pg')->where('nomor_soal', 3)->firstOrFail();
+        $this->assertNotEmpty($soal3->gambar);
+        $this->assertNotEmpty($soal3->gambar_opsi_a);
+        $this->assertSame(3, $ujian->fresh()->jumlah_soal);
+        $this->assertDatabaseHas('ujian_kunci', [
+            'ujian_id'      => $ujian->id,
+            'nomor_soal'    => 3,
+            'kunci_jawaban' => 'C',
+        ]);
+
+        // 5. Edit butir soal: hapus gambar lama & ubah kunci jawaban
+        $oldSoal3Img = $soal3->gambar;
+        $updRes = $this->actingAs($this->admin)->put(route('ujian.butir-soal.update', [$ujian->id, $soal3->id]), [
+            'pertanyaan'    => 'Luas segitiga diperbarui: $L = \dfrac{1}{2} a t$',
+            'opsi_a'        => '12',
+            'opsi_b'        => '24',
+            'opsi_c'        => '36',
+            'opsi_d'        => '48',
+            'kunci_jawaban' => 'D',
+            'timer_detik'   => 100,
+            'hapus_gambar'  => 1,
+        ]);
+        $updRes->assertRedirect(route('ujian.butir-soal', $ujian->id));
+        $this->assertNull($soal3->fresh()->gambar);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertMissing($oldSoal3Img);
+        $this->assertSame('D', $soal3->fresh()->kunci_jawaban);
+
+        // 6. Hapus butir soal 2 -> soal 3 otomatis re-index jadi nomor 2 & jumlah_soal sinkron jadi 2
+        $delRes = $this->actingAs($this->admin)->delete(route('ujian.butir-soal.destroy', [$ujian->id, $soal2->id]));
+        $delRes->assertRedirect(route('ujian.butir-soal', $ujian->id));
+        $this->assertSame(2, $ujian->fresh()->jumlah_soal);
+        $this->assertSame(2, $soal3->fresh()->nomor_soal);
+        $this->assertDatabaseHas('ujian_kunci', [
+            'ujian_id'      => $ujian->id,
+            'nomor_soal'    => 2,
+            'kunci_jawaban' => 'D',
+        ]);
+
+        @unlink($tmpDocx);
+    }
 }

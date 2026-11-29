@@ -246,7 +246,7 @@
                         </td>
                         <td style="text-align:center;">
                             @if($ujian->soals_count > 0)
-                                <span class="status-pill status-sudah_kembali" style="font-size:11px; padding:3px 8px;">
+                                <a href="{{ route('ujian.butir-soal', $ujian->id) }}" class="status-pill status-sudah_kembali" style="font-size:11px; padding:3px 8px; text-decoration:none;" title="Lihat &amp; Kelola Butir Soal (Rumus &amp; Gambar)">
                                     @if(($ujian->soals_essay_count ?? 0) > 0 && ($ujian->soals_pg_count ?? 0) > 0)
                                         {{ $ujian->soals_pg_count }} PG + {{ $ujian->soals_essay_count }} Essay
                                     @elseif(($ujian->soals_essay_count ?? 0) > 0)
@@ -254,16 +254,16 @@
                                     @else
                                         {{ $ujian->soals_count }} Soal
                                     @endif
-                                </span>
+                                </a>
                                 @if($ujian->file_soal)
                                     <div style="margin-top:3px;">
                                         <a href="{{ asset('storage/' . $ujian->file_soal) }}" target="_blank" style="font-size:11px; color:var(--electric-blue); font-weight:600; text-decoration:none;">Unduh Word</a>
                                     </div>
                                 @endif
                             @else
-                                <span class="status-pill status-melewati_batas" style="font-size:11px; padding:3px 8px;">
+                                <a href="{{ route('ujian.butir-soal', $ujian->id) }}" class="status-pill status-melewati_batas" style="font-size:11px; padding:3px 8px; text-decoration:none;" title="Kelola atau Tambah Butir Soal Manual">
                                     Belum Upload
-                                </span>
+                                </a>
                             @endif
                         </td>
                         <td style="text-align:center;">
@@ -287,6 +287,16 @@
                         </td>
                         <td style="text-align:center;">
                             <div class="action-btn-group">
+                                {{-- Tombol Kelola & Pratinjau Butir Soal (Rumus & Gambar) --}}
+                                <a href="{{ route('ujian.butir-soal', $ujian->id) }}" class="action-btn action-btn-view" title="Kelola &amp; Pratinjau Butir Soal (Rumus &amp; Gambar)" aria-label="Butir Soal {{ $ujian->nama_ujian }}">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                        <polyline points="14 2 14 8 20 8"></polyline>
+                                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                                    </svg>
+                                </a>
+
                                 {{-- Tombol Upload Word --}}
                                 <button type="button"
                                         class="action-btn action-btn-success"
@@ -390,7 +400,7 @@
                     <label style="font-size:13px; font-weight:600; display:block; margin-bottom:6px; color:#1e293b;">Pilih Berkas Word (.docx)</label>
                     <input type="file" name="file_word" id="uploadWordFileInput" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required style="width:100%; font-size:13px; padding:8px; border:1px dashed #cbd5e1; border-radius:8px; background:#f8fafc;">
                     <span style="font-size:11.5px; color:#64748b; margin-top:4px; display:block;">
-                        Format .docx. Mendukung soal PG (opsi A-E &amp; Kunci:) serta bagian <code>[ESSAY]</code> untuk soal uraian.
+                        Format .docx. Otomatis membaca soal PG (opsi A-E &amp; Kunci:), bagian <code>[ESSAY]</code>, rumus matematika (Word Equation / pangkat), serta gambar pada soal &amp; opsi.
                     </span>
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">

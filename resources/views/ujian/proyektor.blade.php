@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Proyektor Ujian: {{ $ujian->nama_ujian }}</title>
+    <link rel="stylesheet" href="{{ asset('vendor/katex/katex.min.css') }}">
     <style>
         * {
             box-sizing: border-box;
@@ -85,13 +86,13 @@
             max-width: 1280px;
             width: 100%;
             margin: 0 auto;
-            padding: 30px 40px;
+            padding: 24px 36px;
         }
         .question-card {
             background: #1e293b;
             border: 2px solid #334155;
             border-radius: 20px;
-            padding: 36px 44px;
+            padding: 30px 40px;
             box-shadow: 0 20px 40px rgba(0,0,0,0.3);
         }
         .q-number-pill {
@@ -105,7 +106,7 @@
             border-radius: 999px;
             text-transform: uppercase;
             letter-spacing: 0.06em;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
         }
         .q-number-pill.is-essay {
             background: rgba(168, 85, 247, 0.20);
@@ -142,31 +143,105 @@
             color: #ffffff;
         }
         .q-text {
-            font-size: 26px;
-            line-height: 1.5;
+            font-size: 25px;
+            line-height: 1.58;
             color: #ffffff;
             font-weight: 600;
-            margin-bottom: 32px;
-            white-space: pre-line;
+            margin-bottom: 22px;
+            word-break: break-word;
+        }
+        .q-text .katex {
+            font-size: 1.08em;
+            color: #ffffff;
+        }
+
+        /* GAMBAR PERTANYAAN (Latar putih bersih agar grafik / diagram garis hitam tajam di layar proyektor) */
+        .q-media-gallery {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+        .q-media-card {
+            background: #ffffff;
+            border: 2px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            max-width: 100%;
+            cursor: zoom-in;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+        }
+        .q-media-card img {
+            max-width: 100%;
+            max-height: 320px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            display: block;
         }
 
         /* OPTIONS GRID */
         .options-grid {
             display: grid;
             grid-template-columns: 1fr;
-            gap: 16px;
+            gap: 14px;
+        }
+        .options-grid.two-cols {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        @media (max-width: 900px) {
+            .options-grid.two-cols {
+                grid-template-columns: 1fr;
+            }
         }
         .opt-box {
             background: #0f172a;
             border: 2px solid #334155;
             border-radius: 14px;
-            padding: 16px 22px;
+            padding: 14px 20px;
             display: flex;
             align-items: center;
-            gap: 18px;
+            gap: 16px;
             font-size: 20px;
+            line-height: 1.45;
             color: #e2e8f0;
             transition: all 0.2s ease;
+            min-width: 0;
+        }
+        .opt-content {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 0;
+            flex: 1;
+            word-break: break-word;
+        }
+        .opt-content .katex {
+            font-size: 1.06em;
+            color: #f8fafc;
+        }
+        .opt-img-wrap {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: fit-content;
+            max-width: 100%;
+            cursor: zoom-in;
+        }
+        .opt-img-wrap img {
+            max-width: 100%;
+            max-height: 160px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            display: block;
         }
         .opt-letter {
             width: 44px;
@@ -180,6 +255,38 @@
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
+        }
+
+        /* LIGHTBOX ZOOM GAMBAR */
+        .img-lightbox {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.88);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            padding: 28px;
+            cursor: zoom-out;
+        }
+        .img-lightbox-inner {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 18px;
+            max-width: 92vw;
+            max-height: 88vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
+        }
+        .img-lightbox-inner img {
+            max-width: 86vw;
+            max-height: 82vh;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            display: block;
         }
 
         /* BOTTOM PRESENTER TOOLBAR */
@@ -301,11 +408,20 @@
                 Memuat pertanyaan...
             </div>
 
+            <div class="q-media-gallery" id="questionMedia" style="display:none;"></div>
+
             <div class="options-grid" id="optionsGrid">
                 <!-- Populated via JavaScript -->
             </div>
         </div>
     </main>
+
+    <!-- LIGHTBOX ZOOM GAMBAR -->
+    <div class="img-lightbox" id="imgLightbox" onclick="closeImageZoom()">
+        <div class="img-lightbox-inner">
+            <img id="imgLightboxSrc" src="" alt="Perbesaran Gambar Soal">
+        </div>
+    </div>
 
     <!-- BOTTOM CONTROL TOOLBAR -->
     <footer class="bottom-toolbar">
@@ -366,6 +482,8 @@
         </div>
     </div>
 
+    <script src="{{ asset('vendor/katex/katex.min.js') }}"></script>
+    <script src="{{ asset('vendor/katex/auto-render.min.js') }}"></script>
     <script>
         const soalsData = @json($soals);
         const totalSoals = soalsData.length;
@@ -375,6 +493,48 @@
         let timeLeft = 0;
         let isPaused = false;
         let timerInterval = null;
+
+        function escapeHtml(text) {
+            return String(text ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function formatRichText(text) {
+            return escapeHtml(text).replace(/\r?\n/g, '<br>');
+        }
+
+        function renderMathInContainer(el) {
+            if (!el || typeof window.renderMathInElement !== 'function') return;
+            try {
+                window.renderMathInElement(el, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '\\[', right: '\\]', display: true },
+                        { left: '$', right: '$', display: false },
+                        { left: '\\(', right: '\\)', display: false },
+                    ],
+                    throwOnError: false,
+                    strict: false,
+                });
+            } catch (e) {}
+        }
+
+        function openImageZoom(url) {
+            const box = document.getElementById('imgLightbox');
+            const img = document.getElementById('imgLightboxSrc');
+            if (!box || !img) return;
+            img.src = url;
+            box.style.display = 'flex';
+        }
+
+        function closeImageZoom() {
+            const box = document.getElementById('imgLightbox');
+            if (box) box.style.display = 'none';
+        }
 
         // Inisialisasi Audio Web API untuk nada bel halus
         let audioCtx = null;
@@ -402,7 +562,9 @@
             const q = soalsData[currentIndex];
             const pill = document.getElementById('questionNumberPill');
             const qText = document.getElementById('questionText');
+            const qMedia = document.getElementById('questionMedia');
             const optGrid = document.getElementById('optionsGrid');
+            const card = document.getElementById('questionCard');
             const isEssay = (q.tipe_soal || 'pg') === 'essay';
 
             pill.classList.toggle('is-essay', isEssay);
@@ -413,9 +575,32 @@
             } else {
                 pill.textContent = `SOAL NOMOR ${q.nomor_soal} DARI ${totalSoals}`;
             }
-            qText.textContent = q.pertanyaan;
+
+            const pertanyaanStr = (q.pertanyaan || '').trim();
+            if (pertanyaanStr !== '') {
+                qText.style.display = 'block';
+                qText.innerHTML = formatRichText(pertanyaanStr);
+            } else {
+                qText.style.display = 'none';
+                qText.innerHTML = '';
+            }
+
+            // Render gambar pertanyaan (bila ada 1 atau lebih gambar)
+            const qImgUrls = Array.isArray(q.gambar_urls) ? q.gambar_urls.filter(Boolean) : [];
+            if (qImgUrls.length > 0) {
+                qMedia.style.display = 'flex';
+                qMedia.innerHTML = qImgUrls.map(url => `
+                    <div class="q-media-card" onclick="openImageZoom('${escapeHtml(url)}')" title="Klik untuk memperbesar gambar">
+                        <img src="${escapeHtml(url)}" alt="Gambar Soal ${q.nomor_soal}">
+                    </div>
+                `).join('');
+            } else {
+                qMedia.style.display = 'none';
+                qMedia.innerHTML = '';
+            }
 
             if (isEssay) {
+                optGrid.classList.remove('two-cols');
                 optGrid.innerHTML = `
                     <div class="essay-prompt-box">
                         <div style="width:44px; height:44px; border-radius:12px; background:rgba(168,85,247,0.22); color:#d8b4fe; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
@@ -431,25 +616,39 @@
                     </div>
                 `;
             } else {
-                // Render opsi A-E
+                // Render opsi A-E (mendukung teks, rumus KaTeX, dan gambar opsi)
+                const opsiImgMap = q.opsi_gambar_urls || {};
                 const opsiList = [];
-                if (q.opsi_a) opsiList.push({ letter: 'A', text: q.opsi_a });
-                if (q.opsi_b) opsiList.push({ letter: 'B', text: q.opsi_b });
-                if (q.opsi_c) opsiList.push({ letter: 'C', text: q.opsi_c });
-                if (q.opsi_d) opsiList.push({ letter: 'D', text: q.opsi_d });
-                if (q.opsi_e) opsiList.push({ letter: 'E', text: q.opsi_e });
+                ['A', 'B', 'C', 'D', 'E'].forEach(letter => {
+                    const textVal = (q['opsi_' + letter.toLowerCase()] || '').trim();
+                    const imgVal = opsiImgMap[letter] || null;
+                    if (textVal !== '' || imgVal) {
+                        opsiList.push({ letter, text: textVal, img: imgVal });
+                    }
+                });
+
+                const hasOptionImages = opsiList.some(o => !!o.img);
+                const allShortOptions = opsiList.length >= 2 && opsiList.every(o => o.text.length <= 48 && !o.text.includes('\n'));
+                optGrid.classList.toggle('two-cols', hasOptionImages || (allShortOptions && qImgUrls.length > 0));
 
                 let html = '';
                 opsiList.forEach(item => {
+                    const textHtml = item.text !== '' ? `<div>${formatRichText(item.text)}</div>` : '';
+                    const imgHtml = item.img
+                        ? `<div class="opt-img-wrap" onclick="openImageZoom('${escapeHtml(item.img)}')" title="Klik untuk memperbesar gambar"><img src="${escapeHtml(item.img)}" alt="Gambar Opsi ${item.letter}"></div>`
+                        : '';
                     html += `
                         <div class="opt-box">
                             <div class="opt-letter">${item.letter}</div>
-                            <div>${item.text}</div>
+                            <div class="opt-content">${textHtml}${imgHtml}</div>
                         </div>
                     `;
                 });
                 optGrid.innerHTML = html;
             }
+
+            // Render seluruh rumus matematika (KaTeX) pada pertanyaan & pilihan jawaban
+            renderMathInContainer(card);
 
             // Tombol disable check
             document.getElementById('btnPrev').disabled = (currentIndex === 0);
@@ -600,7 +799,9 @@
 
         // Keyboard Shortcuts
         document.addEventListener('keydown', (e) => {
-            if (e.code === 'ArrowRight') {
+            if (e.code === 'Escape') {
+                closeImageZoom();
+            } else if (e.code === 'ArrowRight') {
                 nextQuestion();
             } else if (e.code === 'ArrowLeft') {
                 prevQuestion();
@@ -620,4 +821,3 @@
     </script>
 </body>
 </html>
-

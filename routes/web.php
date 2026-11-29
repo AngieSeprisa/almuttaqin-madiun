@@ -578,6 +578,18 @@ Route::middleware('auth')->group(function () {
         Route::post('/{ujian}/upload-word', [UjianController::class, 'uploadWordSoal'])
             ->middleware('permission:ujian_soal|ujian,create|edit')
             ->name('upload-word');
+        Route::get('/{ujian}/butir-soal', [UjianController::class, 'butirSoal'])
+            ->middleware('permission:ujian_soal|ujian_sesi|ujian,view')
+            ->name('butir-soal');
+        Route::post('/{ujian}/butir-soal', [UjianController::class, 'storeButirSoal'])
+            ->middleware('permission:ujian_soal|ujian,create|edit')
+            ->name('butir-soal.store');
+        Route::put('/{ujian}/butir-soal/{soal}', [UjianController::class, 'updateButirSoal'])
+            ->middleware('permission:ujian_soal|ujian,create|edit')
+            ->name('butir-soal.update');
+        Route::delete('/{ujian}/butir-soal/{soal}', [UjianController::class, 'destroyButirSoal'])
+            ->middleware('permission:ujian_soal|ujian,delete|edit')
+            ->name('butir-soal.destroy');
         Route::post('/{ujian}/timer', [UjianController::class, 'updateTimer'])
             ->middleware('permission:ujian_soal|ujian,edit')
             ->name('update-timer');
