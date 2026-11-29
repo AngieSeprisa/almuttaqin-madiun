@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ujian;
+use App\Models\UjianBeritaAcara;
+use App\Models\UjianDaftarHadir;
 use App\Models\UjianKunci;
 use App\Models\UjianHasil;
 use App\Models\UjianSesiJam;
@@ -1621,6 +1623,335 @@ class UjianController extends Controller
         $activeSlot = $request->input('jam_ujian', 'Jam Sesi Ujian');
 
         return view('ujian.proyektor', compact('ujian', 'soals', 'activeSlot'));
+    }
+
+    // =========================================================================
+    // 3B. SUB MENU: DAFTAR HADIR & BERITA ACARA UJIAN (DESKTOP + MOBILE FLUTTER)
+    // =========================================================================
+
+    /**
+     * Helper terpadu menyusun data peserta, status kehadiran, dan berita acara untuk satu ujian.
+     */
+    protected function buildBeritaAcaraContext(Ujian $ujian, ?Lembaga $scoped): array
+    {
+        $ujian->loadMissing(['mapel', 'kelas.lembaga', 'guru', 'beritaAcara.sesiJam', 'beritaAcara.pengawas1', 'beritaAcara.pengawas2']);
+
+        $lembagaUjian = $ujian->kelas
+            ? $this->resolveLembagaForKelas($ujian->kelas, $scoped)
+            : ($ujian->lembaga_id ? Lembaga::find($ujian->lembaga_id) : $scoped);
+        $kopJenjang = $lembagaUjian?->jenjang_key ?? $ujian->kelas?->jenjang ?? $scoped?->jenjang_key ?? 'yayasan';
+        $kop = Lembaga::kopForJenjang($kopJenjang);
+
+        $siswas = $ujian->kelas
+            ? $this->getSiswasForKelas($ujian->kelas, $scoped, $lembagaUjian)
+            : collect();
+
+        $hadirMap = UjianDaftarHadir::where('ujian_id', $ujian->id)
+            ->get()
+            ->keyBy('siswa_id');
+
+        $pesertaRows = collect();
+        $counts = ['seharusnya' => $siswas->count(), 'hadir' => 0, 'sakit' => 0, 'izin' => 0, 'alpa' => 0, 'tidak_hadir' => 0];
+        $tidakHadirList = collect();
+
+        foreach ($siswas as $idx => $s) {
+            $rec = $hadirMap->get($s->id);
+            $nomorUjian = $rec?->nomor_ujian ?: str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT);
+            $status = strtolower((string) ($rec?->status ?: 'hadir'));
+            if (!in_array($status, UjianDaftarHadir::STATUSES, true)) {
+                $status = 'hadir';
+            }
+            $keterangan = (string) ($rec?->keterangan ?? '');
+
+            $counts[$status]++;
+            if ($status !== 'hadir') {
+                $counts['tidak_hadir']++;
+            }
+
+            $rowObj = (object) [
+                'siswa'       => $s,
+                'siswa_id'    => $s->id,
+                'nomor_urut'  => $idx + 1,
+                'nomor_ujian' => $nomorUjian,
+                'nama'        => $s->nama_lengkap,
+                'nisn'        => $s->nisn ?: '-',
+                'status'      => $status,
+                'keterangan'  => $keterangan,
+                'saved'       => $rec !== null,
+            ];
+
+            $pesertaRows->push($rowObj);
+            if ($status !== 'hadir') {
+                $tidakHadirList->push($rowObj);
+            }
+        }
+
+        $beritaAcara = $ujian->beritaAcara;
+        $hasSavedDaftarHadir = $hadirMap->isNotEmpty();
+
+        return [
+            'lembaga'             => $lembagaUjian,
+            'kop'                 => $kop,
+            'pesertaRows'         => $pesertaRows,
+            'tidakHadirList'      => $tidakHadirList,
+            'counts'              => $counts,
+            'beritaAcara'         => $beritaAcara,
+            'hasSavedDaftarHadir' => $hasSavedDaftarHadir,
+        ];
+    }
+
+    /**
+     * Halaman Daftar Hadir & Berita Acara Ujian (Desktop + Mobile Flutter-style)
+     */
+    public function beritaAcaraIndex(Request $request)
+    {
+        $scoped = $this->scopedFormal();
+        $ujians = Ujian::with(['mapel', 'kelas.lembaga', 'guru', 'beritaAcara'])
+            ->withCount('daftarHadirs')
+            ->forLembaga($scoped)
+            ->get()
+            ->sortBy(function (Ujian $u) {
+                $tingkat = str_pad((string) ($u->kelas?->tingkat ?? 99), 2, '0', STR_PAD_LEFT);
+                $urutan = str_pad((string) ($u->kelas?->urutan ?? 99), 2, '0', STR_PAD_LEFT);
+                $kelasNama = strtolower(trim((string) ($u->kelas?->nama_kelas ?? 'zzz')));
+                $mapelNama = strtolower(trim((string) ($u->mapel?->mata_pelajaran ?? 'zzz')));
+                $ujianNama = strtolower(trim((string) $u->nama_ujian));
+
+                return "{$tingkat}_{$urutan}_{$kelasNama}_{$mapelNama}_{$ujianNama}";
+            })
+            ->values();
+
+        $selectedUjianId = $request->input('ujian_id') ?: ($ujians->first()?->id ?? null);
+        $ujian = $selectedUjianId ? $ujians->firstWhere('id', (int) $selectedUjianId) : null;
+        $activeTab = $request->input('tab') === 'berita_acara' ? 'berita_acara' : 'daftar_hadir';
+
+        $kelasOptions = $ujians->map(fn ($u) => $u->kelas)->filter()->unique('id')->values();
+        $mapelOptions = $ujians->map(fn ($u) => $u->mapel)->filter()->unique('id')->sortBy(fn ($m) => strtolower((string) $m->mata_pelajaran))->values();
+
+        $sesiJams = UjianSesiJam::active()
+            ->forLembaga($scoped)
+            ->orderBy('urutan')
+            ->orderBy('jam_mulai')
+            ->get();
+        if ($sesiJams->isEmpty() && $scoped) {
+            $sesiJams = UjianSesiJam::active()
+                ->whereNull('lembaga_id')
+                ->orderBy('urutan')
+                ->orderBy('jam_mulai')
+                ->get();
+        }
+        $gurus = $this->scopedGurus();
+
+        $ctx = $ujian
+            ? $this->buildBeritaAcaraContext($ujian, $scoped)
+            : [
+                'lembaga'             => $scoped,
+                'kop'                 => null,
+                'pesertaRows'         => collect(),
+                'tidakHadirList'      => collect(),
+                'counts'              => ['seharusnya' => 0, 'hadir' => 0, 'sakit' => 0, 'izin' => 0, 'alpa' => 0, 'tidak_hadir' => 0],
+                'beritaAcara'         => null,
+                'hasSavedDaftarHadir' => false,
+            ];
+
+        return view('ujian.berita-acara', array_merge(
+            compact('ujians', 'ujian', 'activeTab', 'kelasOptions', 'mapelOptions', 'sesiJams', 'gurus'),
+            $ctx
+        ));
+    }
+
+    /**
+     * Simpan Daftar Hadir Peserta Ujian & sinkronkan otomatis ke ringkasan Berita Acara
+     */
+    public function saveDaftarHadir(Request $request, Ujian $ujian)
+    {
+        $this->ensureUjianInRoom($ujian);
+        $scoped = $this->scopedFormal();
+        $ujian->load(['kelas.lembaga']);
+
+        $validated = $request->validate([
+            'status'       => 'required|array',
+            'status.*'     => 'required|in:hadir,sakit,izin,alpa',
+            'keterangan'   => 'nullable|array',
+            'keterangan.*' => 'nullable|string|max:255',
+            'nomor_ujian'  => 'nullable|array',
+            'nomor_ujian.*'=> 'nullable|string|max:20',
+        ]);
+
+        $lembagaUjian = $ujian->kelas
+            ? $this->resolveLembagaForKelas($ujian->kelas, $scoped)
+            : ($ujian->lembaga_id ? Lembaga::find($ujian->lembaga_id) : $scoped);
+        $siswas = $ujian->kelas ? $this->getSiswasForKelas($ujian->kelas, $scoped, $lembagaUjian) : collect();
+
+        $statusInput = $validated['status'];
+        $ketInput = $validated['keterangan'] ?? [];
+        $noInput = $validated['nomor_ujian'] ?? [];
+        $userId = Auth::id();
+
+        $hadirCount = 0;
+        $tidakHadirCount = 0;
+
+        DB::transaction(function () use ($ujian, $siswas, $lembagaUjian, $statusInput, $ketInput, $noInput, $userId, &$hadirCount, &$tidakHadirCount) {
+            foreach ($siswas as $idx => $s) {
+                $sid = $s->id;
+                $st = strtolower((string) ($statusInput[$sid] ?? 'hadir'));
+                if (!in_array($st, UjianDaftarHadir::STATUSES, true)) {
+                    $st = 'hadir';
+                }
+                $ket = trim((string) ($ketInput[$sid] ?? ''));
+                $noUjian = trim((string) ($noInput[$sid] ?? '')) ?: str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT);
+
+                if ($st === 'hadir') {
+                    $hadirCount++;
+                } else {
+                    $tidakHadirCount++;
+                }
+
+                UjianDaftarHadir::updateOrCreate(
+                    ['ujian_id' => $ujian->id, 'siswa_id' => $sid],
+                    [
+                        'nomor_ujian'  => $noUjian,
+                        'status'       => $st,
+                        'keterangan'   => $ket !== '' ? $ket : null,
+                        'dicatat_oleh' => $userId,
+                    ]
+                );
+            }
+
+            $existingBa = UjianBeritaAcara::where('ujian_id', $ujian->id)->first();
+            $baPayload = [
+                'lembaga_id'         => $lembagaUjian?->id ?? $ujian->lembaga_id,
+                'jumlah_seharusnya'  => $siswas->count(),
+                'jumlah_hadir'       => $hadirCount,
+                'jumlah_tidak_hadir' => $tidakHadirCount,
+                'updated_by'         => $userId,
+            ];
+
+            if (!$existingBa) {
+                $baPayload['tanggal_pelaksanaan'] = $ujian->tanggal_ujian?->toDateString() ?? now()->toDateString();
+                $baPayload['ruang'] = $ujian->kelas ? ('Ruang ' . $ujian->kelas->nama_kelas) : null;
+                $baPayload['pengawas_1_id'] = $ujian->guru_id ?: $userId;
+                $baPayload['pengawas_1_nama'] = $ujian->guru?->name ?: Auth::user()?->name;
+                $baPayload['jumlah_ljk_terkumpul'] = $hadirCount;
+                $baPayload['catatan_kejadian'] = UjianBeritaAcara::defaultCatatan();
+                $baPayload['status'] = 'draft';
+            } elseif ((int) $existingBa->jumlah_ljk_terkumpul === (int) $existingBa->jumlah_hadir) {
+                // Otomatis ikut perbarui LJK terkumpul jika sebelumnya mengikuti jumlah hadir
+                $baPayload['jumlah_ljk_terkumpul'] = $hadirCount;
+            }
+
+            UjianBeritaAcara::updateOrCreate(
+                ['ujian_id' => $ujian->id],
+                $baPayload
+            );
+        });
+
+        return redirect()
+            ->route('ujian.berita-acara', ['ujian_id' => $ujian->id, 'tab' => 'daftar_hadir'])
+            ->with('success', "Daftar hadir tersimpan ({$hadirCount} hadir, {$tidakHadirCount} tidak hadir) dan otomatis disinkronkan ke Berita Acara.");
+    }
+
+    /**
+     * Simpan Berita Acara Pelaksanaan Ujian
+     */
+    public function saveBeritaAcara(Request $request, Ujian $ujian)
+    {
+        $this->ensureUjianInRoom($ujian);
+        $scoped = $this->scopedFormal();
+
+        $validated = $request->validate([
+            'ujian_sesi_jam_id'    => 'nullable|exists:ujian_sesi_jams,id',
+            'tanggal_pelaksanaan'  => 'required|date',
+            'jam_mulai'            => 'nullable|string|max:10',
+            'jam_selesai'          => 'nullable|string|max:10',
+            'ruang'                => 'nullable|string|max:80',
+            'pengawas_1_id'        => 'nullable|exists:users,id',
+            'pengawas_1_nama'      => 'nullable|string|max:150',
+            'pengawas_2_id'        => 'nullable|exists:users,id',
+            'pengawas_2_nama'      => 'nullable|string|max:150',
+            'jumlah_ljk_terkumpul' => 'nullable|integer|min:0|max:500',
+            'catatan_kejadian'     => 'nullable|string|max:5000',
+            'status'               => 'nullable|in:draft,selesai',
+        ]);
+
+        $ctx = $this->buildBeritaAcaraContext($ujian, $scoped);
+        $sesiJam = !empty($validated['ujian_sesi_jam_id'])
+            ? UjianSesiJam::find($validated['ujian_sesi_jam_id'])
+            : null;
+
+        $jamMulai = trim((string) ($validated['jam_mulai'] ?? '')) ?: ($sesiJam?->jam_mulai_formatted ?: null);
+        $jamSelesai = trim((string) ($validated['jam_selesai'] ?? '')) ?: ($sesiJam?->jam_selesai_formatted ?: null);
+
+        $p1Nama = trim((string) ($validated['pengawas_1_nama'] ?? ''));
+        if ($p1Nama === '' && !empty($validated['pengawas_1_id'])) {
+            $p1Nama = (string) (User::find($validated['pengawas_1_id'])?->name ?? '');
+        }
+        $p2Nama = trim((string) ($validated['pengawas_2_nama'] ?? ''));
+        if ($p2Nama === '' && !empty($validated['pengawas_2_id'])) {
+            $p2Nama = (string) (User::find($validated['pengawas_2_id'])?->name ?? '');
+        }
+
+        UjianBeritaAcara::updateOrCreate(
+            ['ujian_id' => $ujian->id],
+            [
+                'lembaga_id'           => $ctx['lembaga']?->id ?? $ujian->lembaga_id,
+                'ujian_sesi_jam_id'    => $validated['ujian_sesi_jam_id'] ?? null,
+                'tanggal_pelaksanaan'  => $validated['tanggal_pelaksanaan'],
+                'jam_mulai'            => $jamMulai,
+                'jam_selesai'          => $jamSelesai,
+                'ruang'                => trim((string) ($validated['ruang'] ?? '')) ?: ($ujian->kelas ? ('Ruang ' . $ujian->kelas->nama_kelas) : null),
+                'pengawas_1_id'        => $validated['pengawas_1_id'] ?? null,
+                'pengawas_1_nama'      => $p1Nama !== '' ? $p1Nama : null,
+                'pengawas_2_id'        => $validated['pengawas_2_id'] ?? null,
+                'pengawas_2_nama'      => $p2Nama !== '' ? $p2Nama : null,
+                'jumlah_seharusnya'    => $ctx['counts']['seharusnya'],
+                'jumlah_hadir'         => $ctx['counts']['hadir'],
+                'jumlah_tidak_hadir'   => $ctx['counts']['tidak_hadir'],
+                'jumlah_ljk_terkumpul' => isset($validated['jumlah_ljk_terkumpul']) && $validated['jumlah_ljk_terkumpul'] !== ''
+                    ? (int) $validated['jumlah_ljk_terkumpul']
+                    : $ctx['counts']['hadir'],
+                'catatan_kejadian'     => trim((string) ($validated['catatan_kejadian'] ?? '')) ?: UjianBeritaAcara::defaultCatatan(),
+                'status'               => $validated['status'] ?? 'selesai',
+                'updated_by'           => Auth::id(),
+            ]
+        );
+
+        return redirect()
+            ->route('ujian.berita-acara', ['ujian_id' => $ujian->id, 'tab' => 'berita_acara'])
+            ->with('success', 'Berita Acara Pelaksanaan Ujian berhasil disimpan.');
+    }
+
+    /**
+     * Cetak Daftar Hadir Peserta Ujian (A4 Resmi Berkop Lembaga — mode blanko TTD atau rekap status terisi)
+     */
+    public function cetakDaftarHadir(Request $request, Ujian $ujian)
+    {
+        $this->ensureUjianInRoom($ujian);
+        $scoped = $this->scopedFormal();
+        $ctx = $this->buildBeritaAcaraContext($ujian, $scoped);
+        $mode = $request->input('mode') === 'terisi' ? 'terisi' : 'blanko';
+
+        return view('ujian.cetak-daftar-hadir', array_merge(
+            compact('ujian', 'mode'),
+            $ctx
+        ));
+    }
+
+    /**
+     * Cetak Berita Acara Pelaksanaan Ujian (A4 Resmi Berkop Lembaga, opsional ?paket=1 gabung Daftar Hadir)
+     */
+    public function cetakBeritaAcara(Request $request, Ujian $ujian)
+    {
+        $this->ensureUjianInRoom($ujian);
+        $scoped = $this->scopedFormal();
+        $ctx = $this->buildBeritaAcaraContext($ujian, $scoped);
+        $includeDaftarHadir = $request->boolean('paket', false);
+        $mode = $request->input('mode') === 'terisi' ? 'terisi' : 'blanko';
+
+        return view('ujian.cetak-berita-acara', array_merge(
+            compact('ujian', 'includeDaftarHadir', 'mode'),
+            $ctx
+        ));
     }
 
     // =========================================================================

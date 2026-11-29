@@ -253,13 +253,14 @@
 
                 {{-- Menu Ujian --}}
                 @php
-                    $canUjianSoal    = !$authUser || $authUser->canDo('ujian_soal', 'view');
-                    $canUjianLjk     = !$authUser || $authUser->canDo('ujian_ljk', 'view');
-                    $canUjianSesi    = !$authUser || $authUser->canDo('ujian_sesi', 'view');
-                    $canUjianKoreksi = !$authUser || $authUser->canDo('ujian_koreksi', 'view');
-                    $canUjianNilai   = !$authUser || $authUser->canDo('ujian_nilai', 'view');
-                    $showUjianGroup  = $canUjianSoal || $canUjianLjk || $canUjianSesi || $canUjianKoreksi || $canUjianNilai || (!$authUser || $authUser->canDo('ujian', 'view'));
-                    $isUjianActive   = request()->routeIs('ujian.*');
+                    $canUjianSoal        = !$authUser || $authUser->canDo('ujian_soal', 'view');
+                    $canUjianLjk         = !$authUser || $authUser->canDo('ujian_ljk', 'view');
+                    $canUjianSesi        = !$authUser || $authUser->canDo('ujian_sesi', 'view');
+                    $canUjianBeritaAcara = !$authUser || $authUser->canDo('ujian_berita_acara', 'view');
+                    $canUjianKoreksi     = !$authUser || $authUser->canDo('ujian_koreksi', 'view');
+                    $canUjianNilai       = !$authUser || $authUser->canDo('ujian_nilai', 'view');
+                    $showUjianGroup      = $canUjianSoal || $canUjianLjk || $canUjianSesi || $canUjianBeritaAcara || $canUjianKoreksi || $canUjianNilai || (!$authUser || $authUser->canDo('ujian', 'view'));
+                    $isUjianActive       = request()->routeIs('ujian.*');
                 @endphp
                 @if($showUjianGroup)
                 <div class="nav-group {{ $isUjianActive ? 'open' : '' }}" id="navGroupUjian">
@@ -282,7 +283,7 @@
                     </button>
                     <div class="sidebar-subnav">
                         @if($canUjianSoal)
-                        <a href="{{ route('ujian.soal') }}" class="subnav-item {{ request()->routeIs('ujian.soal*') || request()->routeIs('ujian.index*') || request()->routeIs('ujian.create*') || request()->routeIs('ujian.edit*') || request()->routeIs('ujian.kunci*') ? 'active' : '' }}" title="Soal Ujian">
+                        <a href="{{ route('ujian.soal') }}" class="subnav-item {{ request()->routeIs('ujian.soal*') || request()->routeIs('ujian.index*') || request()->routeIs('ujian.create*') || request()->routeIs('ujian.edit*') || request()->routeIs('ujian.kunci*') || request()->routeIs('ujian.butir-soal*') || request()->routeIs('ujian.pengaturan*') ? 'active' : '' }}" title="Soal Ujian">
                             <span class="subnav-dot"></span>
                             <span class="subnav-text">Soal Ujian</span>
                         </a>
@@ -297,6 +298,12 @@
                         <a href="{{ route('ujian.sesi') }}" class="subnav-item {{ request()->routeIs('ujian.sesi*') || request()->routeIs('ujian.proyektor*') ? 'active' : '' }}" title="Sesi Ujian">
                             <span class="subnav-dot"></span>
                             <span class="subnav-text">Sesi Ujian</span>
+                        </a>
+                        @endif
+                        @if($canUjianBeritaAcara)
+                        <a href="{{ route('ujian.berita-acara') }}" class="subnav-item {{ request()->routeIs('ujian.berita-acara*') || request()->routeIs('ujian.daftar-hadir*') || request()->routeIs('ujian.cetak-daftar-hadir*') || request()->routeIs('ujian.cetak-berita-acara*') ? 'active' : '' }}" title="Daftar Hadir & Berita Acara">
+                            <span class="subnav-dot"></span>
+                            <span class="subnav-text">Daftar Hadir &amp; Berita Acara</span>
                         </a>
                         @endif
                         @if($canUjianKoreksi)

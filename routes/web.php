@@ -639,6 +639,23 @@ Route::middleware('auth')->group(function () {
             ->middleware('permission:ujian_sesi|ujian,view')
             ->name('proyektor');
 
+        // Submenu 3B: Daftar Hadir & Berita Acara Ujian
+        Route::get('/berita-acara', [UjianController::class, 'beritaAcaraIndex'])
+            ->middleware('permission:ujian_berita_acara|ujian_sesi|ujian_soal|ujian,view')
+            ->name('berita-acara');
+        Route::post('/{ujian}/daftar-hadir', [UjianController::class, 'saveDaftarHadir'])
+            ->middleware('permission:ujian_berita_acara|ujian_sesi|ujian_soal|ujian,create|edit')
+            ->name('daftar-hadir.save');
+        Route::post('/{ujian}/berita-acara', [UjianController::class, 'saveBeritaAcara'])
+            ->middleware('permission:ujian_berita_acara|ujian_sesi|ujian_soal|ujian,create|edit')
+            ->name('berita-acara.save');
+        Route::get('/{ujian}/cetak-daftar-hadir', [UjianController::class, 'cetakDaftarHadir'])
+            ->middleware('permission:ujian_berita_acara|ujian_sesi|ujian_soal|ujian,view')
+            ->name('cetak-daftar-hadir');
+        Route::get('/{ujian}/cetak-berita-acara', [UjianController::class, 'cetakBeritaAcara'])
+            ->middleware('permission:ujian_berita_acara|ujian_sesi|ujian_soal|ujian,view')
+            ->name('cetak-berita-acara');
+
         // Submenu 4: Koreksi Ujian (OMR + QR)
         Route::get('/koreksi', [UjianController::class, 'koreksiIndex'])
             ->middleware('permission:ujian_koreksi|ujian,view')

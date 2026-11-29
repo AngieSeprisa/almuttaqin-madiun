@@ -1895,4 +1895,149 @@ class UjianOmrTest extends TestCase
         $cetakSma->assertSee('Jl. SMA Al Muttaqin No. 10 Madiun');
         $cetakSma->assertDontSee($lembagaSmp->fresh()->logo_url, false);
     }
+
+    public function test_menu_daftar_hadir_dan_berita_acara_ujian_input_aplikasi_mobile_flutter_dan_cetak_a4(): void
+    {
+        // 1. Submenu baru terdaftar di matriks hak akses dan tampil di sidebar
+        $menuGroups = UserController::systemMenuGroups();
+        $this->assertArrayHasKey('ujian_berita_acara', $menuGroups['Ujian']);
+
+        $berandaRes = $this->actingAs($this->admin)->get(route('beranda'));
+        $berandaRes->assertStatus(200);
+        $berandaRes->assertSee(route('ujian.berita-acara'), false);
+        $berandaRes->assertSee('Daftar Hadir &amp; Berita Acara', false);
+
+        // Siapkan 2 siswa tambahan di kelas 7A (total 3 siswa bersama Ahmad Santri Uji dari setUp)
+        $siswaB = Siswa::create([
+            'nama_lengkap' => 'Bima Sakti',
+            'jenjang'      => 'SMP',
+            'kelas'        => '7A',
+            'status'       => 'aktif',
+        ]);
+        $siswaC = Siswa::create([
+            'nama_lengkap' => 'Cahya Pratama',
+            'jenjang'      => 'SMP',
+            'kelas'        => '7A',
+            'status'       => 'aktif',
+        ]);
+
+        $sesiJam = \App\Models\UjianSesiJam::create([
+            'nama_sesi'   => 'Sesi 1',
+            'jam_mulai'   => '07:30',
+            'jam_selesai' => '09:00',
+            'urutan'      => 1,
+            'is_active'   => true,
+        ]);
+
+        $ujian = Ujian::create([
+            'kode_ujian'    => 'UJN-BA-001',
+            'nama_ujian'    => 'PAS Ganjil 2026',
+            'kelas_id'      => $this->kelas->id,
+            'mapel_id'      => $this->mapel->id,
+            'guru_id'       => $this->admin->id,
+            'jumlah_soal'   => 25,
+            'jumlah_opsi'   => 4,
+            'bobot_benar'   => 1,
+            'tanggal_ujian' => '2026-11-30',
+            'status'        => 'aktif',
+        ]);
+
+        // 2. Buka halaman Daftar Hadir & Berita Acara (cek elemen desktop & mobile gaya Flutter)
+        $pageRes = $this->actingAs($this->admin)->get(route('ujian.berita-acara', ['ujian_id' => $ujian->id]));
+        $pageRes->assertStatus(200);
+        $pageRes->assertSee('Matematika — PAS Ganjil 2026 (7A)');
+        $pageRes->assertSee('fl-mobile-exam-bar', false);
+        $pageRes->assertSee('fl-segmented-tabs', false);
+        $pageRes->assertSee('fl-mobile-bottom-bar', false);
+        $pageRes->assertSee('examPickerSheet', false);
+        $pageRes->assertSee('printOptionsSheet', false);
+        $pageRes->assertSee('Ahmad Santri Uji');
+        $pageRes->assertSee('Bima Sakti');
+        $pageRes->assertSee('Cahya Pratama');
+
+        // 3. Simpan Daftar Hadir: 2 hadir, 1 sakit (Cahya Pratama)
+        $saveDhRes = $this->actingAs($this->admin)->post(route('ujian.daftar-hadir.save', $ujian->id), [
+            'status' => [
+                $this->siswa->id => 'hadir',
+                $siswaB->id      => 'hadir',
+                $siswaC->id      => 'sakit',
+            ],
+            'keterangan' => [
+                $this->siswa->id => '',
+                $siswaB->id      => '',
+                $siswaC->id      => 'Demam tinggi',
+            ],
+            'nomor_ujian' => [
+                $this->siswa->id => '01',
+                $siswaB->id      => '02',
+                $siswaC->id      => '03',
+            ],
+        ]);
+        $saveDhRes->assertRedirect(route('ujian.berita-acara', ['ujian_id' => $ujian->id, 'tab' => 'daftar_hadir']));
+        $saveDhRes->assertSessionHas('success');
+
+        $this->assertDatabaseHas('ujian_daftar_hadirs', [
+            'ujian_id'   => $ujian->id,
+            'siswa_id'   => $siswaC->id,
+            'status'     => 'sakit',
+            'keterangan' => 'Demam tinggi',
+        ]);
+        $this->assertDatabaseHas('ujian_berita_acaras', [
+            'ujian_id'             => $ujian->id,
+            'jumlah_seharusnya'    => 3,
+            'jumlah_hadir'         => 2,
+            'jumlah_tidak_hadir'   => 1,
+            'jumlah_ljk_terkumpul' => 2,
+        ]);
+
+        // 4. Simpan Berita Acara lengkap
+        $saveBaRes = $this->actingAs($this->admin)->post(route('ujian.berita-acara.save', $ujian->id), [
+            'ujian_sesi_jam_id'    => $sesiJam->id,
+            'tanggal_pelaksanaan'  => '2026-11-30',
+            'jam_mulai'            => '07:30',
+            'jam_selesai'          => '09:00',
+            'ruang'                => 'Ruang 7A',
+            'pengawas_1_id'        => $this->admin->id,
+            'pengawas_1_nama'      => 'Ustadz Ahmad Pengawas',
+            'pengawas_2_nama'      => 'Ustadzah Fatimah',
+            'jumlah_ljk_terkumpul' => 2,
+            'catatan_kejadian'     => 'Ujian berlangsung tertib, 1 siswa sakit atas nama Cahya Pratama.',
+            'status'               => 'selesai',
+        ]);
+        $saveBaRes->assertRedirect(route('ujian.berita-acara', ['ujian_id' => $ujian->id, 'tab' => 'berita_acara']));
+        $saveBaRes->assertSessionHas('success');
+
+        $this->assertDatabaseHas('ujian_berita_acaras', [
+            'ujian_id'        => $ujian->id,
+            'pengawas_1_nama' => 'Ustadz Ahmad Pengawas',
+            'pengawas_2_nama' => 'Ustadzah Fatimah',
+            'status'          => 'selesai',
+        ]);
+
+        // 5. Cetak Daftar Hadir A4 (mode terisi & blanko) + Cetak Berita Acara Paket berkop lembaga
+        $cetakDh = $this->actingAs($this->admin)->get(route('ujian.cetak-daftar-hadir', [
+            'ujian' => $ujian->id,
+            'mode'  => 'terisi',
+        ]));
+        $cetakDh->assertStatus(200);
+        $cetakDh->assertSee('DAFTAR HADIR PESERTA UJIAN');
+        $cetakDh->assertSee('SEKOLAH MENENGAH PERTAMA AL MUTTAQIN');
+        $cetakDh->assertSee('Demam tinggi');
+        $cetakDh->assertSee('Ustadz Ahmad Pengawas');
+
+        $cetakBa = $this->actingAs($this->admin)->get(route('ujian.cetak-berita-acara', [
+            'ujian' => $ujian->id,
+            'paket' => 1,
+            'mode'  => 'terisi',
+        ]));
+        $cetakBa->assertStatus(200);
+        $cetakBa->assertSee('BERITA ACARA PELAKSANAAN UJIAN');
+        $cetakBa->assertSee('LAMPIRAN DAFTAR HADIR PESERTA UJIAN');
+        $cetakBa->assertSee('SEKOLAH MENENGAH PERTAMA AL MUTTAQIN');
+        $cetakBa->assertSee('Ustadz Ahmad Pengawas');
+        $cetakBa->assertSee('Ustadzah Fatimah');
+        $cetakBa->assertSee('Cahya Pratama');
+        $cetakBa->assertSee('Demam tinggi');
+        $cetakBa->assertSee('Ujian berlangsung tertib, 1 siswa sakit atas nama Cahya Pratama.');
+    }
 }

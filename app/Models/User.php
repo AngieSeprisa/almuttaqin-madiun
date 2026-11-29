@@ -200,7 +200,7 @@ class User extends Authenticatable
         return [
             'data_warga'         => ['siswa', 'guru_warga', 'lulus_warga', 'mutasi_warga'],
             'sekolah'            => ['sekolah_jurnal', 'sekolah_rekap_jurnal', 'ekskul', 'jadwal_pelajaran', 'jadwal_saya'],
-            'ujian'              => ['ujian_soal', 'ujian_ljk', 'ujian_sesi', 'ujian_koreksi', 'ujian_nilai'],
+            'ujian'              => ['ujian_soal', 'ujian_ljk', 'ujian_sesi', 'ujian_berita_acara', 'ujian_koreksi', 'ujian_nilai'],
             'pondok'             => ['materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi'],
             'perpustakaan'       => ['daftar_buku', 'pinjam_buku'],
             'perizinan'          => ['perizinan_sambang', 'perizinan_sakit', 'perizinan_haid'],
@@ -231,6 +231,7 @@ class User extends Authenticatable
             'ujian_soal'               => 'ujian',
             'ujian_ljk'                => 'ujian',
             'ujian_sesi'               => 'ujian',
+            'ujian_berita_acara'       => 'ujian',
             'ujian_koreksi'            => 'ujian',
             'ujian_nilai'              => 'ujian',
             'ekskul'                   => 'sekolah',
@@ -318,7 +319,7 @@ class User extends Authenticatable
         // 4. Jika akun sudah diatur menggunakan matriks hak akses granular, jangan gunakan default role
         $granularCodes = [
             'sekolah_jurnal', 'sekolah_rekap_jurnal', 'jadwal_saya', 'ujian',
-            'ujian_soal', 'ujian_ljk', 'ujian_sesi', 'ujian_koreksi', 'ujian_nilai',
+            'ujian_soal', 'ujian_ljk', 'ujian_sesi', 'ujian_berita_acara', 'ujian_koreksi', 'ujian_nilai',
             'materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi',
             'daftar_buku', 'pinjam_buku',
             'pelanggaran_input', 'pelanggaran_rekap',
@@ -335,7 +336,7 @@ class User extends Authenticatable
         // 5. Fallback default berdasarkan role hanya untuk akun yang belum dikonfigurasi matriks granularnya
         if (in_array($this->role, ['admin_lembaga', 'guru']) && in_array($menuCode, [
             'sekolah', 'sekolah_jurnal', 'sekolah_rekap_jurnal', 'jadwal_pelajaran', 'jadwal_saya', 'ujian',
-            'ujian_soal', 'ujian_ljk', 'ujian_sesi', 'ujian_koreksi', 'ujian_nilai',
+            'ujian_soal', 'ujian_ljk', 'ujian_sesi', 'ujian_berita_acara', 'ujian_koreksi', 'ujian_nilai',
             'ekskul', 'jurnal_ekskul', 'plotting_ekskul', 'rekap_ekskul', 'rekap_sekolah',
             'pelanggaran', 'pelanggaran_input', 'pelanggaran_rekap'
         ], true)) {

@@ -100,6 +100,16 @@ class Ujian extends Model
             ->orderBy('nomor_soal');
     }
 
+    public function beritaAcara()
+    {
+        return $this->hasOne(UjianBeritaAcara::class, 'ujian_id');
+    }
+
+    public function daftarHadirs()
+    {
+        return $this->hasMany(UjianDaftarHadir::class, 'ujian_id');
+    }
+
     public function hasPg(): bool
     {
         return (int) $this->jumlah_soal > 0;

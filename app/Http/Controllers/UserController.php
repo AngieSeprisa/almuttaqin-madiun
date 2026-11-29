@@ -36,11 +36,12 @@ class UserController extends Controller
                 'jadwal_saya'          => 'Jadwal Mengajar Saya',
             ],
             'Ujian' => [
-                'ujian_soal'    => 'Soal Ujian',
-                'ujian_ljk'     => 'LJK',
-                'ujian_sesi'    => 'Sesi Ujian',
-                'ujian_koreksi' => 'Koreksi Ujian',
-                'ujian_nilai'   => 'Nilai Ujian',
+                'ujian_soal'         => 'Soal Ujian',
+                'ujian_ljk'          => 'LJK',
+                'ujian_sesi'         => 'Sesi Ujian',
+                'ujian_berita_acara' => 'Daftar Hadir & Berita Acara',
+                'ujian_koreksi'      => 'Koreksi Ujian',
+                'ujian_nilai'        => 'Nilai Ujian',
             ],
             'Pondok' => [
                 'materi_pondok'    => 'Daftar Materi',
