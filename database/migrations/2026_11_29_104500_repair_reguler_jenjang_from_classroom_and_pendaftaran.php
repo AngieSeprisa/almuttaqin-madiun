@@ -13,7 +13,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (! Schema::hasTable('siswas')) {
+        if (! Schema::hasTable('siswas') || ! Schema::hasColumn('siswas', 'jenjang')) {
             return;
         }
 
@@ -33,7 +33,7 @@ return new class extends Migration
         // 1. Peta nama_kelas unik -> jenjang formal dari tabel classrooms
         $classroomJenjangMap = [];
         $ambiguousKeys = [];
-        if (Schema::hasTable('classrooms')) {
+        if (Schema::hasTable('classrooms') && Schema::hasColumn('classrooms', 'nama_kelas')) {
             $lembagas = Schema::hasTable('lembagas')
                 ? DB::table('lembagas')->get()->keyBy('id')
                 : collect();
@@ -96,14 +96,25 @@ return new class extends Migration
             return null;
         };
 
-        $hasPendaftarans = Schema::hasTable('pendaftarans');
+        $hasPendaftarans = Schema::hasTable('pendaftarans') && Schema::hasColumn('pendaftarans', 'jenjang');
+        $hasPendaftaranKelas = $hasPendaftarans && Schema::hasColumn('pendaftarans', 'kelas');
+        $pendaftaranCols = $hasPendaftaranKelas ? ['id', 'jenjang', 'kelas'] : ['id', 'jenjang'];
+
         $pendaftaranById = $hasPendaftarans
-            ? DB::table('pendaftarans')->select('id', 'jenjang', 'kelas')->get()->keyBy('id')
+            ? DB::table('pendaftarans')->select($pendaftaranCols)->get()->keyBy('id')
             : collect();
 
-        foreach (DB::table('siswas')->select('id', 'jenjang', 'kelas', 'kamar', 'pendaftaran_id')->get() as $s) {
-            $p = (! empty($s->pendaftaran_id) && $pendaftaranById->has($s->pendaftaran_id))
-                ? $pendaftaranById->get($s->pendaftaran_id)
+        $siswaCols = ['id', 'jenjang'];
+        foreach (['kelas', 'kamar', 'pendaftaran_id'] as $col) {
+            if (Schema::hasColumn('siswas', $col)) {
+                $siswaCols[] = $col;
+            }
+        }
+
+        foreach (DB::table('siswas')->select($siswaCols)->get() as $s) {
+            $pendaftaranId = $s->pendaftaran_id ?? null;
+            $p = (! empty($pendaftaranId) && $pendaftaranById->has($pendaftaranId))
+                ? $pendaftaranById->get($pendaftaranId)
                 : null;
 
             $siswaJenjang = trim((string) ($s->jenjang ?? ''));
@@ -114,7 +125,9 @@ return new class extends Migration
                 if ($p && ! $isRegulerOrEmpty($pendaftaranJenjang)) {
                     $targetJenjang = $pendaftaranJenjang;
                 } else {
-                    $kelasRef = trim((string) ($s->kelas ?? '')) !== '' ? $s->kelas : ($p->kelas ?? null);
+                    $kelasSiswa = trim((string) ($s->kelas ?? ''));
+                    $kelasPendaftaran = $hasPendaftaranKelas ? trim((string) ($p->kelas ?? '')) : '';
+                    $kelasRef = $kelasSiswa !== '' ? $kelasSiswa : ($kelasPendaftaran !== '' ? $kelasPendaftaran : null);
                     $targetJenjang = $inferFromKelasKamar($kelasRef, $s->kamar ?? null);
                 }
 
