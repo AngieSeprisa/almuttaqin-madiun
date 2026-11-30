@@ -2845,4 +2845,163 @@ class UjianOmrTest extends TestCase
 
         $this->assertEquals(100.0, (float) $fixRes->json('data.nilai_akhir'));
     }
+
+    public function test_siswa_tidak_hadir_di_daftar_hadir_tidak_masuk_daftar_nilai_statistik_omr_dan_essay(): void
+    {
+        $siswaIzin = Siswa::create([
+            'nama_lengkap'  => 'Dafa Koirul Najwan',
+            'nisn'          => '3130764261',
+            'jenis_kelamin' => 'L',
+            'kelas'         => $this->kelas->nama_kelas,
+            'status'        => 'aktif',
+        ]);
+
+        $ujian = Ujian::create([
+            'kode_ujian'        => 'UJN-ABSEN-MTK',
+            'nama_ujian'        => 'PAS Matematika Integrasi Daftar Hadir',
+            'mapel_id'          => $this->mapel->id,
+            'kelas_id'          => $this->kelas->id,
+            'guru_id'           => $this->admin->id,
+            'jumlah_soal'       => 10,
+            'jumlah_soal_essay' => 5,
+            'jumlah_opsi'       => 4,
+            'bobot_benar'       => 1.0,
+            'bobot_pg'          => 70,
+            'bobot_essay'       => 30,
+            'tanggal_ujian'     => now()->toDateString(),
+            'status'            => 'aktif',
+        ]);
+
+        for ($no = 1; $no <= 10; $no++) {
+            UjianKunci::create([
+                'ujian_id'      => $ujian->id,
+                'nomor_soal'    => $no,
+                'kunci_jawaban' => 'A',
+                'bobot'         => 1.0,
+            ]);
+        }
+
+        // Catat Daftar Hadir: Ahmad Santri Uji = hadir, Dafa Koirul Najwan = izin (tidak ikut ujian)
+        \App\Models\UjianDaftarHadir::create([
+            'ujian_id'    => $ujian->id,
+            'siswa_id'    => $this->siswa->id,
+            'nomor_ujian' => '01',
+            'status'      => 'hadir',
+        ]);
+        \App\Models\UjianDaftarHadir::create([
+            'ujian_id'    => $ujian->id,
+            'siswa_id'    => $siswaIzin->id,
+            'nomor_ujian' => '08',
+            'status'      => 'izin',
+        ]);
+
+        // 1. Kandidat OCR tidak boleh menyertakan siswa yang tidak hadir
+        $ocrCandidates = \App\Services\Omr\LjkOcrService::getCandidateSiswas($ujian);
+        $this->assertFalse($ocrCandidates->contains('id', $siswaIzin->id));
+        $this->assertTrue($ocrCandidates->contains('id', $this->siswa->id));
+
+        // 2. Scan OMR yang teridentifikasi ke siswa Izin tidak boleh tersimpan ke ujian_hasil
+        $w = 900;
+        $h = 1270;
+        $img = imagecreatetruecolor($w, $h);
+        $white = imagecolorallocate($img, 255, 255, 255);
+        $black = imagecolorallocate($img, 0, 0, 0);
+        imagefill($img, 0, 0, $white);
+        imagefilledrectangle($img, 40, 40, 90, 90, $black);
+        imagefilledrectangle($img, $w - 90, 40, $w - 40, 90, $black);
+        imagefilledrectangle($img, 40, $h - 90, 90, $h - 40, $black);
+        imagefilledrectangle($img, $w - 90, $h - 90, $w - 40, $h - 40, $black);
+
+        $tmpScan = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'test_absent_scan_' . uniqid() . '.jpg';
+        imagejpeg($img, $tmpScan, 85);
+        imagedestroy($img);
+
+        $uploadedFile = new UploadedFile($tmpScan, 'scan_absent.jpg', 'image/jpeg', null, true);
+        $scanRes = $this->actingAs($this->admin)->postJson(route('ujian.process-scan', $ujian->id), [
+            'file_scan'   => $uploadedFile,
+            'page_number' => 1,
+            'qr_payload'  => LjkTemplateService::makeQrPayload($ujian, $siswaIzin),
+        ]);
+        @unlink($tmpScan);
+
+        $scanRes->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.rincian.0.siswa_id', null)
+            ->assertJsonPath('data.rincian.0.siswa_tidak_hadir', true)
+            ->assertJsonPath('data.rincian.0.detected_absent_status', 'Izin')
+            ->assertJsonPath('data.rincian.0.status_scan', 'perlu_cek_manual');
+
+        $this->assertDatabaseMissing('ujian_hasil', [
+            'ujian_id' => $ujian->id,
+            'siswa_id' => $siswaIzin->id,
+        ]);
+
+        // 3. Assign manual ke siswa tidak hadir harus ditolak (422)
+        $assignRes = $this->actingAs($this->admin)->postJson(route('ujian.assign-hasil-siswa', $ujian->id), [
+            'siswa_id' => $siswaIzin->id,
+            'jawaban'  => [1 => 'A'],
+        ]);
+        $assignRes->assertStatus(422)->assertJsonPath('success', false);
+
+        // 4. Input Nilai Essay juga otomatis melewati siswa tidak hadir
+        $essayRes = $this->actingAs($this->admin)->post(route('ujian.save-essay', $ujian->id), [
+            'nilai_essay' => [
+                $this->siswa->id => 80,
+                $siswaIzin->id   => 75,
+            ],
+        ]);
+        $essayRes->assertRedirect();
+        $this->assertDatabaseHas('ujian_hasil', ['ujian_id' => $ujian->id, 'siswa_id' => $this->siswa->id, 'nilai_essay' => 80]);
+        $this->assertDatabaseMissing('ujian_hasil', ['ujian_id' => $ujian->id, 'siswa_id' => $siswaIzin->id]);
+
+        // 5. Simulasi data lama yang sudah terlanjur masuk di DB (persis kasus produksi):
+        //    Daftar Nilai, Statistik, dan Analisis Soal harus langsung mengecualikannya!
+        UjianHasil::where('ujian_id', $ujian->id)->where('siswa_id', $this->siswa->id)->update([
+            'nilai_pg'    => 90,
+            'nilai_essay' => 80,
+            'nilai_akhir' => 87,
+        ]);
+        UjianHasil::create([
+            'ujian_id'      => $ujian->id,
+            'siswa_id'      => $siswaIzin->id,
+            'jawaban_siswa' => [1 => 'A', 2 => 'A', 3 => 'A'],
+            'jumlah_benar'  => 3,
+            'jumlah_salah'  => 7,
+            'jumlah_kosong' => 0,
+            'nilai_pg'      => 30,
+            'nilai_akhir'   => 21,
+            'status_scan'   => 'perlu_cek_manual',
+            'waktu_scan'    => now(),
+        ]);
+
+        $ujianFresh = $ujian->fresh();
+        $stat = $ujianFresh->statistik;
+        $this->assertSame(1, $stat['total_peserta']);
+        $this->assertEquals(87.0, (float) $stat['rata_rata']);
+        $this->assertEquals(87.0, (float) $stat['nilai_terendah']);
+
+        $hasilPage = $this->actingAs($this->admin)->get(route('ujian.hasil', $ujian->id));
+        $hasilPage->assertStatus(200);
+        $hasilPage->assertSee('Daftar Nilai Siswa (1)');
+        $hasilPage->assertSee('Peserta Tidak Mengikuti Ujian (1 Siswa', false);
+        $hasilPage->assertSee('Dafa Koirul Najwan (Izin)');
+        $hasilPage->assertDontSee('>21.0<', false);
+
+        // 6. Saat Daftar Hadir disimpan ulang, record nilai lama milik siswa tidak hadir dibersihkan permanen dari DB
+        $saveDhRes = $this->actingAs($this->admin)->post(route('ujian.daftar-hadir.save', $ujian->id), [
+            'status' => [
+                $this->siswa->id => 'hadir',
+                $siswaIzin->id   => 'izin',
+            ],
+        ]);
+        $saveDhRes->assertRedirect();
+        $this->assertDatabaseMissing('ujian_hasil', [
+            'ujian_id' => $ujian->id,
+            'siswa_id' => $siswaIzin->id,
+        ]);
+        $this->assertDatabaseHas('ujian_hasil', [
+            'ujian_id' => $ujian->id,
+            'siswa_id' => $this->siswa->id,
+        ]);
+    }
 }

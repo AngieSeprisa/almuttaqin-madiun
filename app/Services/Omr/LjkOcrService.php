@@ -167,23 +167,34 @@ class LjkOcrService
     }
 
     /**
-     * Ambil daftar kandidat siswa untuk kelas ujian
+     * Ambil daftar kandidat siswa untuk kelas ujian (mengecualikan siswa yang tercatat tidak hadir: sakit/izin/alpa)
      */
     public static function getCandidateSiswas(Ujian $ujian)
     {
+        $absentIds = $ujian->getAbsentSiswaIds();
+
         if ($ujian->kelas_id && $ujian->kelas) {
             $namaKelas = $ujian->kelas->nama_kelas;
-            $list = Siswa::where(function ($q) use ($namaKelas) {
-                $q->where('kelas', $namaKelas)
-                  ->orWhereHas('pendaftaran', fn($sq) => $sq->where('kelas', $namaKelas));
-            })->get(['id', 'nama_lengkap', 'kelas']);
+            $q = Siswa::where(function ($sub) use ($namaKelas) {
+                $sub->where('kelas', $namaKelas)
+                    ->orWhereHas('pendaftaran', fn($sq) => $sq->where('kelas', $namaKelas));
+            });
+            if (!empty($absentIds)) {
+                $q->whereNotIn('id', $absentIds);
+            }
+            $list = $q->get(['id', 'nama_lengkap', 'kelas']);
 
             if ($list->isNotEmpty()) {
                 return $list;
             }
         }
 
-        return Siswa::take(250)->get(['id', 'nama_lengkap', 'kelas']);
+        $fallback = Siswa::query();
+        if (!empty($absentIds)) {
+            $fallback->whereNotIn('id', $absentIds);
+        }
+
+        return $fallback->take(250)->get(['id', 'nama_lengkap', 'kelas']);
     }
 
     /**
@@ -541,13 +552,14 @@ class LjkOcrService
         $avgSim = $totalBestSim / 4.0;
         $directId = (int) $recognizedStr;
 
-        // Cek apakah directId langsung cocok dengan salah satu kandidat siswa atau siswa di DB
+        // Cek apakah directId langsung cocok dengan salah satu kandidat siswa yang hadir
         $candidateMap = [];
         foreach ($candidateSiswas as $s) {
             $candidateMap[(int) $s->id] = $s;
         }
+        $absentLookup = array_flip($ujian->getAbsentSiswaIds());
 
-        if ($directId > 0 && (isset($candidateMap[$directId]) || Siswa::where('id', $directId)->exists())) {
+        if ($directId > 0 && !isset($absentLookup[$directId]) && (isset($candidateMap[$directId]) || Siswa::where('id', $directId)->exists())) {
             return [
                 'siswa_id'   => $directId,
                 'confidence' => round($avgSim, 4),
@@ -555,9 +567,10 @@ class LjkOcrService
             ];
         }
 
-        // Jika ada 1 digit yang mirip, skor terhadap semua kandidat siswa di kelas
+        // Jika ada 1 digit yang mirip, skor terhadap semua kandidat siswa yang hadir di kelas (wajib punya margin jelas)
         $bestCandId = null;
         $bestCandScore = -1.0;
+        $secondCandScore = -1.0;
         foreach ($candidateMap as $sid => $sObj) {
             $padded = str_pad((string) $sid, 4, '0', STR_PAD_LEFT);
             if (strlen($padded) !== 4) {
@@ -570,12 +583,15 @@ class LjkOcrService
             }
             $score /= 4.0;
             if ($score > $bestCandScore) {
+                $secondCandScore = $bestCandScore;
                 $bestCandScore = $score;
                 $bestCandId = $sid;
+            } elseif ($score > $secondCandScore) {
+                $secondCandScore = $score;
             }
         }
 
-        if ($bestCandId !== null && $bestCandScore >= 0.86) {
+        if ($bestCandId !== null && $bestCandScore >= 0.86 && ($bestCandScore - $secondCandScore) >= 0.03) {
             return [
                 'siswa_id'   => $bestCandId,
                 'confidence' => round($bestCandScore, 4),

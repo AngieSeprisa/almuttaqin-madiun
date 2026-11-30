@@ -219,6 +219,83 @@ class Ujian extends Model
     }
 
     /**
+     * Daftar ID siswa yang tercatat TIDAK HADIR (sakit, izin, alpa) pada Daftar Hadir ujian ini.
+     *
+     * @return array<int>
+     */
+    public function getAbsentSiswaIds(): array
+    {
+        if ($this->relationLoaded('daftarHadirs')) {
+            return $this->daftarHadirs
+                ->filter(fn ($dh) => in_array(strtolower((string) $dh->status), ['sakit', 'izin', 'alpa'], true))
+                ->pluck('siswa_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        return UjianDaftarHadir::where('ujian_id', $this->id)
+            ->whereIn('status', ['sakit', 'izin', 'alpa'])
+            ->pluck('siswa_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Peta status tidak hadir per siswa_id: [siswa_id => ['status' => ..., 'label' => ..., 'keterangan' => ...]]
+     */
+    public function getAbsentStatusMap(): array
+    {
+        $rows = $this->relationLoaded('daftarHadirs')
+            ? $this->daftarHadirs->filter(fn ($dh) => in_array(strtolower((string) $dh->status), ['sakit', 'izin', 'alpa'], true))
+            : UjianDaftarHadir::where('ujian_id', $this->id)->whereIn('status', ['sakit', 'izin', 'alpa'])->get();
+
+        $map = [];
+        foreach ($rows as $dh) {
+            $map[(int) $dh->siswa_id] = [
+                'status'     => strtolower((string) $dh->status),
+                'label'      => $dh->status_label,
+                'keterangan' => $dh->keterangan,
+            ];
+        }
+
+        return $map;
+    }
+
+    /**
+     * Cek apakah seorang siswa tercatat tidak hadir (sakit/izin/alpa) pada Daftar Hadir ujian ini.
+     */
+    public function isSiswaTidakHadir(int $siswaId): ?UjianDaftarHadir
+    {
+        return UjianDaftarHadir::where('ujian_id', $this->id)
+            ->where('siswa_id', $siswaId)
+            ->whereIn('status', ['sakit', 'izin', 'alpa'])
+            ->first();
+    }
+
+    /**
+     * Hasil ujian khusus peserta yang benar-benar mengikuti ujian (mengecualikan siswa Sakit/Izin/Alpa).
+     */
+    public function getPesertaHasils()
+    {
+        $absentIds = $this->getAbsentSiswaIds();
+
+        $hasils = $this->relationLoaded('hasils')
+            ? $this->hasils
+            : $this->hasils()->with('siswa')->get();
+
+        if (!empty($absentIds)) {
+            $absentLookup = array_flip($absentIds);
+            $hasils = $hasils->filter(fn ($h) => !isset($absentLookup[(int) $h->siswa_id]))->values();
+        }
+
+        return $hasils;
+    }
+
+    /**
      * Scope filter per status
      */
     public function scopeStatus($query, $status)
@@ -242,11 +319,11 @@ class Ujian extends Model
     }
 
     /**
-     * Hitung ringkasan statistik hasil ujian
+     * Hitung ringkasan statistik hasil ujian (hanya peserta hadir / mengikuti ujian)
      */
     public function getStatistikAttribute(): array
     {
-        $hasils = $this->hasils;
+        $hasils = $this->getPesertaHasils();
         $totalPeserta = $hasils->count();
         $rataRata = $totalPeserta > 0 ? round($hasils->avg('nilai_akhir'), 2) : 0;
         $tertinggi = $totalPeserta > 0 ? $hasils->max('nilai_akhir') : 0;
@@ -288,10 +365,11 @@ class Ujian extends Model
 
     /**
      * Hitung analisis butir soal (tingkat kesukaran, benar, salah, dan distribusi pengecoh/distraktor)
+     * Hanya menghitung peserta yang mengikuti ujian (mengecualikan siswa tidak hadir).
      */
     public function getAnalisisSoalAttribute(): array
     {
-        $hasils = $this->hasils;
+        $hasils = $this->getPesertaHasils();
         $totalSiswa = $hasils->count();
         $kunciMap = $this->kuncis->pluck('kunci_jawaban', 'nomor_soal')->all();
         $opsiLetters = $this->jumlah_opsi == 5 ? ['A', 'B', 'C', 'D', 'E'] : ['A', 'B', 'C', 'D'];

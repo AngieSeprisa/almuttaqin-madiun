@@ -662,7 +662,7 @@
         <div style="text-align:right; background:#ffffff; border:1px solid #bfdbfe; border-radius:12px; padding:10px 16px; min-width:130px;">
             <span style="font-size:11.5px; color:#64748b; font-weight:600;">Sudah Dikoreksi</span>
             <div style="font-size:22px; font-weight:800; color:#0052FF; line-height:1.2; margin-top:2px;">
-                <span id="headerSudahDikoreksi">{{ $ujian->hasils_count ?? 0 }}</span>
+                <span id="headerSudahDikoreksi">{{ $pesertaDikoreksiCount ?? ($ujian->hasils_count ?? 0) }}</span>
                 <span style="font-size:12.5px; font-weight:500; color:#64748b;">Siswa</span>
             </div>
         </div>
@@ -705,7 +705,7 @@
                 <path d="M12 20h9"></path>
                 <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
             </svg>
-            <span>Input &amp; Upload Nilai Essay ({{ $essayDinilaiCount }}/{{ $siswasKelas->count() }})</span>
+            <span>Input &amp; Upload Nilai Essay ({{ $essayDinilaiCount }}/{{ ($siswasHadir ?? $siswasKelas)->count() }})</span>
         </button>
     </div>
     @endif
@@ -917,39 +917,55 @@
                         <tbody>
                             @forelse($siswasKelas as $idx => $sw)
                                 @php
-                                    $hasilSw = $hasilsBySiswa->get($sw->id);
+                                    $absentInfo = ($absentMap ?? [])[(int) $sw->id] ?? null;
+                                    $hasilSw = $absentInfo ? null : $hasilsBySiswa->get($sw->id);
                                     $valPg = $hasilSw && $hasilSw->nilai_pg !== null ? (float) $hasilSw->nilai_pg : 0.0;
                                     $valEssay = $hasilSw && $hasilSw->nilai_essay !== null ? (float) $hasilSw->nilai_essay : null;
                                     $valAkhir = $hasilSw ? (float) $hasilSw->nilai_akhir : $ujian->hitungNilaiAkhir($valPg, $valEssay);
                                 @endphp
-                                <tr>
+                                <tr style="{{ $absentInfo ? 'background:#fffbeb; opacity:0.82;' : '' }}">
                                     <td style="text-align:center; color:var(--text-muted); font-weight:600;">{{ $idx + 1 }}</td>
                                     <td style="font-family:monospace; color:var(--text-secondary); font-weight:600;">{{ $sw->nisn ?: '-' }}</td>
                                     <td class="cell-nama">
-                                        <div style="font-weight:700; color:var(--text-primary); font-size:13.5px;">{{ $sw->nama_lengkap }}</div>
+                                        <div style="font-weight:700; color:var(--text-primary); font-size:13.5px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                            <span>{{ $sw->nama_lengkap }}</span>
+                                            @if($absentInfo)
+                                                <span style="display:inline-flex; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; background:#fef3c7; color:#92400e; border:1px solid #fcd34d;">
+                                                    Tidak Hadir ({{ $absentInfo['label'] }})
+                                                </span>
+                                            @endif
+                                        </div>
                                     </td>
                                     @if($ujian->hasPg())
                                         <td style="text-align:center; font-weight:700; color:#1d4ed8; font-size:14px;">
-                                            {{ $hasilSw ? number_format($valPg, 1) : '-' }}
+                                            {{ ($hasilSw && !$absentInfo) ? number_format($valPg, 1) : '-' }}
                                         </td>
                                     @endif
                                     <td style="text-align:center;">
-                                        <input type="number"
-                                               step="0.01"
-                                               min="0"
-                                               max="100"
-                                               name="nilai_essay[{{ $sw->id }}]"
-                                               class="essay-score-input"
-                                               value="{{ $valEssay !== null ? $valEssay : '' }}"
-                                               placeholder="0 - 100"
-                                               data-pg="{{ $valPg }}"
-                                               data-target="preview_akhir_{{ $sw->id }}"
-                                               oninput="updateEssayPreview(this)">
+                                        @if($absentInfo)
+                                            <span style="font-size:12px; color:#b45309; font-weight:600;">Tidak ikut ujian</span>
+                                        @else
+                                            <input type="number"
+                                                   step="0.01"
+                                                   min="0"
+                                                   max="100"
+                                                   name="nilai_essay[{{ $sw->id }}]"
+                                                   class="essay-score-input"
+                                                   value="{{ $valEssay !== null ? $valEssay : '' }}"
+                                                   placeholder="0 - 100"
+                                                   data-pg="{{ $valPg }}"
+                                                   data-target="preview_akhir_{{ $sw->id }}"
+                                                   oninput="updateEssayPreview(this)">
+                                        @endif
                                     </td>
                                     <td style="text-align:center;">
-                                        <span id="preview_akhir_{{ $sw->id }}" style="font-size:15px; font-weight:800; color:{{ $valAkhir >= 75 ? '#16a34a' : ($valAkhir >= 60 ? '#ca8a04' : '#64748b') }};">
-                                            {{ number_format($valAkhir, 1) }}
-                                        </span>
+                                        @if($absentInfo)
+                                            <span style="font-size:13px; color:#94a3b8; font-weight:700;">-</span>
+                                        @else
+                                            <span id="preview_akhir_{{ $sw->id }}" style="font-size:15px; font-weight:800; color:{{ $valAkhir >= 75 ? '#16a34a' : ($valAkhir >= 60 ? '#ca8a04' : '#64748b') }};">
+                                                {{ number_format($valAkhir, 1) }}
+                                            </span>
+                                        @endif
                                     </td>
                                 </tr>
                             @empty
@@ -1079,7 +1095,7 @@
     const PROCESS_SCAN_URL = '{{ route('ujian.process-scan', $ujian->id) }}';
     const ASSIGN_SISWA_URL = '{{ route('ujian.assign-hasil-siswa', $ujian->id) }}';
     const UPDATE_MANUAL_URL_PATTERN = '{{ route('ujian.update-hasil-manual', [$ujian->id, ':hasil_id']) }}';
-    const SISWAS_KELAS = @json($siswasKelas ?? []);
+    const SISWAS_KELAS = @json($siswasHadir ?? $siswasKelas ?? []);
     const CSRF_TOKEN = '{{ csrf_token() }}';
     const PDF_WORKER_URL = '{{ asset('js/vendor/pdfjs/pdf.worker.min.js') }}';
 
@@ -1885,9 +1901,12 @@
                 if (!needsCheck) {
                     statusHtml = '<span class="status-pill status-sudah_kembali" style="font-size:11.5px; font-weight:700;">Valid</span>';
                 } else if (!isIdentified) {
+                    const absentSub = r.siswa_tidak_hadir
+                        ? `Siswa tidak hadir (${r.detected_absent_status || 'Absen'})`
+                        : 'Nama belum terbaca';
                     statusHtml = `
                         <span class="status-pill status-pending" style="font-size:11.5px; font-weight:700;">Perlu Cek Manual</span>
-                        <div style="font-size:11px; color:#b45309; margin-top:3px; font-weight:600;">Nama belum terbaca</div>
+                        <div style="font-size:11px; color:#b45309; margin-top:3px; font-weight:600;">${escapeHtml(absentSub)}</div>
                     `;
                 } else {
                     const reasonSub = gandaNums.length > 0

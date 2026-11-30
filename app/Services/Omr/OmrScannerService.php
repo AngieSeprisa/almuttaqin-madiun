@@ -157,6 +157,19 @@ class OmrScannerService
             ];
         }
 
+        // 2c. Proteksi Siswa Tidak Hadir (Sakit / Izin / Alpa pada Daftar Hadir Ujian)
+        // Jangan pernah menyimpan nilai ke daftar nilai atas nama siswa yang tercatat tidak mengikuti ujian.
+        $detectedAbsentNama = null;
+        $detectedAbsentStatus = null;
+        if ($siswa) {
+            $absentRecord = $ujian->isSiswaTidakHadir((int) $siswa->id);
+            if ($absentRecord) {
+                $detectedAbsentNama = $siswa->nama_lengkap;
+                $detectedAbsentStatus = $absentRecord->status_label;
+                $siswa = null;
+            }
+        }
+
         // 3. Kalibrasi vertikal dinamis berdasarkan bar header hitam (.omr-col-header)
         $deltaV = 0.0;
         if ($ujian->jumlah_soal > 0) {
@@ -175,7 +188,9 @@ class OmrScannerService
         $catatanScan = [];
         $statusScan = $siswa ? 'valid' : 'perlu_cek_manual';
 
-        if (!$siswa) {
+        if ($detectedAbsentNama !== null) {
+            $catatanScan[] = "Terbaca sebagai {$detectedAbsentNama}, namun pada Daftar Hadir Ujian berstatus {$detectedAbsentStatus} (tidak ikut ujian). Nilai tidak disimpan atas nama siswa tersebut — silakan pilih nama peserta yang hadir atau abaikan bila lembar tidak terpakai.";
+        } elseif (!$siswa) {
             $catatanScan[] = 'QR Code identitas siswa tidak terbaca. Harap pilih nama siswa secara manual.';
         }
 
@@ -369,23 +384,28 @@ class OmrScannerService
         imagedestroy($im);
 
         return [
-            'halaman'       => $pageNumber,
-            'hasil_id'      => $hasilModel?->id,
-            'siswa_id'      => $siswa?->id,
-            'nama_siswa'    => $siswa?->nama_lengkap ?? "Siswa Belum Teridentifikasi (Hal. $pageNumber)",
-            'nisn'          => $siswa?->pendaftaran?->nisn ?? $siswa?->nisn ?? '-',
-            'jumlah_benar'  => $jumlahBenar,
-            'jumlah_salah'  => $jumlahSalah,
-            'jumlah_kosong' => $jumlahKosong,
-            'nilai_pg'      => $nilaiPg,
-            'nilai_essay'   => $existingEssay,
-            'nilai_akhir'   => $nilaiAkhir,
-            'status_scan'   => $statusScan,
-            'exam_mismatch' => false,
-            'catatan'       => !empty($catatanScan) ? implode('; ', $catatanScan) : null,
-            'catatan_scan'  => !empty($catatanScan) ? implode('; ', $catatanScan) : null,
-            'jawaban'       => $jawabanSiswa,
-            'ganda_detail'  => $gandaDetail,
+            'halaman'                => $pageNumber,
+            'hasil_id'               => $hasilModel?->id,
+            'siswa_id'               => $siswa?->id,
+            'nama_siswa'             => $siswa?->nama_lengkap ?? ($detectedAbsentNama !== null
+                ? "{$detectedAbsentNama} (Tidak Hadir: {$detectedAbsentStatus} — Hal. {$pageNumber})"
+                : "Siswa Belum Teridentifikasi (Hal. $pageNumber)"),
+            'nisn'                   => $siswa?->pendaftaran?->nisn ?? $siswa?->nisn ?? '-',
+            'jumlah_benar'           => $jumlahBenar,
+            'jumlah_salah'           => $jumlahSalah,
+            'jumlah_kosong'          => $jumlahKosong,
+            'nilai_pg'               => $nilaiPg,
+            'nilai_essay'            => $existingEssay,
+            'nilai_akhir'            => $nilaiAkhir,
+            'status_scan'            => $statusScan,
+            'exam_mismatch'          => false,
+            'siswa_tidak_hadir'      => $detectedAbsentNama !== null,
+            'detected_absent_nama'   => $detectedAbsentNama,
+            'detected_absent_status' => $detectedAbsentStatus,
+            'catatan'                => !empty($catatanScan) ? implode('; ', $catatanScan) : null,
+            'catatan_scan'           => !empty($catatanScan) ? implode('; ', $catatanScan) : null,
+            'jawaban'                => $jawabanSiswa,
+            'ganda_detail'           => $gandaDetail,
         ];
     }
 

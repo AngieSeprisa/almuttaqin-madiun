@@ -1856,8 +1856,10 @@ class UjianController extends Controller
 
         $hadirCount = 0;
         $tidakHadirCount = 0;
+        $absentIds = [];
+        $removedHasils = 0;
 
-        DB::transaction(function () use ($ujian, $siswas, $lembagaUjian, $statusInput, $ketInput, $noInput, $userId, &$hadirCount, &$tidakHadirCount) {
+        DB::transaction(function () use ($ujian, $siswas, $lembagaUjian, $statusInput, $ketInput, $noInput, $userId, &$hadirCount, &$tidakHadirCount, &$absentIds, &$removedHasils) {
             foreach ($siswas as $idx => $s) {
                 $sid = $s->id;
                 $st = strtolower((string) ($statusInput[$sid] ?? 'hadir'));
@@ -1871,6 +1873,7 @@ class UjianController extends Controller
                     $hadirCount++;
                 } else {
                     $tidakHadirCount++;
+                    $absentIds[] = (int) $sid;
                 }
 
                 UjianDaftarHadir::updateOrCreate(
@@ -1882,6 +1885,13 @@ class UjianController extends Controller
                         'dicatat_oleh' => $userId,
                     ]
                 );
+            }
+
+            // Bersihkan otomatis data nilai ujian milik siswa yang tercatat tidak hadir (sakit/izin/alpa)
+            if (!empty($absentIds)) {
+                $removedHasils = UjianHasil::where('ujian_id', $ujian->id)
+                    ->whereIn('siswa_id', $absentIds)
+                    ->delete();
             }
 
             $existingBa = UjianBeritaAcara::where('ujian_id', $ujian->id)->first();
@@ -1912,9 +1922,14 @@ class UjianController extends Controller
             );
         });
 
+        $successMsg = "Daftar hadir tersimpan ({$hadirCount} hadir, {$tidakHadirCount} tidak hadir) dan otomatis disinkronkan ke Berita Acara.";
+        if ($removedHasils > 0) {
+            $successMsg .= " {$removedHasils} data nilai milik siswa tidak hadir otomatis dibersihkan dari daftar nilai.";
+        }
+
         return redirect()
             ->route('ujian.berita-acara', ['ujian_id' => $ujian->id, 'tab' => 'daftar_hadir'])
-            ->with('success', "Daftar hadir tersimpan ({$hadirCount} hadir, {$tidakHadirCount} tidak hadir) dan otomatis disinkronkan ke Berita Acara.");
+            ->with('success', $successMsg);
     }
 
     /**
@@ -2106,9 +2121,19 @@ class UjianController extends Controller
         }
 
         $siswasKelas = $this->getSiswasForUjian($ujian, $scoped);
+        $absentMap = $ujian ? $ujian->getAbsentStatusMap() : [];
+        $absentIds = array_keys($absentMap);
+        $siswasHadir = !empty($absentIds)
+            ? $siswasKelas->reject(fn ($sw) => in_array((int) $sw->id, $absentIds, true))->values()
+            : $siswasKelas;
+
         $hasilsBySiswa = $ujian
-            ? UjianHasil::where('ujian_id', $ujian->id)->get()->keyBy('siswa_id')
+            ? UjianHasil::where('ujian_id', $ujian->id)
+                ->when(!empty($absentIds), fn ($q) => $q->whereNotIn('siswa_id', $absentIds))
+                ->get()
+                ->keyBy('siswa_id')
             : collect();
+        $pesertaDikoreksiCount = $hasilsBySiswa->count();
         $activeTab = $request->input('tab', ($ujian && !$ujian->hasPg() && $ujian->hasEssay()) ? 'essay' : 'omr');
 
         $kunciMap = $ujian ? $ujian->kuncis()->pluck('kunci_jawaban', 'nomor_soal')->all() : [];
@@ -2130,19 +2155,22 @@ class UjianController extends Controller
         })->all();
 
         return [
-            'ujians'         => $filteredUjians,
-            'allUjiansCount' => $allUjians->count(),
-            'ujian'          => $ujian,
-            'siswasKelas'    => $siswasKelas,
-            'hasilsBySiswa'  => $hasilsBySiswa,
-            'activeTab'      => $activeTab,
-            'kelasOptions'   => $kelasOptions,
-            'mapelOptions'   => $mapelOptions,
-            'filterKelasId'  => $filterKelasId,
-            'filterMapelId'  => $filterMapelId,
-            'kunciMap'       => $kunciMap,
-            'bobotMap'       => $bobotMap,
-            'ujianLookup'    => $ujianLookup,
+            'ujians'                => $filteredUjians,
+            'allUjiansCount'        => $allUjians->count(),
+            'ujian'                 => $ujian,
+            'siswasKelas'           => $siswasKelas,
+            'siswasHadir'           => $siswasHadir,
+            'absentMap'             => $absentMap,
+            'hasilsBySiswa'         => $hasilsBySiswa,
+            'pesertaDikoreksiCount' => $pesertaDikoreksiCount,
+            'activeTab'             => $activeTab,
+            'kelasOptions'          => $kelasOptions,
+            'mapelOptions'          => $mapelOptions,
+            'filterKelasId'         => $filterKelasId,
+            'filterMapelId'         => $filterMapelId,
+            'kunciMap'              => $kunciMap,
+            'bobotMap'              => $bobotMap,
+            'ujianLookup'           => $ujianLookup,
         ];
     }
 
@@ -2237,12 +2265,13 @@ class UjianController extends Controller
         ]);
 
         $inputs = $request->input('nilai_essay', []);
+        $absentLookup = array_flip($ujian->getAbsentSiswaIds());
         $savedCount = 0;
 
-        DB::transaction(function () use ($ujian, $scoped, $inputs, &$savedCount) {
+        DB::transaction(function () use ($ujian, $scoped, $inputs, $absentLookup, &$savedCount) {
             foreach ($inputs as $siswaIdRaw => $valRaw) {
                 $siswaId = (int) $siswaIdRaw;
-                if ($siswaId <= 0) {
+                if ($siswaId <= 0 || isset($absentLookup[$siswaId])) {
                     continue;
                 }
 
@@ -2318,7 +2347,11 @@ class UjianController extends Controller
         $this->ensureUjianInRoom($ujian);
         $ujian->load(['mapel', 'kelas']);
 
+        $absentIds = $ujian->getAbsentSiswaIds();
         $siswas = $this->getSiswasForUjian($ujian, $this->scopedFormal());
+        if (!empty($absentIds)) {
+            $siswas = $siswas->reject(fn ($sw) => in_array((int) $sw->id, $absentIds, true))->values();
+        }
         $hasilsBySiswa = UjianHasil::where('ujian_id', $ujian->id)->get()->keyBy('siswa_id');
         $weights = $ujian->getEffectiveWeights();
 
@@ -2456,10 +2489,12 @@ class UjianController extends Controller
             }
         }
 
+        $absentLookup = array_flip($ujian->getAbsentSiswaIds());
         $imported = 0;
         $skipped = 0;
+        $skippedAbsent = 0;
 
-        DB::transaction(function () use ($rows, $headerIdx, $colId, $colNisn, $colNama, $colEssay, $byId, $byNisn, $byNama, $ujian, &$imported, &$skipped) {
+        DB::transaction(function () use ($rows, $headerIdx, $colId, $colNisn, $colNama, $colEssay, $byId, $byNisn, $byNama, $ujian, $absentLookup, &$imported, &$skipped, &$skippedAbsent) {
             for ($i = $headerIdx + 1; $i < count($rows); $i++) {
                 $r = $rows[$i];
                 $rawScore = $r[$colEssay] ?? null;
@@ -2495,6 +2530,11 @@ class UjianController extends Controller
 
                 if (!$siswa) {
                     $skipped++;
+                    continue;
+                }
+
+                if (isset($absentLookup[(int) $siswa->id])) {
+                    $skippedAbsent++;
                     continue;
                 }
 
@@ -2539,6 +2579,9 @@ class UjianController extends Controller
         }
 
         $msg = "Berhasil mengupload Nilai Essay untuk {$imported} siswa dan menghitung ulang Nilai Akhir.";
+        if ($skippedAbsent > 0) {
+            $msg .= " ({$skippedAbsent} siswa tidak hadir dilewati sesuai Daftar Hadir.)";
+        }
         if ($skipped > 0) {
             $msg .= " ({$skipped} baris dilewati karena nilai tidak valid atau siswa tidak ditemukan.)";
         }
@@ -2585,15 +2628,25 @@ class UjianController extends Controller
         $this->ensureUjianInRoom($ujian);
         $scoped = $this->scopedFormal();
         $ujians = Ujian::with(['mapel', 'kelas', 'guru'])->withCount('hasils')->forLembaga($scoped)->latest('tanggal_ujian')->get();
-        $ujian->load(['mapel', 'kelas', 'guru', 'kuncis']);
+        $ujian->load(['mapel', 'kelas', 'guru', 'kuncis', 'daftarHadirs']);
 
-        $hasils = UjianHasil::with('siswa')
+        $tidakHadirList = UjianDaftarHadir::with('siswa')
             ->where('ujian_id', $ujian->id)
+            ->whereIn('status', ['sakit', 'izin', 'alpa'])
+            ->get()
+            ->sortBy(fn ($dh) => strtolower((string) ($dh->siswa?->nama_lengkap ?? '')))
+            ->values();
+        $absentIds = $tidakHadirList->pluck('siswa_id')->map(fn ($id) => (int) $id)->all();
+
+        $pesertaHasils = UjianHasil::with('siswa')
+            ->where('ujian_id', $ujian->id)
+            ->when(!empty($absentIds), fn ($q) => $q->whereNotIn('ujian_hasil.siswa_id', $absentIds))
             ->join('siswas', 'siswas.id', '=', 'ujian_hasil.siswa_id')
             ->orderBy('siswas.nama_lengkap')
             ->select('ujian_hasil.*')
-            ->paginate(30);
+            ->get();
 
+        $hasils = $pesertaHasils;
         $kuncis = $ujian->kuncis->pluck('kunci_jawaban', 'nomor_soal')->all();
         $statistik = $ujian->statistik;
         $analisis = $ujian->analisis_soal;
@@ -2608,6 +2661,9 @@ class UjianController extends Controller
             if ($scoped) {
                 $q->forLembaga($scoped->kode);
             }
+            if (!empty($absentIds)) {
+                $q->whereNotIn('id', $absentIds);
+            }
             $siswaList = $q->orderBy('nama_lengkap')->get(['id', 'nama_lengkap']);
         }
         if ($siswaList->isEmpty()) {
@@ -2615,10 +2671,13 @@ class UjianController extends Controller
             if ($scoped) {
                 $fallback->forLembaga($scoped->kode);
             }
+            if (!empty($absentIds)) {
+                $fallback->whereNotIn('id', $absentIds);
+            }
             $siswaList = $fallback->orderBy('nama_lengkap')->take(100)->get(['id', 'nama_lengkap']);
         }
 
-        return view('ujian.hasil', compact('ujians', 'ujian', 'hasils', 'kuncis', 'statistik', 'analisis', 'siswaList'));
+        return view('ujian.hasil', compact('ujians', 'ujian', 'hasils', 'pesertaHasils', 'tidakHadirList', 'kuncis', 'statistik', 'analisis', 'siswaList'));
     }
 
     /**
@@ -2632,6 +2691,17 @@ class UjianController extends Controller
         }
         if ($request->filled('siswa_id')) {
             $newSiswaId = (int) $request->input('siswa_id');
+            if ($newSiswaId > 0) {
+                $absent = $ujian->isSiswaTidakHadir($newSiswaId);
+                if ($absent) {
+                    $absentSiswa = Siswa::find($newSiswaId);
+                    $errMsg = 'Siswa ' . ($absentSiswa?->nama_lengkap ?? 'tersebut') . ' berstatus ' . $absent->status_label . ' (tidak ikut ujian) pada Daftar Hadir. Ubah status ke Hadir di menu Daftar Hadir terlebih dahulu jika mengikuti ujian susulan.';
+                    if ($request->expectsJson() || $request->ajax()) {
+                        return response()->json(['success' => false, 'message' => $errMsg], 422);
+                    }
+                    return redirect()->back()->with('error', $errMsg);
+                }
+            }
             if ($newSiswaId > 0 && $newSiswaId !== (int) $hasil->siswa_id) {
                 UjianHasil::where('ujian_id', $ujian->id)
                     ->where('siswa_id', $newSiswaId)
@@ -2751,6 +2821,14 @@ class UjianController extends Controller
         $scoped = $this->scopedFormal();
         if ($scoped && !Siswa::forLembaga($scoped->kode)->whereKey($siswa->id)->exists()) {
             abort(403, 'Siswa tersebut bukan milik lembaga ruang kerja Anda.');
+        }
+
+        $absentRecord = $ujian->isSiswaTidakHadir((int) $siswa->id);
+        if ($absentRecord) {
+            return response()->json([
+                'success' => false,
+                'message' => "Siswa {$siswa->nama_lengkap} berstatus {$absentRecord->status_label} (tidak ikut ujian) pada Daftar Hadir. Ubah status ke Hadir di menu Daftar Hadir terlebih dahulu jika mengikuti ujian susulan.",
+            ], 422);
         }
         $hasil = null;
 
@@ -2874,8 +2952,10 @@ class UjianController extends Controller
     {
         $this->ensureUjianInRoom($ujian);
         $ujian->load(['mapel', 'kelas', 'guru']);
+        $absentIds = $ujian->getAbsentSiswaIds();
         $hasils = UjianHasil::with('siswa')
             ->where('ujian_id', $ujian->id)
+            ->when(!empty($absentIds), fn ($q) => $q->whereNotIn('ujian_hasil.siswa_id', $absentIds))
             ->join('siswas', 'siswas.id', '=', 'ujian_hasil.siswa_id')
             ->orderBy('siswas.nama_lengkap')
             ->select('ujian_hasil.*')

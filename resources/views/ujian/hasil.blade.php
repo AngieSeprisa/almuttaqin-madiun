@@ -255,6 +255,12 @@
         </div>
     @endif
 
+    @if(session('error'))
+        <div style="background:#fef2f2; border-left:4px solid #ef4444; color:#991b1b; padding:12px 16px; border-radius:8px; margin-bottom:20px; font-size:13px;">
+            {{ session('error') }}
+        </div>
+    @endif
+
     @if(isset($ujians) && $ujians->count() > 1)
     <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:12px 18px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
         <div style="display:flex; align-items:center; gap:10px;">
@@ -301,7 +307,9 @@
 
     {{-- Ringkasan Statistik --}}
     @php
-        $stat = $ujian->statistik;
+        $pesertaHasils = $pesertaHasils ?? $ujian->getPesertaHasils();
+        $tidakHadirList = $tidakHadirList ?? collect();
+        $stat = $statistik ?? $ujian->statistik;
     @endphp
     <div class="stats-grid">
         <div class="stat-card">
@@ -381,7 +389,7 @@
                 <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
                 <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
             </svg>
-            <span>Daftar Nilai Siswa ({{ $ujian->hasils->count() }})</span>
+            <span>Daftar Nilai Siswa ({{ $pesertaHasils->count() }})</span>
         </button>
 
         <button type="button" class="tab-btn" onclick="switchTab('tab-analisis', this)">
@@ -396,6 +404,33 @@
 
     {{-- Tab 1: Nilai Siswa --}}
     <div id="tab-nilai" class="tab-pane active">
+        @if($tidakHadirList->isNotEmpty())
+        <div style="background:#fffbeb; border:1px solid #fcd34d; border-left:4px solid #f59e0b; border-radius:12px; padding:13px 16px; margin-bottom:16px; display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap;">
+            <div style="flex:1; min-width:240px;">
+                <div style="font-size:13px; font-weight:800; color:#92400e; margin-bottom:6px;">
+                    Peserta Tidak Mengikuti Ujian ({{ $tidakHadirList->count() }} Siswa &mdash; Otomatis dari Daftar Hadir)
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                    @foreach($tidakHadirList as $th)
+                        @php
+                            $thBadgeBg = $th->status === 'sakit' ? '#fef3c7' : ($th->status === 'izin' ? '#dbeafe' : '#fee2e2');
+                            $thBadgeColor = $th->status === 'sakit' ? '#92400e' : ($th->status === 'izin' ? '#1e40af' : '#991b1b');
+                        @endphp
+                        <span style="display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; background:{{ $thBadgeBg }}; color:{{ $thBadgeColor }}; font-size:12px; font-weight:700;">
+                            {{ $th->siswa?->nama_lengkap ?? ('Siswa #' . $th->siswa_id) }} ({{ $th->status_label }})
+                        </span>
+                    @endforeach
+                </div>
+                <div style="font-size:12px; color:#78350f;">
+                    Siswa di atas otomatis dikecualikan dari daftar nilai, statistik rata-rata, analisis butir soal, dan ekspor Excel. Jika mengikuti ujian susulan, ubah statusnya menjadi <strong>Hadir</strong> di menu Daftar Hadir terlebih dahulu.
+                </div>
+            </div>
+            <a href="{{ route('ujian.berita-acara', ['ujian_id' => $ujian->id, 'tab' => 'daftar_hadir']) }}" class="btn btn-secondary" style="font-size:12px; padding:6px 12px; border-radius:8px; background:#ffffff; border-color:#f59e0b; color:#92400e; font-weight:700; white-space:nowrap;">
+                Kelola Daftar Hadir &rarr;
+            </a>
+        </div>
+        @endif
+
         <div class="table-card">
             <div style="padding:16px 20px; border-bottom:1px solid var(--border-light); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <div style="font-weight:700; color:var(--text-primary); font-size:15px;">Daftar Hasil Pengerjaan Siswa</div>
@@ -433,7 +468,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($ujian->hasils as $idx => $h)
+                        @forelse($pesertaHasils as $idx => $h)
                             <tr>
                                 <td style="text-align:center; color:var(--text-muted); font-weight:600;">{{ $idx + 1 }}</td>
                                 <td style="font-weight:600; font-family:monospace; color:var(--text-secondary);">{{ $h->siswa->nisn ?? $h->siswa->nis ?? '-' }}</td>
