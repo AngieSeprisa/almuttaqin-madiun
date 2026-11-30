@@ -73,8 +73,12 @@
        MODE MOBILE FLUTTER (<= 768px) — MATERIAL 3 APP FEEL
        ================================================================ */
     @media (max-width: 768px) {
-        .soal-desktop-header-actions,
-        .soal-desktop-only {
+        body .soal-desktop-header-actions,
+        body .soal-page-shell .soal-desktop-only,
+        body .soal-page-shell .filter-card.soal-desktop-only,
+        body .soal-page-shell .table-card.soal-desktop-only,
+        body .soal-page-shell .table-card.fi-ta-enhanced.soal-desktop-only,
+        body .soal-page-shell .fi-ta-ctn.soal-desktop-only {
             display: none !important;
         }
 
@@ -106,10 +110,14 @@
             box-shadow: 0 2px 8px rgba(15, 23, 42, 0.10);
         }
 
+        body .soal-page-shell #soalMobileFlutterView,
         .fl-soal-mobile-only {
-            display: flex;
+            display: flex !important;
             flex-direction: column;
             gap: 12px;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
         }
 
         /* Search Pill + Filter Chip ala Flutter AppBar */
@@ -667,190 +675,6 @@
         </form>
     </div>
 
-    {{-- TAMPILAN MOBILE FLUTTER (<= 768px): SEARCH BAR, FILTER SHEET, & KARTU UJIAN --}}
-    <div class="fl-soal-mobile-only" id="soalMobileFlutterView">
-        <form action="{{ route('ujian.soal') }}" method="GET" class="fl-soal-search-row">
-            @if(request()->filled('kelas_id'))
-                <input type="hidden" name="kelas_id" value="{{ request('kelas_id') }}">
-            @endif
-            @if(request()->filled('mapel_id'))
-                <input type="hidden" name="mapel_id" value="{{ request('mapel_id') }}">
-            @endif
-            <div class="fl-soal-search-box">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-                <input type="search" name="search" value="{{ request('search') }}" class="fl-soal-search-input" placeholder="Cari ujian, mapel, atau kode...">
-            </div>
-            <button type="button" class="fl-soal-filter-btn {{ $activeFilterCount > 0 ? 'has-filter' : '' }}" onclick="openSoalSheet('soalFilterSheet')">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
-                </svg>
-                <span>Filter</span>
-                @if($activeFilterCount > 0)
-                    <span class="fl-filter-count-dot">{{ $activeFilterCount }}</span>
-                @endif
-            </button>
-        </form>
-
-        <div class="fl-soal-meta-strip">
-            <span style="font-size:12px; font-weight:700; color:#64748b;">
-                {{ $ujians->total() }} Ujian
-                @if($ujians->hasPages()) &bull; Hal {{ $ujians->currentPage() }}/{{ $ujians->lastPage() }} @endif
-            </span>
-            @if($activeKelasLabel || $activeMapelLabel || request()->filled('search'))
-                <div class="fl-active-chips">
-                    @if($activeKelasLabel)
-                        <span class="fl-chip-tag">Kelas {{ $activeKelasLabel }}</span>
-                    @endif
-                    @if($activeMapelLabel)
-                        <span class="fl-chip-tag">{{ $activeMapelLabel }}</span>
-                    @endif
-                    <a href="{{ route('ujian.soal') }}" class="fl-chip-reset">Reset &times;</a>
-                </div>
-            @endif
-        </div>
-
-        @forelse($ujians as $ujian)
-            @php
-                $soalStatusText = $ujian->soals_count > 0
-                    ? (($ujian->soals_essay_count ?? 0) > 0 && ($ujian->soals_pg_count ?? 0) > 0
-                        ? $ujian->soals_pg_count . ' PG + ' . $ujian->soals_essay_count . ' Essay'
-                        : (($ujian->soals_essay_count ?? 0) > 0
-                            ? $ujian->soals_essay_count . ' Essay'
-                            : $ujian->soals_count . ' Soal'))
-                    : 'Belum Upload';
-
-                if (!$ujian->hasPg() && $ujian->hasEssay()) {
-                    $kunciClass = 'is-ok';
-                    $kunciLabel = 'Essay (' . $ujian->jumlah_soal_essay . ')';
-                } elseif ($ujian->kuncis_count >= $ujian->jumlah_soal && $ujian->jumlah_soal > 0) {
-                    $kunciClass = 'is-ok';
-                    $kunciLabel = 'Kunci Lengkap (' . $ujian->kuncis_count . ')';
-                } elseif ($ujian->kuncis_count > 0) {
-                    $kunciClass = 'is-warn';
-                    $kunciLabel = 'Kunci ' . $ujian->kuncis_count . '/' . $ujian->jumlah_soal;
-                } else {
-                    $kunciClass = 'is-empty';
-                    $kunciLabel = 'Kunci Kosong';
-                }
-
-                $morePayload = [
-                    'nama'        => $ujian->nama_ujian,
-                    'sub'         => ($ujian->mapel?->mata_pelajaran ?? '-') . ' • Kelas ' . ($ujian->kelas?->nama_kelas ?? '-'),
-                    'butir_url'   => route('ujian.butir-soal', $ujian->id),
-                    'word_url'    => $ujian->file_soal ? asset('storage/' . $ujian->file_soal) : null,
-                    'timer_url'   => route('ujian.update-timer', $ujian->id),
-                    'timer_pg'    => (int) ($ujian->timer_default ?? 90),
-                    'timer_essay' => (int) ($ujian->timer_essay_default ?? 180),
-                    'edit_url'    => $canEditUjian ? route('ujian.edit', $ujian->id) : null,
-                    'delete_url'  => $canDeleteUjian ? route('ujian.destroy', $ujian->id) : null,
-                ];
-            @endphp
-            <div class="fl-exam-card">
-                <div class="fl-exam-card-top">
-                    <span class="fl-exam-subject-pill">
-                        <span>{{ $ujian->mapel?->mata_pelajaran ?? 'Mapel -' }}</span>
-                        <span style="opacity:0.5;">&bull;</span>
-                        <span>Kelas {{ $ujian->kelas?->nama_kelas ?? '-' }}</span>
-                    </span>
-                    <span class="fl-exam-code">{{ $ujian->kode_ujian }}</span>
-                </div>
-
-                <div class="fl-exam-title">{{ $ujian->nama_ujian }}</div>
-
-                <div class="fl-exam-meta-line">
-                    <span class="fl-exam-meta-item">
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                            <line x1="16" y1="2" x2="16" y2="6"></line>
-                            <line x1="8" y1="2" x2="8" y2="6"></line>
-                            <line x1="3" y1="10" x2="21" y2="10"></line>
-                        </svg>
-                        <span>{{ $ujian->tanggal_ujian?->format('d/m/Y') ?? '-' }}</span>
-                    </span>
-                    <span class="fl-exam-meta-item">
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                            <circle cx="12" cy="7" r="4"></circle>
-                        </svg>
-                        <span>{{ $ujian->guru?->name ?? '-' }}</span>
-                    </span>
-                    <span class="fl-exam-meta-item">
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <polyline points="12 6 12 12 16 14"></polyline>
-                        </svg>
-                        <span>{{ $ujian->ringkasan_soal }}</span>
-                    </span>
-                </div>
-
-                <div class="fl-exam-status-row">
-                    <a href="{{ route('ujian.butir-soal', $ujian->id) }}" class="fl-status-chip {{ $ujian->soals_count > 0 ? 'is-ok' : 'is-empty' }}">
-                        <span>Word: {{ $soalStatusText }}</span>
-                    </a>
-                    <span class="fl-status-chip {{ $kunciClass }}">{{ $kunciLabel }}</span>
-                </div>
-
-                <div class="fl-exam-actions {{ $ujian->hasPg() ? 'has-kunci' : '' }}">
-                    <a href="{{ route('ujian.butir-soal', $ujian->id) }}" class="fl-card-btn is-primary">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                            <polyline points="14 2 14 8 20 8"></polyline>
-                        </svg>
-                        <span>Butir Soal</span>
-                    </a>
-                    <button type="button"
-                            class="fl-card-btn is-upload"
-                            data-upload-url="{{ route('ujian.upload-word', $ujian->id) }}"
-                            data-nama="{{ $ujian->nama_ujian }}"
-                            data-timer-pg="{{ $ujian->timer_default ?? 90 }}"
-                            data-timer-essay="{{ $ujian->timer_essay_default ?? 180 }}"
-                            onclick="openUploadModal(this)">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="17 8 12 3 7 8"></polyline>
-                            <line x1="12" y1="3" x2="12" y2="15"></line>
-                        </svg>
-                        <span>Upload</span>
-                    </button>
-                    @if($ujian->hasPg())
-                    <a href="{{ route('ujian.kunci', $ujian->id) }}" class="fl-card-btn">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-                            <circle cx="7.5" cy="15.5" r="5.5"></circle>
-                            <path d="M21 2l-9.6 9.6"></path>
-                        </svg>
-                        <span>Kunci</span>
-                    </a>
-                    @endif
-                    <button type="button"
-                            class="fl-card-btn is-more"
-                            data-more='@json($morePayload)'
-                            onclick="openSoalMoreSheet(this)"
-                            aria-label="Aksi lainnya {{ $ujian->nama_ujian }}">
-                        <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor">
-                            <circle cx="12" cy="5" r="2"></circle>
-                            <circle cx="12" cy="12" r="2"></circle>
-                            <circle cx="12" cy="19" r="2"></circle>
-                        </svg>
-                    </button>
-                </div>
-            </div>
-        @empty
-            <div class="fl-empty-card">
-                <div style="font-weight:700; color:#334155; margin-bottom:4px;">Belum ada data ujian</div>
-                <div>Silakan ketuk tombol <strong>Buat Ujian Baru</strong> di bagian bawah layar.</div>
-            </div>
-        @endforelse
-
-        @if($ujians->hasPages())
-            <div style="padding:4px 0 8px;">
-                {{ $ujians->links() }}
-            </div>
-        @endif
-    </div>
-
     {{-- Tabel Soal Ujian (Desktop Only) --}}
     <div class="table-card soal-desktop-only">
         <div class="table-wrapper">
@@ -1044,6 +868,190 @@
         <div style="padding:16px 20px; border-top:1px solid var(--border-light);">
             {{ $ujians->links() }}
         </div>
+        @endif
+    </div>
+
+    {{-- TAMPILAN MOBILE FLUTTER (<= 768px): Diletakkan setelah .table-card agar tidak di-dock oleh global app.js --}}
+    <div class="fl-soal-mobile-only" id="soalMobileFlutterView">
+        <form action="{{ route('ujian.soal') }}" method="GET" class="fl-soal-search-row">
+            @if(request()->filled('kelas_id'))
+                <input type="hidden" name="kelas_id" value="{{ request('kelas_id') }}">
+            @endif
+            @if(request()->filled('mapel_id'))
+                <input type="hidden" name="mapel_id" value="{{ request('mapel_id') }}">
+            @endif
+            <div class="fl-soal-search-box">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="search" name="search" value="{{ request('search') }}" class="fl-soal-search-input" placeholder="Cari ujian, mapel, atau kode...">
+            </div>
+            <button type="button" class="fl-soal-filter-btn {{ $activeFilterCount > 0 ? 'has-filter' : '' }}" onclick="openSoalSheet('soalFilterSheet')">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                </svg>
+                <span>Filter</span>
+                @if($activeFilterCount > 0)
+                    <span class="fl-filter-count-dot">{{ $activeFilterCount }}</span>
+                @endif
+            </button>
+        </form>
+
+        <div class="fl-soal-meta-strip">
+            <span style="font-size:12px; font-weight:700; color:#64748b;">
+                {{ $ujians->total() }} Ujian
+                @if($ujians->hasPages()) &bull; Hal {{ $ujians->currentPage() }}/{{ $ujians->lastPage() }} @endif
+            </span>
+            @if($activeKelasLabel || $activeMapelLabel || request()->filled('search'))
+                <div class="fl-active-chips">
+                    @if($activeKelasLabel)
+                        <span class="fl-chip-tag">Kelas {{ $activeKelasLabel }}</span>
+                    @endif
+                    @if($activeMapelLabel)
+                        <span class="fl-chip-tag">{{ $activeMapelLabel }}</span>
+                    @endif
+                    <a href="{{ route('ujian.soal') }}" class="fl-chip-reset">Reset &times;</a>
+                </div>
+            @endif
+        </div>
+
+        @forelse($ujians as $ujian)
+            @php
+                $soalStatusText = $ujian->soals_count > 0
+                    ? (($ujian->soals_essay_count ?? 0) > 0 && ($ujian->soals_pg_count ?? 0) > 0
+                        ? $ujian->soals_pg_count . ' PG + ' . $ujian->soals_essay_count . ' Essay'
+                        : (($ujian->soals_essay_count ?? 0) > 0
+                            ? $ujian->soals_essay_count . ' Essay'
+                            : $ujian->soals_count . ' Soal'))
+                    : 'Belum Upload';
+
+                if (!$ujian->hasPg() && $ujian->hasEssay()) {
+                    $kunciClass = 'is-ok';
+                    $kunciLabel = 'Essay (' . $ujian->jumlah_soal_essay . ')';
+                } elseif ($ujian->kuncis_count >= $ujian->jumlah_soal && $ujian->jumlah_soal > 0) {
+                    $kunciClass = 'is-ok';
+                    $kunciLabel = 'Kunci Lengkap (' . $ujian->kuncis_count . ')';
+                } elseif ($ujian->kuncis_count > 0) {
+                    $kunciClass = 'is-warn';
+                    $kunciLabel = 'Kunci ' . $ujian->kuncis_count . '/' . $ujian->jumlah_soal;
+                } else {
+                    $kunciClass = 'is-empty';
+                    $kunciLabel = 'Kunci Kosong';
+                }
+
+                $morePayload = [
+                    'nama'        => $ujian->nama_ujian,
+                    'sub'         => ($ujian->mapel?->mata_pelajaran ?? '-') . ' • Kelas ' . ($ujian->kelas?->nama_kelas ?? '-'),
+                    'butir_url'   => route('ujian.butir-soal', $ujian->id),
+                    'word_url'    => $ujian->file_soal ? asset('storage/' . $ujian->file_soal) : null,
+                    'timer_url'   => route('ujian.update-timer', $ujian->id),
+                    'timer_pg'    => (int) ($ujian->timer_default ?? 90),
+                    'timer_essay' => (int) ($ujian->timer_essay_default ?? 180),
+                    'edit_url'    => $canEditUjian ? route('ujian.edit', $ujian->id) : null,
+                    'delete_url'  => $canDeleteUjian ? route('ujian.destroy', $ujian->id) : null,
+                ];
+            @endphp
+            <div class="fl-exam-card">
+                <div class="fl-exam-card-top">
+                    <span class="fl-exam-subject-pill">
+                        <span>{{ $ujian->mapel?->mata_pelajaran ?? 'Mapel -' }}</span>
+                        <span style="opacity:0.5;">&bull;</span>
+                        <span>Kelas {{ $ujian->kelas?->nama_kelas ?? '-' }}</span>
+                    </span>
+                    <span class="fl-exam-code">{{ $ujian->kode_ujian }}</span>
+                </div>
+
+                <div class="fl-exam-title">{{ $ujian->nama_ujian }}</div>
+
+                <div class="fl-exam-meta-line">
+                    <span class="fl-exam-meta-item">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                        </svg>
+                        <span>{{ $ujian->tanggal_ujian?->format('d/m/Y') ?? '-' }}</span>
+                    </span>
+                    <span class="fl-exam-meta-item">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        <span>{{ $ujian->guru?->name ?? '-' }}</span>
+                    </span>
+                    <span class="fl-exam-meta-item">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                        <span>{{ $ujian->ringkasan_soal }}</span>
+                    </span>
+                </div>
+
+                <div class="fl-exam-status-row">
+                    <a href="{{ route('ujian.butir-soal', $ujian->id) }}" class="fl-status-chip {{ $ujian->soals_count > 0 ? 'is-ok' : 'is-empty' }}">
+                        <span>Word: {{ $soalStatusText }}</span>
+                    </a>
+                    <span class="fl-status-chip {{ $kunciClass }}">{{ $kunciLabel }}</span>
+                </div>
+
+                <div class="fl-exam-actions {{ $ujian->hasPg() ? 'has-kunci' : '' }}">
+                    <a href="{{ route('ujian.butir-soal', $ujian->id) }}" class="fl-card-btn is-primary">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                        </svg>
+                        <span>Butir Soal</span>
+                    </a>
+                    <button type="button"
+                            class="fl-card-btn is-upload"
+                            data-upload-url="{{ route('ujian.upload-word', $ujian->id) }}"
+                            data-nama="{{ $ujian->nama_ujian }}"
+                            data-timer-pg="{{ $ujian->timer_default ?? 90 }}"
+                            data-timer-essay="{{ $ujian->timer_essay_default ?? 180 }}"
+                            onclick="openUploadModal(this)">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <span>Upload</span>
+                    </button>
+                    @if($ujian->hasPg())
+                    <a href="{{ route('ujian.kunci', $ujian->id) }}" class="fl-card-btn">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="7.5" cy="15.5" r="5.5"></circle>
+                            <path d="M21 2l-9.6 9.6"></path>
+                        </svg>
+                        <span>Kunci</span>
+                    </a>
+                    @endif
+                    <button type="button"
+                            class="fl-card-btn is-more"
+                            data-more='@json($morePayload)'
+                            onclick="openSoalMoreSheet(this)"
+                            aria-label="Aksi lainnya {{ $ujian->nama_ujian }}">
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor">
+                            <circle cx="12" cy="5" r="2"></circle>
+                            <circle cx="12" cy="12" r="2"></circle>
+                            <circle cx="12" cy="19" r="2"></circle>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        @empty
+            <div class="fl-empty-card">
+                <div style="font-weight:700; color:#334155; margin-bottom:4px;">Belum ada data ujian</div>
+                <div>Silakan ketuk tombol <strong>Buat Ujian Baru</strong> di bagian bawah layar.</div>
+            </div>
+        @endforelse
+
+        @if($ujians->hasPages())
+            <div style="padding:4px 0 8px;">
+                {{ $ujians->links() }}
+            </div>
         @endif
     </div>
 </div>
