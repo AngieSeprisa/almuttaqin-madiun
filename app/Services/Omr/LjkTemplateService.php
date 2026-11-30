@@ -208,19 +208,21 @@ class LjkTemplateService
             ];
         }
 
-        // Batas bawah aman area konten halaman 1 (di atas .ljk-footer dan marker bawah)
-        $safeBottomPage1Mm = $fullHeight ? 269.0 : 255.0;
-        $essayHeaderMm = 8.5;
+        // Batas bawah aman area konten halaman 1 (margin bawah baru 18.5mm -> footer mulai ~273mm, aman s.d. 270mm)
+        $safeBottomPage1Mm = 270.0;
+        $essayHeaderMm = 10.0;
 
         if ($jumlahPg > 0) {
             $numCols = $jumlahPg <= 40 ? 4 : 5;
             $rows = (int) ceil($jumlahPg / $numCols);
-            $pgBottomMm = self::NOMINAL_GRID_START_Y_MM + ($rows * self::ROW_HEIGHT_MM) + 4.0;
-            $minItemHeightMm = $fullHeight ? 23.5 : 21.5; // Ruang lebih lega untuk perhitungan Matematika/IPA
+            // Gunakan baseline worst-case QR Code (~98.5mm tepi bawah header kolom OMR) agar tidak pernah menabrak footer
+            $pgBottomMm = 98.5 + ($rows * self::ROW_HEIGHT_MM) + 2.5;
+            // Tinggi nyata 1 soal essay 3 baris = 3 x 5.3mm + 1.1mm = 17.0mm (MTK/IPA diberi ruang ekstra 21.0mm untuk rumus)
+            $minItemHeightMm = $fullHeight ? 21.0 : 17.6;
         } else {
             // Ujian khusus Essay (tanpa grid bulatan PG)
-            $pgBottomMm = 74.0;
-            $minItemHeightMm = 28.0; // ruang lebih lega pada halaman 1
+            $pgBottomMm = 88.0;
+            $minItemHeightMm = 26.0; // ruang lebih lega pada halaman 1
         }
 
         $availPage1Mm = max(0.0, $safeBottomPage1Mm - $pgBottomMm);
@@ -236,9 +238,9 @@ class LjkTemplateService
             $perItemMm = ($availPage1Mm - $essayHeaderMm) / $countPage1;
             if ($fullHeight) {
                 // Khusus Matematika & IPA: isi penuh sampai bawah kertas (hingga 18 baris/soal bila ruang sangat luas)
-                $page1Lines = min(18, max(4, (int) floor(($perItemMm - 2.0) / 5.4)));
+                $page1Lines = min(18, max(4, (int) floor(($perItemMm - 1.5) / 5.4)));
             } else {
-                $page1Lines = min(5, max(3, (int) floor(($perItemMm - 5.5) / 5.3)));
+                $page1Lines = min(5, max(3, (int) floor(($perItemMm - 1.5) / 5.3)));
             }
         }
 

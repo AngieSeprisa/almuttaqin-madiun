@@ -1000,7 +1000,7 @@ class UjianOmrTest extends TestCase
         $res1->assertSee('BAGIAN II — JAWABAN ESSAY / URAIAN');
         $res1->assertDontSee('LANJUTAN JAWABAN ESSAY / URAIAN');
 
-        // Kasus B: 40 PG + 8 Essay => Halaman 1 muat 1..4, nomor 5..8 otomatis tambah halaman belakang!
+        // Kasus B: 40 PG + 8 Essay => Halaman 1 muat 1..5 (atau 1..4 khusus Matematika), sisanya otomatis tambah halaman belakang!
         $ujianDuaHal = Ujian::create([
             'kode_ujian'        => 'UJN-LJK-2HAL',
             'nama_ujian'        => 'Ujian 2 Halaman Otomatis',
@@ -1019,9 +1019,20 @@ class UjianOmrTest extends TestCase
 
         $layout2 = LjkTemplateService::calculateEssayLayout(40, 8);
         $this->assertSame(2, $layout2['total_pages_per_siswa']);
-        $this->assertSame([1, 2, 3, 4], $layout2['page1_numbers']);
+        $this->assertSame([1, 2, 3, 4, 5], $layout2['page1_numbers']);
         $this->assertCount(1, $layout2['extra_pages']);
-        $this->assertSame([5, 6, 7, 8], $layout2['extra_pages'][0]['numbers']);
+        $this->assertSame([6, 7, 8], $layout2['extra_pages'][0]['numbers']);
+
+        // Kasus C: 30 PG + 5 Essay (mis. Bahasa Jawa) & 40 PG + 5 Essay harus muat rapi dalam 1 halaman A4 (nomor 5 tidak terlempar ke halaman 2)
+        $layout30x5 = LjkTemplateService::calculateEssayLayout(30, 5, 'Bahasa Jawa');
+        $this->assertSame(1, $layout30x5['total_pages_per_siswa']);
+        $this->assertSame([1, 2, 3, 4, 5], $layout30x5['page1_numbers']);
+        $this->assertEmpty($layout30x5['extra_pages']);
+
+        $layout40x5 = LjkTemplateService::calculateEssayLayout(40, 5, 'Bahasa Jawa');
+        $this->assertSame(1, $layout40x5['total_pages_per_siswa']);
+        $this->assertSame([1, 2, 3, 4, 5], $layout40x5['page1_numbers']);
+        $this->assertEmpty($layout40x5['extra_pages']);
 
         $res2 = $this->actingAs($this->admin)->get(route('ujian.cetak-ljk', $ujianDuaHal->id));
         $res2->assertStatus(200);
