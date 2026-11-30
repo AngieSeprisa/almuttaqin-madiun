@@ -31,6 +31,9 @@ class NfcInputTest extends TestCase
         $response->assertSee('Pilih Nama Santri');
         $response->assertSee('Simpan Kartu');
         $response->assertSee('Riwayat Input Terkini');
+        $response->assertSee('nfcMobileRecentList');
+        $response->assertSee('nfc-desktop-table-wrap');
+        $response->assertSee('data-no-flutter-mobile="true"', false);
         // Pastikan tidak ada tab-tab internal
         $response->assertDontSee('tab=devices');
         $response->assertDontSee('tab=jadwal');

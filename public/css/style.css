@@ -9621,3 +9621,330 @@ html.dark-mode .fi-select-group-label {
   }
 }
 
+/* ========================================================
+   GLOBAL AUTO-FLUTTER MATERIAL 3 MOBILE ENGINE (<= 768px)
+   Berlaku otomatis untuk seluruh halaman bertabel, stats-grid,
+   form card, & modal di seluruh aplikasi tanpa geser kanan-kiri
+   ======================================================== */
+.fl-auto-card-list {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  /* 1. Sembunyikan tabel desktop & tampilkan daftar kartu Flutter saat .has-fl-auto-cards aktif */
+  body .table-card.has-fl-auto-cards > .table-wrapper,
+  body .table-card.fi-ta-enhanced.has-fl-auto-cards > .table-wrapper,
+  body .table-card.fi-ta-enhanced.has-fl-auto-cards > .fi-ta-table-wrap,
+  body .fi-ta-ctn.has-fl-auto-cards > .fi-ta-table-wrap,
+  body .form-section-card.has-fl-auto-cards > .table-wrapper {
+    display: none !important;
+  }
+
+  body .table-card.has-fl-auto-cards,
+  body .table-card.fi-ta-enhanced.has-fl-auto-cards,
+  body .fi-ta-ctn.has-fl-auto-cards {
+    border-radius: 18px !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  body .table-card.fi-ta-enhanced.has-fl-auto-cards > .fi-ta-header-toolbar,
+  body .fi-ta-ctn.has-fl-auto-cards > .fi-ta-header-toolbar {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  }
+  html.dark-mode body .table-card.fi-ta-enhanced.has-fl-auto-cards > .fi-ta-header-toolbar,
+  html.dark-mode body .fi-ta-ctn.has-fl-auto-cards > .fi-ta-header-toolbar {
+    background: #1E293B;
+    border-color: #334155;
+  }
+
+  body .has-fl-auto-cards .fi-ta-col-wrap {
+    display: none !important;
+  }
+
+  body .has-fl-auto-cards > .fi-ta-footer {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    margin-top: 4px;
+    padding: 12px 14px;
+  }
+  html.dark-mode body .has-fl-auto-cards > .fi-ta-footer {
+    background: #1E293B;
+    border-color: #334155;
+  }
+
+  body .has-fl-auto-cards > .fl-auto-card-list {
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+    padding: 2px 0 8px 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* 2. Kartu Data Material 3 Bergaya Flutter */
+  .fl-auto-card {
+    background: #FFFFFF;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  html.dark-mode .fl-auto-card {
+    background: #1E293B;
+    border-color: #334155;
+  }
+  .fl-auto-card.is-selected {
+    border-color: #0052FF;
+    background: #F8FAFF;
+    box-shadow: 0 4px 14px rgba(0, 82, 255, 0.1);
+  }
+  html.dark-mode .fl-auto-card.is-selected {
+    background: rgba(0, 82, 255, 0.14);
+    border-color: #3B82F6;
+  }
+
+  .fl-auto-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+  }
+  .fl-auto-cb {
+    margin-top: 10px;
+    flex-shrink: 0;
+  }
+  .fl-auto-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    background: #EFF6FF;
+    color: #0052FF;
+    font-size: 13.5px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    letter-spacing: 0.02em;
+  }
+  html.dark-mode .fl-auto-avatar {
+    background: rgba(59, 130, 246, 0.18);
+    color: #93C5FD;
+  }
+  .fl-auto-head-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .fl-auto-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .fl-auto-title {
+    font-size: 14px;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.35;
+    word-break: break-word;
+    min-width: 0;
+    flex: 1;
+  }
+  html.dark-mode .fl-auto-title {
+    color: #F8FAFC;
+  }
+  .fl-auto-title a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .fl-auto-no-pill {
+    font-size: 11px;
+    font-weight: 800;
+    color: #64748B;
+    background: #F1F5F9;
+    border-radius: 999px;
+    padding: 2px 8px;
+    flex-shrink: 0;
+  }
+  html.dark-mode .fl-auto-no-pill {
+    background: #334155;
+    color: #CBD5E1;
+  }
+  .fl-auto-badge-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 5px;
+  }
+
+  /* 3. Detail Box Pasangan Label -> Nilai (Tanpa Geser Kanan-Kiri) */
+  .fl-auto-detail-box {
+    background: #F8FAFC;
+    border: 1px solid #F1F5F9;
+    border-radius: 13px;
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12.5px;
+    color: #334155;
+  }
+  html.dark-mode .fl-auto-detail-box {
+    background: #0F172A;
+    border-color: #334155;
+    color: #CBD5E1;
+  }
+  .fl-auto-detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+  }
+  .fl-auto-detail-lbl {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #64748B;
+    flex-shrink: 0;
+    max-width: 42%;
+  }
+  html.dark-mode .fl-auto-detail-lbl {
+    color: #94A3B8;
+  }
+  .fl-auto-detail-val {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0F172A;
+    text-align: right;
+    word-break: break-word;
+    white-space: normal !important;
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  html.dark-mode .fl-auto-detail-val {
+    color: #F1F5F9;
+  }
+
+  /* 4. Tombol Aksi 1-Tap Ramah Jari */
+  .fl-auto-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 7px;
+    padding-top: 10px;
+    border-top: 1px solid #F1F5F9;
+  }
+  html.dark-mode .fl-auto-card-actions {
+    border-top-color: #334155;
+  }
+  .fl-auto-card-actions > form {
+    display: flex !important;
+    flex: 1 1 auto;
+    margin: 0 !important;
+  }
+  .fl-auto-card-actions > a,
+  .fl-auto-card-actions > button,
+  .fl-auto-card-actions > form > button {
+    flex: 1 1 auto;
+    width: auto !important;
+    min-width: 0;
+    height: auto !important;
+    min-height: 38px !important;
+    padding: 7px 12px !important;
+    border-radius: 11px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    text-decoration: none !important;
+    white-space: nowrap !important;
+    box-sizing: border-box;
+  }
+  .fl-auto-card-actions svg {
+    width: 14px !important;
+    height: 14px !important;
+    flex-shrink: 0;
+  }
+  .fl-auto-act-lbl {
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .fl-auto-empty {
+    background: #FFFFFF;
+    border: 1.5px dashed #CBD5E1;
+    border-radius: 18px;
+    padding: 28px 18px;
+    text-align: center;
+    color: #64748B;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  html.dark-mode .fl-auto-empty {
+    background: #1E293B;
+    border-color: #475569;
+    color: #94A3B8;
+  }
+
+  /* 5. Compact 2x2 Flutter Stat Grid & Form Cards di Seluruh Aplikasi */
+  .stats-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .stats-grid .stat-card {
+    border-radius: 16px !important;
+    padding: 13px 14px !important;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04) !important;
+  }
+  .stats-grid .stat-card-title {
+    font-size: 11.5px !important;
+    line-height: 1.25 !important;
+  }
+  .stats-grid .stat-number {
+    font-size: 22px !important;
+  }
+  .form-section-card {
+    border-radius: 18px !important;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04) !important;
+  }
+
+  /* 6. Modal Hoisted Otomatis Tampil Sebagai Flutter Bottom Sheet di Mobile */
+  .app-modal.fl-auto-bottom-modal {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+  .app-modal.fl-auto-bottom-modal .modal-dialog {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    border-radius: 22px 22px 0 0 !important;
+    max-height: 88vh;
+    overflow-y: auto;
+    animation: flDwSlideUp 0.2s ease-out;
+  }
+}
+

@@ -542,6 +542,368 @@ document.addEventListener('DOMContentLoaded', function () {
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
+  // ==========================================
+  // GLOBAL AUTO-FLUTTER MOBILE CARD ENGINE (<= 768px)
+  // Mengonversi otomatis tabel standar yang belum punya tampilan mobile khusus menjadi kartu Material 3
+  // ==========================================
+  function hoistModalsFromTable(table) {
+    if (!table || !table.tBodies || !table.tBodies.length) return;
+    var modals = table.tBodies[0].querySelectorAll('.app-modal, [role="dialog"]');
+    Array.from(modals).forEach(function (mdl) {
+      mdl.classList.add('fl-auto-bottom-modal');
+      document.body.appendChild(mdl);
+    });
+  }
+
+  function shouldAutoFlutterTable(table, card) {
+    if (!table || !card || !table.tHead || !table.tHead.rows.length || !table.tBodies.length) return false;
+    if (table.closest('form')) return false;
+    if (table.closest('.app-modal, .pk-modal-backdrop, [role="dialog"]')) return false;
+    if (table.hasAttribute('data-no-flutter-mobile') || card.hasAttribute('data-no-flutter-mobile')) return false;
+    if (table.classList.contains('no-flutter-mobile') || card.classList.contains('no-flutter-mobile')) return false;
+    if (table.classList.contains('permission-table')) return false;
+    if (
+      card.classList.contains('dw-desktop-only') ||
+      card.classList.contains('soal-desktop-only') ||
+      card.classList.contains('ujian-cfg-desktop-only') ||
+      card.classList.contains('has-mobile-list') ||
+      card.querySelector('.mobile-siswa-list')
+    ) {
+      return false;
+    }
+
+    // Lewati tabel matriks kalender / multi-row header (mis. absensi 31 tanggal)
+    if (table.tHead.rows.length > 1) return false;
+    var allThs = Array.from(table.tHead.rows[0].cells);
+    var realThs = allThs.filter(function (th) { return !th.classList.contains('fi-ta-th-check'); });
+    if (realThs.length < 2 || realThs.length > 10) return false;
+    for (var i = 0; i < realThs.length; i++) {
+      if ((realThs[i].colSpan || 1) > 1 || realThs[i].classList.contains('th-date-group')) {
+        return false;
+      }
+    }
+
+    // Hoist modal tertanam di dalam <td> sebelum mengecek input inline
+    hoistModalsFromTable(table);
+
+    // Lewati tabel editor spreadsheet yang punya input/select/textarea aktif di dalam sel
+    var tbody = table.tBodies[0];
+    var inlineInputs = tbody.querySelectorAll('input:not(.fi-ta-checkbox):not([type="hidden"]):not([type="submit"]):not([type="button"]), select, textarea');
+    if (inlineInputs.length > 0) return false;
+
+    return true;
+  }
+
+  function deriveShortActionLabel(el) {
+    var existing = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (existing) return '';
+    var raw = (el.getAttribute('title') || el.getAttribute('aria-label') || '').trim();
+    if (!raw) return '';
+    if (/edit|ubah|perbarui/i.test(raw)) return 'Edit';
+    if (/hapus|delete/i.test(raw)) return 'Hapus';
+    if (/lihat|detail|biodata|pratinjau|preview/i.test(raw)) return 'Detail';
+    if (/cetak|print/i.test(raw)) return 'Cetak';
+    if (/unduh|download|ekspor/i.test(raw)) return 'Unduh';
+    if (/kembali|aktif/i.test(raw)) return 'Aktifkan';
+    if (/lepas|unpair/i.test(raw)) return 'Lepas';
+    if (/salin|copy/i.test(raw)) return 'Salin';
+    if (/upload|unggah/i.test(raw)) return 'Upload';
+    if (/koreksi|nilai/i.test(raw)) return 'Nilai';
+    var words = raw.split(/\s+/).slice(0, 2).join(' ');
+    return words.length > 14 ? words.slice(0, 14) : words;
+  }
+
+  function computeInitials(text) {
+    var clean = String(text || '').replace(/[^A-Za-z0-9\s]/g, ' ').trim();
+    if (!clean) return '#';
+    var parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+    }
+    return clean.slice(0, 2).toUpperCase();
+  }
+
+  function proxyUnboundButtons(cloneRoot, origRoot) {
+    var cloneBtns = Array.from(cloneRoot.querySelectorAll('button'));
+    var origBtns = Array.from(origRoot.querySelectorAll('button'));
+    cloneBtns.forEach(function (cBtn, idx) {
+      var origBtn = origBtns[idx];
+      if (!origBtn) return;
+      var btnType = (cBtn.getAttribute('type') || 'submit').toLowerCase();
+      var hasOwnBehavior =
+        (btnType === 'submit' && cBtn.closest('form')) ||
+        cBtn.hasAttribute('data-modal-target') ||
+        cBtn.classList.contains('js-swal-confirm') ||
+        cBtn.hasAttribute('onclick');
+      if (!hasOwnBehavior) {
+        cBtn.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          origBtn.click();
+        });
+      }
+    });
+  }
+
+  function buildAutoFlutterCardsForTable(table, card, tableWrap, rowMetaOpt, onSelectChange) {
+    hoistModalsFromTable(table);
+
+    var headRow = table.tHead.rows[0];
+    var headers = Array.from(headRow.cells).map(function (th, idx) {
+      var label = (th.textContent || '').replace(/\s+/g, ' ').trim();
+      var isCheck = th.classList.contains('fi-ta-th-check');
+      var isNo = !isCheck && /^(no\.?|#)$/i.test(label);
+      var isAction = !isCheck && /^(aksi|action|kelola|opsi|tindakan)$/i.test(label);
+      return { idx: idx, label: label, isCheck: isCheck, isNo: isNo, isAction: isAction };
+    });
+
+    var tbody = table.tBodies[0];
+    var rows = rowMetaOpt
+      ? rowMetaOpt.map(function (m) { return m.tr; })
+      : Array.from(tbody.rows).filter(function (tr) {
+          if (tr.classList.contains('fi-ta-no-match-row')) return false;
+          var onlyCell = tr.cells.length === 1 ? tr.cells[0] : null;
+          return !(onlyCell && (onlyCell.colSpan > 1 || onlyCell.classList.contains('cell-empty')));
+        });
+
+    // Jika kolom terakhir tidak berlabel "Aksi" tapi seluruh isinya tombol/tautan, perlakukan sebagai aksi
+    var actionCol = headers.find(function (h) { return h.isAction; });
+    if (!actionCol && rows.length > 0 && headers.length >= 2) {
+      var lastH = headers[headers.length - 1];
+      if (!lastH.isCheck && !lastH.isNo) {
+        var sampleTd = rows[0].cells[lastH.idx];
+        if (sampleTd && sampleTd.querySelector('.action-btn-group, .action-btn, form button[type="submit"]')) {
+          lastH.isAction = true;
+          actionCol = lastH;
+        }
+      }
+    }
+
+    var noCol = headers.find(function (h) { return h.isNo; });
+    var candidateContentCols = headers.filter(function (h) { return !h.isCheck && !h.isNo && !h.isAction; });
+    var titleCol = candidateContentCols.find(function (h) {
+      return /nama|judul|mapel|mata pelajaran|materi|kegiatan|santri|siswa|guru|ustadz|buku|ujian|kelas|kamar|peran|template|kode|serial/i.test(h.label);
+    }) || candidateContentCols[0] || null;
+
+    var badgeCol = candidateContentCols.find(function (h) {
+      return h !== titleCol && /status|jenjang|kategori|tipe|peran|kode|peringkat|hasil/i.test(h.label);
+    }) || null;
+
+    var existingList = card.querySelector(':scope > .fl-auto-card-list');
+    if (existingList) existingList.remove();
+
+    var listEl = document.createElement('div');
+    listEl.className = 'fl-auto-card-list';
+
+    function renderSingleCard(tr, metaItem) {
+      var cardEl = document.createElement('div');
+      cardEl.className = 'fl-auto-card';
+
+      // 1. Header Kartu
+      var headEl = document.createElement('div');
+      headEl.className = 'fl-auto-card-head';
+
+      var cardCb = null;
+      if (metaItem && metaItem.cb) {
+        cardCb = document.createElement('input');
+        cardCb.type = 'checkbox';
+        cardCb.className = 'fi-ta-checkbox fl-auto-cb';
+        cardCb.checked = !!metaItem.selected;
+        cardCb.setAttribute('aria-label', 'Pilih item');
+        cardCb.addEventListener('change', function () {
+          metaItem.selected = cardCb.checked;
+          if (typeof onSelectChange === 'function') onSelectChange();
+        });
+        headEl.appendChild(cardCb);
+      }
+
+      var titleTd = titleCol ? tr.cells[titleCol.idx] : null;
+      var titlePlain = titleTd ? (titleTd.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      var noTd = noCol ? tr.cells[noCol.idx] : null;
+      var noPlain = noTd ? (noTd.textContent || '').replace(/\s+/g, ' ').trim() : '';
+
+      var avatarEl = document.createElement('div');
+      avatarEl.className = 'fl-auto-avatar';
+      avatarEl.textContent = computeInitials(titlePlain || noPlain || '#');
+      headEl.appendChild(avatarEl);
+
+      var headInfo = document.createElement('div');
+      headInfo.className = 'fl-auto-head-info';
+
+      var titleRow = document.createElement('div');
+      titleRow.className = 'fl-auto-title-row';
+
+      var titleBox = document.createElement('div');
+      titleBox.className = 'fl-auto-title';
+      if (titleTd) {
+        var titleClone = titleTd.cloneNode(true);
+        proxyUnboundButtons(titleClone, titleTd);
+        while (titleClone.firstChild) titleBox.appendChild(titleClone.firstChild);
+      } else {
+        titleBox.textContent = '-';
+      }
+      titleRow.appendChild(titleBox);
+
+      if (noPlain && noPlain.length <= 8) {
+        var noBadge = document.createElement('span');
+        noBadge.className = 'fl-auto-no-pill';
+        noBadge.textContent = /^\d+$/.test(noPlain) ? ('#' + noPlain) : noPlain;
+        titleRow.appendChild(noBadge);
+      }
+      headInfo.appendChild(titleRow);
+
+      if (badgeCol && tr.cells[badgeCol.idx]) {
+        var bTd = tr.cells[badgeCol.idx];
+        var bTxt = (bTd.textContent || '').replace(/\s+/g, ' ').trim();
+        if (bTxt && bTxt !== '-' && bTxt !== '—') {
+          var badgeRow = document.createElement('div');
+          badgeRow.className = 'fl-auto-badge-row';
+          var bClone = bTd.cloneNode(true);
+          proxyUnboundButtons(bClone, bTd);
+          while (bClone.firstChild) badgeRow.appendChild(bClone.firstChild);
+          headInfo.appendChild(badgeRow);
+        }
+      }
+
+      headEl.appendChild(headInfo);
+      cardEl.appendChild(headEl);
+
+      // 2. Detail Rows (Pasangan Label -> Nilai)
+      var detailBox = document.createElement('div');
+      detailBox.className = 'fl-auto-detail-box';
+      var detailCount = 0;
+
+      candidateContentCols.forEach(function (h) {
+        if (h === titleCol || h === badgeCol) return;
+        var td = tr.cells[h.idx];
+        if (!td) return;
+        var valText = (td.textContent || '').replace(/\s+/g, ' ').trim();
+        var hasVisual = Boolean(td.querySelector('img, svg, a, button, span, code'));
+        if ((!valText || valText === '-' || valText === '—') && !hasVisual) return;
+
+        var dRow = document.createElement('div');
+        dRow.className = 'fl-auto-detail-row';
+
+        var dLbl = document.createElement('span');
+        dLbl.className = 'fl-auto-detail-lbl';
+        dLbl.textContent = h.label || 'Info';
+
+        var dVal = document.createElement('div');
+        dVal.className = 'fl-auto-detail-val';
+        var tdClone = td.cloneNode(true);
+        proxyUnboundButtons(tdClone, td);
+        while (tdClone.firstChild) dVal.appendChild(tdClone.firstChild);
+
+        dRow.appendChild(dLbl);
+        dRow.appendChild(dVal);
+        detailBox.appendChild(dRow);
+        detailCount++;
+      });
+
+      if (detailCount > 0) {
+        cardEl.appendChild(detailBox);
+      }
+
+      // 3. Action Buttons Row (1-Tap Friendly)
+      if (actionCol && tr.cells[actionCol.idx]) {
+        var aTd = tr.cells[actionCol.idx];
+        var hasControls = Boolean(aTd.querySelector('a, button, form'));
+        if (hasControls) {
+          var actionsWrap = document.createElement('div');
+          actionsWrap.className = 'fl-auto-card-actions';
+
+          var aClone = aTd.cloneNode(true);
+          proxyUnboundButtons(aClone, aTd);
+
+          // Beri label teks singkat pada tombol ikon saja agar mudah dipahami di mobile
+          aClone.querySelectorAll('a, button').forEach(function (ctrl) {
+            var shortLbl = deriveShortActionLabel(ctrl);
+            if (shortLbl) {
+              var sp = document.createElement('span');
+              sp.className = 'fl-auto-act-lbl';
+              sp.textContent = shortLbl;
+              ctrl.appendChild(sp);
+            }
+          });
+
+          // Jika ada .action-btn-group, pindahkan anak-anaknya langsung agar grid rapi
+          var btnGroup = aClone.querySelector('.action-btn-group');
+          var sourceNode = btnGroup || aClone;
+          while (sourceNode.firstChild) {
+            var ch = sourceNode.firstChild;
+            if (ch.nodeType === 3 && !ch.textContent.trim()) {
+              sourceNode.removeChild(ch);
+              continue;
+            }
+            actionsWrap.appendChild(ch);
+          }
+
+          if (actionsWrap.children.length > 0) {
+            cardEl.appendChild(actionsWrap);
+          }
+        }
+      }
+
+      if (metaItem) {
+        metaItem.flCard = cardEl;
+        metaItem.flCb = cardCb;
+      }
+
+      return cardEl;
+    }
+
+    rows.forEach(function (tr, i) {
+      var mItem = rowMetaOpt ? rowMetaOpt[i] : null;
+      listEl.appendChild(renderSingleCard(tr, mItem));
+    });
+
+    // Empty state card
+    var emptyEl = document.createElement('div');
+    emptyEl.className = 'fl-auto-empty';
+    var origEmptyCell = tbody.querySelector('td[colspan], td.cell-empty');
+    var emptyMsg = origEmptyCell ? (origEmptyCell.textContent || '').replace(/\s+/g, ' ').trim() : 'Belum ada data untuk ditampilkan.';
+    emptyEl.textContent = emptyMsg || 'Tidak ada data yang cocok.';
+    emptyEl.style.display = rows.length === 0 ? '' : 'none';
+    listEl.appendChild(emptyEl);
+
+    if (tableWrap && tableWrap.parentElement === card) {
+      tableWrap.insertAdjacentElement('afterend', listEl);
+    } else {
+      card.appendChild(listEl);
+    }
+    card.classList.add('has-fl-auto-cards');
+
+    return {
+      listEl: listEl,
+      emptyEl: emptyEl
+    };
+  }
+
+  function initStandaloneFlutterMobileTables() {
+    var candidates = document.querySelectorAll('.table-card:not(.fi-ta-enhanced) table, .form-section-card:not(.fi-ta-enhanced) table.modern-table');
+    candidates.forEach(function (table) {
+      var card = table.closest('.table-card, .form-section-card');
+      if (!card || card.classList.contains('fi-ta-enhanced') || card.dataset.flAutoBound === '1') return;
+      if (!shouldAutoFlutterTable(table, card)) return;
+
+      var tableWrap = table.closest('.table-wrapper') || table.parentElement;
+      buildAutoFlutterCardsForTable(table, card, tableWrap, null, null);
+      card.dataset.flAutoBound = '1';
+
+      // Pantau perubahan tbody dinamis (AJAX) agar kartu mobile ikut ter-update
+      var tbody = table.tBodies[0];
+      if (tbody && typeof MutationObserver !== 'undefined') {
+        var timer = null;
+        var obs = new MutationObserver(function () {
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(function () {
+            buildAutoFlutterCardsForTable(table, card, tableWrap, null, null);
+          }, 60);
+        });
+        obs.observe(tbody, { childList: true });
+      }
+    });
+  }
+
   function initFilamentTables() {
     var candidateTables = document.querySelectorAll('.table-card table, table.permission-table, table.mapel-data-table');
 
@@ -1507,6 +1869,8 @@ document.addEventListener('DOMContentLoaded', function () {
           m.tr.classList.toggle('is-selected', m.selected);
           if (m.mCb) m.mCb.checked = m.selected;
           if (m.mCard) m.mCard.classList.toggle('is-selected', m.selected);
+          if (m.flCb) m.flCb.checked = m.selected;
+          if (m.flCard) m.flCard.classList.toggle('is-selected', m.selected);
         });
 
         var allPageChecked = pageItems.length > 0 && pageItems.every(function (m) { return m.selected; });
@@ -1586,6 +1950,8 @@ document.addEventListener('DOMContentLoaded', function () {
         addPageBtn('›', currentPage + 1, currentPage >= totalPages, false);
       }
 
+      var flAuto = null;
+
       function renderTableState() {
         var filtered = getFilteredMeta();
         var pageItems = getPageMeta(filtered);
@@ -1595,10 +1961,14 @@ document.addEventListener('DOMContentLoaded', function () {
           var show = visibleSet.has(m);
           m.tr.style.display = show ? '' : 'none';
           if (m.mCard) m.mCard.style.display = show ? '' : 'none';
+          if (m.flCard) m.flCard.style.display = show ? '' : 'none';
         });
 
         if (dataRows.length > 0) {
           noMatchRow.style.display = filtered.length === 0 ? '' : 'none';
+        }
+        if (flAuto && flAuto.emptyEl) {
+          flAuto.emptyEl.style.display = filtered.length === 0 ? '' : 'none';
         }
 
         renderPaginationControls(filtered.length);
@@ -1824,16 +2194,25 @@ document.addEventListener('DOMContentLoaded', function () {
           rowMeta.forEach(function (m) {
             tbody.insertBefore(m.tr, noMatchRow);
             if (m.mCard && mobileList) mobileList.appendChild(m.mCard);
+            if (m.flCard && flAuto && flAuto.listEl) flAuto.listEl.insertBefore(m.flCard, flAuto.emptyEl || null);
           });
           renderTableState();
         });
       });
+
+      if (shouldAutoFlutterTable(table, card)) {
+        flAuto = buildAutoFlutterCardsForTable(table, card, tableWrap, rowMeta, function () {
+          var filtered = getFilteredMeta();
+          syncSelectionUI(filtered, getPageMeta(filtered));
+        });
+      }
 
       renderTableState();
     });
   }
 
   initFilamentTables();
+  initStandaloneFlutterMobileTables();
 
   /* ========================================================
      FILAMENT 3.x STANDARDIZED SELECT DROPDOWN ENGINE (NATIVE: FALSE)

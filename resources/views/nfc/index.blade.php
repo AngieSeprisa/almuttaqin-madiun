@@ -219,8 +219,8 @@
         </form>
     </div>
 
-    {{-- Tabel Riwayat Input Terkini (Clean Standard Table Card) --}}
-    <div class="table-card nfc-table-card no-fi-enhance" data-no-filament-table="true">
+    {{-- Tabel Riwayat Input Terkini (Desktop Table + Mobile Flutter Cards) --}}
+    <div class="table-card nfc-table-card no-fi-enhance" data-no-filament-table="true" data-no-flutter-mobile="true">
         <div class="nfc-card-header">
             <div class="nfc-card-header-left" style="display:flex; align-items:center; gap:8px;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;color:var(--electric-blue, #0052ff);flex-shrink:0;">
@@ -234,8 +234,8 @@
             </div>
         </div>
 
-        <div class="table-wrapper">
-            <table class="modern-table no-filament-table" id="tableRecent" data-no-filament-table="true">
+        <div class="table-wrapper nfc-desktop-table-wrap">
+            <table class="modern-table no-filament-table" id="tableRecent" data-no-filament-table="true" data-no-flutter-mobile="true">
                 <thead>
                     <tr>
                         <th style="width: 50px; text-align: center;">No</th>
@@ -309,6 +309,75 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+
+        {{-- Daftar Kartu Riwayat NFC Mobile Bergaya Flutter (<= 768px) --}}
+        <div class="nfc-mobile-recent-list" id="nfcMobileRecentList">
+            @forelse($recentPairings as $idx => $r)
+                @php
+                    $isGuru = ($r->tipe ?? 'siswa') === 'guru';
+                    $j = $r->jenjang ?? ($r->pendaftaran?->jenjang ?? 'Reguler');
+                    $badgeColor = match(strtoupper($j)) {
+                        'SMP' => 'smp',
+                        'SMA' => 'sma',
+                        default => 'pondok',
+                    };
+                    $nameParts = preg_split('/\s+/', trim((string) $r->nama_lengkap)) ?: [];
+                    $initials = strtoupper(mb_substr($nameParts[0] ?? 'N', 0, 1) . mb_substr($nameParts[1] ?? ($nameParts[0] ?? ''), isset($nameParts[1]) ? 0 : 1, 1));
+                @endphp
+                <div class="nfc-fl-recent-card" id="mcard-{{ $r->tipe ?? 'siswa' }}-{{ $r->id }}" data-id="{{ $r->id }}" data-tipe="{{ $r->tipe ?? 'siswa' }}" data-serial="{{ $r->rfid_uid }}">
+                    <div class="nfc-fl-recent-top">
+                        <span class="nfc-table-serial-badge">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px;">
+                                <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                                <line x1="2" y1="10" x2="22" y2="10"></line>
+                            </svg>
+                            <code>{{ $r->rfid_uid }}</code>
+                        </span>
+                        <span class="nfc-fl-no-pill">#{{ $idx + 1 }}</span>
+                    </div>
+
+                    <div class="nfc-fl-recent-body">
+                        <div class="nfc-fl-avatar {{ $isGuru ? 'is-guru' : '' }}">{{ $initials }}</div>
+                        <div class="nfc-fl-recent-info">
+                            <div class="nfc-fl-recent-name">{{ $r->nama_lengkap }}</div>
+                            <div class="nfc-fl-recent-meta">
+                                @if($isGuru)
+                                    <span class="badge-lembaga badge-lembaga-sma" style="background:#e0e7ff; color:#3730a3; font-weight:700;">Guru / Pegawai</span>
+                                @else
+                                    <span class="badge-lembaga badge-lembaga-{{ $badgeColor }}">{{ $j }}</span>
+                                @endif
+                                @if($r->kelas)
+                                    <span class="nfc-fl-meta-text">{{ $r->kelas }}</span>
+                                @endif
+                                @if($r->kamar)
+                                    <span class="nfc-fl-meta-text">&bull; {{ $r->kamar }}</span>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="nfc-fl-recent-foot">
+                        <button type="button"
+                                class="btn-unpair-card nfc-fl-unpair-btn"
+                                data-id="{{ $r->id }}"
+                                data-tipe="{{ $r->tipe ?? 'siswa' }}"
+                                data-nama="{{ $r->nama_lengkap }}"
+                                data-serial="{{ $r->rfid_uid }}"
+                                title="Lepas Kartu">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                            <span>Lepas Kartu</span>
+                        </button>
+                    </div>
+                </div>
+            @empty
+                <div class="nfc-fl-empty" id="nfcMobileEmptyRecent">
+                    Belum ada riwayat pairing kartu pada sesi ini.
+                </div>
+            @endforelse
         </div>
     </div>
 </div>
@@ -816,6 +885,198 @@
     color: #ffffff;
     border-color: #dc2626;
 }
+
+/* ==================== FLUTTER MATERIAL 3 MOBILE (<= 768px) ==================== */
+.nfc-mobile-recent-list {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .nfc-page-wrapper {
+        gap: 14px;
+        padding-bottom: 32px;
+    }
+    .nfc-page-wrapper .fi-section-card,
+    .nfc-page-wrapper .form-section-card {
+        padding: 16px;
+        border-radius: 18px;
+    }
+    .nfc-target-pills {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 14px;
+        background: #e2e8f0;
+    }
+    html.dark-mode .nfc-target-pills {
+        background: #0f172a;
+    }
+    .nfc-pill-btn {
+        padding: 9px 10px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 700;
+        text-align: center;
+    }
+    .nfc-pill-btn.active {
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+    .nfc-serial-input,
+    .nfc-combobox-input {
+        height: 46px;
+        border-radius: 14px;
+        font-size: 14px;
+    }
+    .nfc-form-actions {
+        display: grid;
+        grid-template-columns: 1.45fr 1fr;
+        gap: 10px;
+        padding-top: 12px;
+    }
+    .nfc-btn-save,
+    .nfc-btn-reset {
+        width: 100%;
+        min-height: 46px;
+        border-radius: 14px;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 13.5px;
+        padding: 10px 14px;
+    }
+    .nfc-table-card {
+        border-radius: 18px;
+    }
+    .nfc-card-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        padding: 14px 16px;
+    }
+    .nfc-card-subtext {
+        font-size: 12px;
+        line-height: 1.35;
+    }
+    .nfc-desktop-table-wrap {
+        display: none !important;
+    }
+    .nfc-mobile-recent-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px;
+    }
+    .nfc-fl-recent-card {
+        background: #ffffff;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 13px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    html.dark-mode .nfc-fl-recent-card {
+        background: #1e293b;
+        border-color: #334155;
+    }
+    .nfc-fl-recent-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .nfc-fl-no-pill {
+        font-size: 11px;
+        font-weight: 800;
+        color: #64748b;
+        background: #f1f5f9;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+    html.dark-mode .nfc-fl-no-pill {
+        background: #334155;
+        color: #cbd5e1;
+    }
+    .nfc-fl-recent-body {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-width: 0;
+    }
+    .nfc-fl-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 13px;
+        background: #eff6ff;
+        color: #0052ff;
+        font-size: 13.5px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .nfc-fl-avatar.is-guru {
+        background: #eef2ff;
+        color: #4338ca;
+    }
+    .nfc-fl-recent-info {
+        flex: 1;
+        min-width: 0;
+    }
+    .nfc-fl-recent-name {
+        font-size: 14px;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.3;
+        word-break: break-word;
+    }
+    html.dark-mode .nfc-fl-recent-name {
+        color: #f8fafc;
+    }
+    .nfc-fl-recent-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 4px;
+    }
+    .nfc-fl-meta-text {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #64748b;
+    }
+    html.dark-mode .nfc-fl-meta-text {
+        color: #94a3b8;
+    }
+    .nfc-fl-recent-foot {
+        padding-top: 9px;
+        border-top: 1px solid #f1f5f9;
+    }
+    html.dark-mode .nfc-fl-recent-foot {
+        border-top-color: #334155;
+    }
+    .nfc-fl-unpair-btn {
+        width: 100%;
+        min-height: 38px;
+        justify-content: center;
+        border-radius: 11px;
+        font-size: 12.5px;
+        font-weight: 700;
+        padding: 8px 12px;
+    }
+    .nfc-fl-empty {
+        text-align: center;
+        padding: 26px 16px;
+        border-radius: 16px;
+        border: 1.5px dashed #cbd5e1;
+        color: #64748b;
+        font-size: 13px;
+        font-weight: 600;
+    }
+}
 </style>
 
 <script>
@@ -1318,6 +1579,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (data.success) {
                     const row = document.getElementById(`row-${tipe}-${id}`);
                     if (row) row.remove();
+                    const mCard = document.getElementById(`mcard-${tipe}-${id}`);
+                    if (mCard) mCard.remove();
+                    const mobileList = document.getElementById('nfcMobileRecentList');
+                    if (mobileList && !mobileList.querySelector('.nfc-fl-recent-card') && !document.getElementById('nfcMobileEmptyRecent')) {
+                        const emp = document.createElement('div');
+                        emp.className = 'nfc-fl-empty';
+                        emp.id = 'nfcMobileEmptyRecent';
+                        emp.textContent = 'Belum ada riwayat pairing kartu pada sesi ini.';
+                        mobileList.appendChild(emp);
+                    }
 
                     if (tipe === 'guru') {
                         const foundG = gurusData.find(g => g.id == id);
@@ -1438,6 +1709,65 @@ document.addEventListener('DOMContentLoaded', function () {
         `;
 
         recentTbody.insertBefore(tr, recentTbody.firstChild);
+
+        // Sinkronisasi kartu mobile Flutter (Riwayat Input Terkini)
+        const mobileList = document.getElementById('nfcMobileRecentList');
+        if (mobileList) {
+            const mobileEmpty = document.getElementById('nfcMobileEmptyRecent');
+            if (mobileEmpty) mobileEmpty.remove();
+            const oldMCard = document.getElementById(`mcard-${tipe}-${item.id}`);
+            if (oldMCard) oldMCard.remove();
+
+            const namaVal = item.nama_lengkap || item.nama || '-';
+            const parts = String(namaVal).trim().split(/\s+/).filter(Boolean);
+            const initials = (parts.length >= 2 ? (parts[0][0] + parts[1][0]) : String(namaVal).slice(0, 2)).toUpperCase();
+            const kamarVal = item.kamar || (tipe === 'guru' ? 'Staf / Pendidik' : '');
+
+            const mCard = document.createElement('div');
+            mCard.className = 'nfc-fl-recent-card';
+            mCard.id = `mcard-${tipe}-${item.id}`;
+            mCard.dataset.id = item.id;
+            mCard.dataset.tipe = tipe;
+            mCard.dataset.serial = item.rfid_uid;
+            mCard.innerHTML = `
+                <div class="nfc-fl-recent-top">
+                    <span class="nfc-table-serial-badge">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px;">
+                            <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                            <line x1="2" y1="10" x2="22" y2="10"></line>
+                        </svg>
+                        <code>${escapeHtml(item.rfid_uid)}</code>
+                    </span>
+                    <span class="nfc-fl-no-pill" style="background:#eff6ff; color:#0052ff;">Baru</span>
+                </div>
+                <div class="nfc-fl-recent-body">
+                    <div class="nfc-fl-avatar ${tipe === 'guru' ? 'is-guru' : ''}">${escapeHtml(initials)}</div>
+                    <div class="nfc-fl-recent-info">
+                        <div class="nfc-fl-recent-name">${escapeHtml(namaVal)}</div>
+                        <div class="nfc-fl-recent-meta">
+                            ${badgeHtml}
+                            ${kamarVal ? `<span class="nfc-fl-meta-text">&bull; ${escapeHtml(kamarVal)}</span>` : ''}
+                        </div>
+                    </div>
+                </div>
+                <div class="nfc-fl-recent-foot">
+                    <button type="button"
+                            class="btn-unpair-card nfc-fl-unpair-btn"
+                            data-id="${item.id}"
+                            data-tipe="${tipe}"
+                            data-nama="${escapeHtml(namaVal)}"
+                            data-serial="${escapeHtml(item.rfid_uid)}"
+                            title="Lepas Kartu">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                        <span>Lepas Kartu</span>
+                    </button>
+                </div>
+            `;
+            mobileList.insertBefore(mCard, mobileList.firstChild);
+        }
     }
 
     function escapeHtml(str) {
