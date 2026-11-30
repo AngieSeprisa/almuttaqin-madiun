@@ -1279,6 +1279,7 @@
                 placeholder.hidden = true;
             }
         }
+        sel.dispatchEvent(new Event('fi-select:sync'));
     }
 
     function onBaSearchKeydown(e) {
@@ -1342,6 +1343,7 @@
     }
 
     function closeAllMobileSheets() {
+        if (window.closeAllFiSelects) window.closeAllFiSelects();
         document.getElementById('sheetBackdrop')?.classList.remove('open');
         document.querySelectorAll('.fl-bottom-sheet.open').forEach(el => el.classList.remove('open'));
     }

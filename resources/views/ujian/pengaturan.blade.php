@@ -592,6 +592,7 @@
         document.getElementById('editSesiModal').style.display = 'flex';
     }
     function closeEditSesiModal() {
+        if (window.closeAllFiSelects) window.closeAllFiSelects();
         document.getElementById('editSesiModal').style.display = 'none';
     }
 </script>

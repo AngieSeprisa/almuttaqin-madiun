@@ -1312,6 +1312,7 @@
     }
 
     function closeAllSoalSheets() {
+        if (window.closeAllFiSelects) window.closeAllFiSelects();
         document.getElementById('soalSheetBackdrop')?.classList.remove('open');
         document.querySelectorAll('.fl-soal-bottom-sheet.open').forEach(el => el.classList.remove('open'));
     }

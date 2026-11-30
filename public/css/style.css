@@ -8349,6 +8349,154 @@ html.dark-mode .fi-select-option-check {
   font-size: 12.5px;
 }
 
+/* Group Label untuk <optgroup> */
+.fi-select-group-label {
+  padding: 8px 12px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748B;
+  user-select: none;
+}
+
+html.dark-mode .fi-select-group-label {
+  color: #94A3B8;
+}
+
+/* Portal Overlay (mencegah dropdown terpotong di dalam Bottom Sheet / Modal / Card overflow) */
+.fl-dd-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  background: transparent;
+}
+.fl-dd-backdrop.is-open {
+  display: block;
+}
+.fl-dd-backdrop.is-open.is-mobile {
+  background: rgba(15, 23, 42, 0.16);
+}
+
+.fi-select-popover.is-portal {
+  position: fixed !important;
+  z-index: 9999 !important;
+  margin: 0 !important;
+}
+.fi-select-popover.is-portal.is-open {
+  display: flex !important;
+  animation: flDropdownIn 0.16s cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes flDropdownIn {
+  from {
+    opacity: 0;
+    transform: scaleY(0.93);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+/* ========================================================
+   FLUTTER MATERIAL DROPDOWN MENU (SEMUA TAMPILAN MOBILE <= 768px)
+   ======================================================== */
+@media (max-width: 768px) {
+  .fi-select-trigger {
+    min-height: 46px;
+    padding: 10px 14px;
+    font-size: 14px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border-light, #CBD5E1);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  }
+  .fi-select-placeholder,
+  .fi-select-single-value {
+    font-size: 14px;
+  }
+  .fi-select-chevron svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Floating Flutter Material Menu Surface (Elevation 8dp) */
+  .fi-select-popover.is-flutter-mobile {
+    background-color: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.22), 0 3px 10px rgba(15, 23, 42, 0.12);
+    transform-origin: center top;
+  }
+  html.dark-mode .fi-select-popover.is-flutter-mobile {
+    background-color: #1E293B;
+    border-color: #334155;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  }
+
+  .fi-select-popover.is-flutter-mobile .fi-select-search-box {
+    padding: 10px 14px;
+    background: #F8FAFC;
+    border-bottom: 1px solid #E2E8F0;
+  }
+  html.dark-mode .fi-select-popover.is-flutter-mobile .fi-select-search-box {
+    background: #0F172A;
+    border-bottom-color: #334155;
+  }
+  .fi-select-popover.is-flutter-mobile .fi-select-search-input {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  /* Edge-to-edge Flutter DropdownMenuItem List */
+  .fi-select-popover.is-flutter-mobile .fi-select-options-list {
+    padding: 6px 0;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .fi-select-popover.is-flutter-mobile .fi-select-group-label {
+    padding: 10px 18px 4px;
+    font-size: 11px;
+  }
+  .fi-select-popover.is-flutter-mobile .fi-select-option {
+    min-height: 46px;
+    padding: 12px 18px;
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.35;
+    border-radius: 0;
+    color: #1E293B;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html.dark-mode .fi-select-popover.is-flutter-mobile .fi-select-option {
+    color: #F1F5F9;
+  }
+  .fi-select-popover.is-flutter-mobile .fi-select-option:active {
+    background-color: #E2E8F0;
+  }
+  html.dark-mode .fi-select-popover.is-flutter-mobile .fi-select-option:active {
+    background-color: #334155;
+  }
+  .fi-select-popover.is-flutter-mobile .fi-select-option.is-selected {
+    background-color: #E5E7EB;
+    color: #0F172A;
+    font-weight: 600;
+  }
+  html.dark-mode .fi-select-popover.is-flutter-mobile .fi-select-option.is-selected {
+    background-color: rgba(59, 130, 246, 0.22);
+    color: #FFFFFF;
+  }
+  .fi-select-popover.is-flutter-mobile .fi-select-option-check {
+    width: 18px;
+    height: 18px;
+    color: #0052FF;
+  }
+  html.dark-mode .fi-select-popover.is-flutter-mobile .fi-select-option-check {
+    color: #60A5FA;
+  }
+}
+
 /* ========================================================
    SHARED MOBILE CARD & BOTTOM SHEET SYSTEM (SISWA & REKAP GURU)
    ======================================================== */

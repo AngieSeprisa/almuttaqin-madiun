@@ -414,6 +414,7 @@
                 placeholder.hidden = true;
             }
         }
+        select.dispatchEvent(new Event('fi-select:sync'));
     }
 
     function onLjkSearchKeydown(e) {
