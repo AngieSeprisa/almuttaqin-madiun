@@ -56,6 +56,12 @@ class PwaIconAndManifestTest extends TestCase
         $response->assertSee('name="apple-mobile-web-app-capable" content="yes"', false);
         $response->assertSee('name="apple-mobile-web-app-title" content="Al-Muttaqin"', false);
         $response->assertSee('rel="manifest"', false);
+
+        // Verifikasi pembaruan tampilan login mobile: judul AL MUTTAQIN, tanpa deskripsi, & tema selaras ungu
+        $response->assertSee('<h2 class="mobile-brand-title">AL MUTTAQIN</h2>', false);
+        $response->assertDontSee('Sistem Informasi Manajemen Yayasan');
+        $response->assertSee('.form-subtitle', false);
+        $response->assertSee('rgba(139, 114, 248, 0.28)', false);
     }
 
     public function test_beranda_renders_apple_touch_icon_and_pwa_meta()

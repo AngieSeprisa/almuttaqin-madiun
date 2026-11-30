@@ -524,18 +524,23 @@
         }
 
         /* -------------------------------------------------------------
-           RESPONSIVE MOBILE VIEW (Hide left hero side, show only form)
+           RESPONSIVE MOBILE VIEW (Hide left hero side, purple glass card)
            ------------------------------------------------------------- */
         @media (max-width: 860px) {
             body.login-page {
-                padding: 20px 16px;
+                padding: 24px 18px;
             }
 
             .login-card {
                 flex-direction: column;
-                max-width: 440px;
+                max-width: 420px;
                 min-height: auto;
-                border-radius: 22px;
+                border-radius: 26px;
+                background: linear-gradient(155deg, rgba(139, 114, 248, 0.28) 0%, rgba(105, 76, 214, 0.34) 52%, rgba(146, 78, 206, 0.30) 100%);
+                backdrop-filter: blur(22px);
+                -webkit-backdrop-filter: blur(22px);
+                border: 1px solid rgba(255, 255, 255, 0.24);
+                box-shadow: 0 24px 56px -12px rgba(24, 12, 68, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28);
             }
 
             /* 1. Sembunyikan bagian kiri pada tampilan mobile */
@@ -543,22 +548,137 @@
                 display: none !important;
             }
 
-            /* Tampilkan header brand di bagian form saat mobile */
+            /* 2. Tampilkan header brand & hilangkan semua deskripsi di mobile */
             .mobile-brand-header {
                 display: block;
+                margin-bottom: 10px;
             }
 
+            .mobile-brand-logo {
+                width: 68px;
+                height: 68px;
+                padding: 8px;
+                border-radius: 20px;
+                background: rgba(255, 255, 255, 0.16);
+                border: 1px solid rgba(255, 255, 255, 0.28);
+                box-shadow: 0 8px 24px rgba(30, 16, 84, 0.22);
+                margin-bottom: 14px;
+                filter: none;
+            }
+
+            .mobile-brand-title {
+                font-size: 22px;
+                font-weight: 800;
+                color: #ffffff;
+                letter-spacing: 0.08em;
+                text-shadow: 0 2px 10px rgba(30, 16, 84, 0.25);
+            }
+
+            .mobile-brand-sub,
+            .form-subtitle {
+                display: none !important;
+            }
+
+            /* 3. Selaraskan area form dengan latar ungu */
             .login-form-side {
                 flex: 1;
-                padding: 38px 26px 36px;
+                background: transparent;
+                padding: 36px 24px 32px;
             }
 
             .form-heading {
-                margin-bottom: 22px;
+                margin-bottom: 24px;
             }
 
             .form-title {
-                font-size: 16px;
+                font-size: 12px;
+                font-weight: 700;
+                color: rgba(238, 232, 255, 0.82);
+                letter-spacing: 2.4px;
+            }
+
+            .login-alert {
+                background: rgba(244, 63, 94, 0.22);
+                border-color: rgba(253, 164, 175, 0.45);
+                color: #ffe4e6;
+            }
+
+            .form-input-pill {
+                background-color: rgba(255, 255, 255, 0.14);
+                border: 1.5px solid rgba(255, 255, 255, 0.24);
+                color: #ffffff;
+                caret-color: #ffffff;
+            }
+
+            .form-input-pill::placeholder {
+                color: rgba(236, 232, 255, 0.72);
+            }
+
+            .form-input-pill:focus {
+                background-color: rgba(255, 255, 255, 0.22);
+                border-color: rgba(255, 255, 255, 0.65);
+                box-shadow: 0 0 0 4px rgba(196, 181, 253, 0.22);
+            }
+
+            .form-input-pill:-webkit-autofill,
+            .form-input-pill:-webkit-autofill:hover,
+            .form-input-pill:-webkit-autofill:focus {
+                -webkit-text-fill-color: #ffffff;
+                -webkit-box-shadow: 0 0 0 1000px rgba(96, 75, 206, 0.85) inset;
+                box-shadow: 0 0 0 1000px rgba(96, 75, 206, 0.85) inset;
+                border-color: rgba(255, 255, 255, 0.32);
+                transition: background-color 5000s ease-in-out 0s;
+            }
+
+            .input-icon-pill {
+                color: rgba(233, 226, 255, 0.82);
+            }
+
+            .form-input-pill:focus + .input-icon-pill,
+            .input-group-pill:focus-within .input-icon-pill {
+                color: #ffffff;
+            }
+
+            .btn-toggle-password {
+                color: rgba(233, 226, 255, 0.82);
+            }
+
+            .btn-toggle-password:hover {
+                color: #ffffff;
+                background-color: rgba(255, 255, 255, 0.14);
+            }
+
+            .remember-checkbox-label {
+                color: rgba(243, 240, 255, 0.9);
+            }
+
+            .custom-checkbox {
+                background: rgba(255, 255, 255, 0.16);
+                border-color: rgba(255, 255, 255, 0.45);
+            }
+
+            .custom-checkbox:checked {
+                background-color: #a855f7;
+                border-color: #e9d5ff;
+            }
+
+            .forgot-password-link {
+                color: rgba(233, 224, 255, 0.88);
+            }
+
+            .forgot-password-link:hover {
+                color: #ffffff;
+            }
+
+            .btn-login-submit {
+                background: linear-gradient(90deg, #7c5cff 0%, #a855f7 52%, #d946ef 100%);
+                border: 1px solid rgba(255, 255, 255, 0.30);
+                box-shadow: 0 10px 26px rgba(36, 14, 88, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+            }
+
+            .btn-login-submit:hover {
+                background: linear-gradient(90deg, #6d4aff 0%, #9333ea 52%, #c026d3 100%);
+                box-shadow: 0 14px 30px rgba(36, 14, 88, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35);
             }
         }
     </style>
@@ -659,8 +779,7 @@
                 <!-- Header Brand khusus saat tampilan mobile -->
                 <div class="mobile-brand-header">
                     <img src="{{ asset('images/logo.png') }}" alt="Logo Al Muttaqin" class="mobile-brand-logo">
-                    <h2 class="mobile-brand-title">AL MUTTAQIN TERPADU</h2>
-                    <p class="mobile-brand-sub">Sistem Informasi Manajemen Yayasan</p>
+                    <h2 class="mobile-brand-title">AL MUTTAQIN</h2>
                 </div>
 
                 <div class="form-heading">
