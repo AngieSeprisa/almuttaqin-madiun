@@ -1912,22 +1912,24 @@ class UjianOmrTest extends TestCase
         $emptyFilterRes->assertSee('Tidak ada ujian yang cocok dengan filter yang dipilih.');
         $emptyFilterRes->assertSee('Reset Filter');
 
-        // 2. Cetak LJK SMP menampilkan KOP resmi SMP (logo SMP, nama SMP, alamat SMP) dengan margin lebar 11mm
+        // 2. Cetak LJK SMP menampilkan KOP resmi SMP (logo SMP, nama SMP 2 baris, alamat SMP) dengan margin lebar 11mm
         $cetakSmp = $this->actingAs($this->admin)->get(route('ujian.cetak-ljk', $ujianSmp->id));
         $cetakSmp->assertStatus(200);
         $cetakSmp->assertSee($lembagaSmp->fresh()->logo_url, false);
-        $cetakSmp->assertSee('SEKOLAH MENENGAH PERTAMA AL MUTTAQIN');
+        $cetakSmp->assertSee('YAYASAN PONDOK PESANTREN MUTTAQIN JOSENAN MADIUN');
+        $cetakSmp->assertSee('SEKOLAH MENENGAH PERTAMA<br>AL MUTTAQIN', false);
         $cetakSmp->assertSee('Jl. SMP Al Muttaqin No. 7 Madiun');
         $cetakSmp->assertDontSee($lembagaSma->fresh()->logo_url, false);
         $cetakSmp->assertSee('left: 11mm;', false);
         $cetakSmp->assertSee('right: 11mm;', false);
         $cetakSmp->assertSee('info-val-nowrap', false);
 
-        // 3. Cetak LJK SMA menampilkan KOP resmi SMA (logo SMA, nama SMA, alamat SMA)
+        // 3. Cetak LJK SMA menampilkan KOP resmi SMA (logo SMA, nama SMA 2 baris, alamat SMA)
         $cetakSma = $this->actingAs($this->admin)->get(route('ujian.cetak-ljk', $ujianSma->id));
         $cetakSma->assertStatus(200);
         $cetakSma->assertSee($lembagaSma->fresh()->logo_url, false);
-        $cetakSma->assertSee('SEKOLAH MENENGAH ATAS AL MUTTAQIN');
+        $cetakSma->assertSee('YAYASAN PONDOK PESANTREN MUTTAQIN JOSENAN MADIUN');
+        $cetakSma->assertSee('SEKOLAH MENENGAH ATAS<br>AL MUTTAQIN', false);
         $cetakSma->assertSee('Jl. SMA Al Muttaqin No. 10 Madiun');
         $cetakSma->assertDontSee($lembagaSmp->fresh()->logo_url, false);
     }
@@ -2067,7 +2069,7 @@ class UjianOmrTest extends TestCase
         ]));
         $cetakDh->assertStatus(200);
         $cetakDh->assertSee('DAFTAR HADIR PESERTA UJIAN');
-        $cetakDh->assertSee('SEKOLAH MENENGAH PERTAMA AL MUTTAQIN');
+        $cetakDh->assertSee('SEKOLAH MENENGAH PERTAMA<br>AL MUTTAQIN', false);
         $cetakDh->assertSee('Demam tinggi');
         $cetakDh->assertSee('Ustadz Ahmad Pengawas');
 
@@ -2079,7 +2081,7 @@ class UjianOmrTest extends TestCase
         $cetakBa->assertStatus(200);
         $cetakBa->assertSee('BERITA ACARA PELAKSANAAN UJIAN');
         $cetakBa->assertSee('LAMPIRAN DAFTAR HADIR PESERTA UJIAN');
-        $cetakBa->assertSee('SEKOLAH MENENGAH PERTAMA AL MUTTAQIN');
+        $cetakBa->assertSee('SEKOLAH MENENGAH PERTAMA<br>AL MUTTAQIN', false);
         $cetakBa->assertSee('Ustadz Ahmad Pengawas');
         $cetakBa->assertSee('Ustadzah Fatimah');
         $cetakBa->assertSee('Cahya Pratama');

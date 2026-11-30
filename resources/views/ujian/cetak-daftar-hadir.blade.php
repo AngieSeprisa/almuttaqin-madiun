@@ -98,7 +98,7 @@
         .kop-spacer { width: 14mm; flex-shrink: 0; }
         .kop-text { flex: 1; text-align: center; }
         .kop-yayasan { font-size: 8pt; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #1e293b; }
-        .kop-nama { font-size: 12.5pt; font-weight: 900; letter-spacing: 0.03em; text-transform: uppercase; color: #000000; margin-top: 0.6mm; }
+        .kop-nama { font-size: 12pt; font-weight: 900; letter-spacing: 0.03em; text-transform: uppercase; color: #000000; line-height: 1.18; margin-top: 0.5mm; }
         .kop-alamat { font-size: 7.4pt; color: #334155; margin-top: 0.8mm; line-height: 1.3; }
         .kop-divider { border-top: 2.2px solid #000000; border-bottom: 0.8px solid #000000; height: 3.2px; margin-bottom: 4mm; }
 
@@ -191,7 +191,7 @@
 </head>
 <body>
     @php
-        $kopNamaFull = implode(' ', array_filter($kop['nama_lines'] ?? [$kop['nama'] ?? 'YAYASAN PONDOK PESANTREN MUTTAQIN']));
+        $kopNamaLines = array_values(array_filter($kop['nama_lines'] ?? [$kop['nama'] ?? 'YAYASAN PONDOK PESANTREN MUTTAQIN']));
         $kontakParts = [];
         if (!empty($kop['telepon'])) $kontakParts[] = 'Telp. ' . $kop['telepon'];
         if (!empty($kop['email'])) $kontakParts[] = 'Email: ' . $kop['email'];
@@ -220,7 +220,7 @@
                 @if(!empty($kop['yayasan_nama']))
                     <div class="kop-yayasan">{{ $kop['yayasan_nama'] }}</div>
                 @endif
-                <div class="kop-nama">{{ $kopNamaFull }}</div>
+                <div class="kop-nama">@foreach($kopNamaLines as $idx => $line)@if($idx > 0)<br>@endif{{ $line }}@endforeach</div>
                 @if(!empty($kop['alamat']))
                     <div class="kop-alamat">{{ $kop['alamat'] }}</div>
                 @endif

@@ -141,13 +141,13 @@
             line-height: 1.2;
         }
         .ljk-kop-nama {
-            font-size: 11.4pt;
+            font-size: 10.8pt;
             font-weight: 900;
             letter-spacing: 0.03em;
             color: #000000;
             text-transform: uppercase;
             line-height: 1.15;
-            margin-top: 0.5mm;
+            margin-top: 0.4mm;
         }
         .ljk-kop-alamat {
             font-size: 6.7pt;
@@ -540,7 +540,7 @@
         $activeCodeType = ($tipeKode ?? 'qr') === 'barcode' ? 'barcode' : 'qr';
         $essayLayout = $essayLayout ?? ['has_essay' => false, 'page1_numbers' => [], 'page1_lines' => 0, 'extra_pages' => [], 'total_pages_per_siswa' => 1];
         $kop = $kop ?? \App\Models\Lembaga::kopForJenjang($ujian->kelas?->jenjang ?? 'yayasan');
-        $kopNamaFull = implode(' ', array_filter($kop['nama_lines'] ?? [$kop['nama'] ?? 'YAYASAN PONDOK PESANTREN MUTTAQIN']));
+        $kopNamaLines = array_values(array_filter($kop['nama_lines'] ?? [$kop['nama'] ?? 'YAYASAN PONDOK PESANTREN MUTTAQIN']));
         $kopKontakParts = [];
         if (!empty($kop['telepon'])) {
             $kopKontakParts[] = 'Telp. ' . $kop['telepon'];
@@ -606,7 +606,7 @@
                     @if(!empty($kop['yayasan_nama']))
                         <div class="ljk-kop-yayasan">{{ $kop['yayasan_nama'] }}</div>
                     @endif
-                    <div class="ljk-kop-nama">{{ $kopNamaFull }}</div>
+                    <div class="ljk-kop-nama">@foreach($kopNamaLines as $idx => $line)@if($idx > 0)<br>@endif{{ $line }}@endforeach</div>
                     @if(!empty($kop['alamat']))
                         <div class="ljk-kop-alamat">{{ $kop['alamat'] }}</div>
                     @endif
