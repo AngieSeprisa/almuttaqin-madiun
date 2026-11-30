@@ -111,6 +111,108 @@
         border-color: var(--electric-blue, #0052FF);
         box-shadow: 0 0 0 3px rgba(0, 82, 255, 0.12);
     }
+
+    .fl-pengaturan-mobile-list,
+    .fl-modal-handle {
+        display: none;
+    }
+
+    @media (max-width: 768px) {
+        .ujian-tabs-bar {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            width: 100%;
+            background: #e2e8f0;
+            border: none;
+            border-radius: 16px;
+            padding: 4px;
+            gap: 4px;
+        }
+        .ujian-tab-link {
+            justify-content: center;
+            padding: 11px 10px;
+            border-radius: 12px;
+            font-size: 13.5px;
+            font-weight: 700;
+        }
+        .ujian-tab-link.active {
+            background: #ffffff;
+            color: #0052FF;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.10);
+        }
+        .settings-card {
+            border-radius: 18px;
+        }
+        .settings-card-head {
+            padding: 14px 16px;
+        }
+        .settings-card-body {
+            padding: 14px 16px;
+        }
+        .s-input, .s-select {
+            min-height: 44px;
+            border-radius: 12px;
+            font-size: 14px;
+        }
+        .pengaturan-desktop-table {
+            display: none !important;
+        }
+        .fl-pengaturan-mobile-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .fl-list-tile {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .fl-tile-main {
+            min-width: 0;
+            flex: 1;
+        }
+        .fl-tile-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .fl-tile-sub {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 3px;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .fl-tile-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .fl-modal-handle {
+            display: block;
+            width: 40px;
+            height: 4px;
+            border-radius: 999px;
+            background: #cbd5e1;
+            margin: 8px auto 4px;
+        }
+        #editSesiModal {
+            align-items: flex-end !important;
+            padding: 0 !important;
+        }
+        #editSesiModal > div {
+            max-width: 100% !important;
+            border-radius: 22px 22px 0 0 !important;
+        }
+    }
 </style>
 
 <div style="display:flex; flex-direction:column; gap:18px; width:100%; max-width:100%; min-width:0;">
@@ -198,7 +300,57 @@
                     </div>
                 </form>
 
-                <div style="border:1px solid var(--border-light, #e2e8f0); border-radius:10px; overflow-x:auto;">
+                {{-- Tampilan Mobile Flutter: Daftar Jam Sesi --}}
+                <div class="fl-pengaturan-mobile-list">
+                    @forelse($sesiJams as $sj)
+                    <div class="fl-list-tile">
+                        <div class="fl-tile-main">
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <span class="fl-tile-title">{{ $sj->nama_sesi }}</span>
+                                <span class="status-pill {{ $sj->is_active ? 'status-sudah_kembali' : 'status-melewati_batas' }}" style="font-size:10.5px; padding:2px 8px;">
+                                    {{ $sj->is_active ? 'Aktif' : 'Nonaktif' }}
+                                </span>
+                            </div>
+                            <div class="fl-tile-sub">
+                                <span style="font-family:monospace; font-weight:700; color:#0052FF;">{{ $sj->jam_mulai_formatted }} – {{ $sj->jam_selesai_formatted }}</span>
+                            </div>
+                        </div>
+                        <div class="fl-tile-actions">
+                            <button type="button"
+                                    class="action-btn action-btn-edit"
+                                    data-update-url="{{ route('ujian.sesi-jam.update', $sj->id) }}"
+                                    data-nama="{{ $sj->nama_sesi }}"
+                                    data-mulai="{{ $sj->jam_mulai_formatted }}"
+                                    data-selesai="{{ $sj->jam_selesai_formatted }}"
+                                    data-urutan="{{ $sj->urutan }}"
+                                    data-active="{{ $sj->is_active ? '1' : '0' }}"
+                                    onclick="openEditSesiModal(this)"
+                                    title="Ubah Jam Sesi">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                </svg>
+                            </button>
+                            <form action="{{ route('ujian.sesi-jam.destroy', $sj->id) }}" method="POST" style="display:inline;" onsubmit="return confirm('Hapus jam sesi {{ addslashes($sj->nama_sesi) }}?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="action-btn action-btn-delete" title="Hapus Jam Sesi">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="3 6 5 6 21 6"></polyline>
+                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                    </svg>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    @empty
+                    <div style="text-align:center; padding:18px; color:#64748b; font-size:13px;">
+                        Belum ada jam sesi ujian yang diatur.
+                    </div>
+                    @endforelse
+                </div>
+
+                <div class="pengaturan-desktop-table" style="border:1px solid var(--border-light, #e2e8f0); border-radius:10px; overflow-x:auto;">
                     <table class="modern-table" style="margin:0;">
                         <thead>
                             <tr>
@@ -313,7 +465,33 @@
                     </div>
                 </form>
 
-                <div style="border:1px solid var(--border-light, #e2e8f0); border-radius:10px; overflow-x:auto;">
+                {{-- Tampilan Mobile Flutter: Daftar Kelas untuk Cetak Nomor Meja --}}
+                <div class="fl-pengaturan-mobile-list">
+                    @forelse($kelases as $k)
+                    <div class="fl-list-tile">
+                        <div class="fl-tile-main">
+                            <div class="fl-tile-title">Kelas {{ $k->nama_kelas }}</div>
+                            <div class="fl-tile-sub">
+                                <span>{{ $k->lembaga?->singkatan ?: ($k->jenjang ?: '-') }}</span>
+                                <span>&bull;</span>
+                                <span style="font-weight:700; color:#0052FF;">{{ $siswaCountsByKelas[$k->id] ?? 0 }} Siswa</span>
+                            </div>
+                        </div>
+                        <a href="{{ route('ujian.cetak-nomor-meja', ['kelas_id' => $k->id]) }}" target="_blank" class="btn btn-sm btn-primary" style="display:inline-flex; align-items:center; gap:5px; padding:8px 12px; font-size:12px; font-weight:700; text-decoration:none; border-radius:10px; flex-shrink:0;">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                                <rect x="6" y="14" width="12" height="8"></rect>
+                            </svg>
+                            <span>Cetak</span>
+                        </a>
+                    </div>
+                    @empty
+                    <div style="text-align:center; padding:18px; color:#64748b; font-size:13px;">Belum ada data kelas aktif.</div>
+                    @endforelse
+                </div>
+
+                <div class="pengaturan-desktop-table" style="border:1px solid var(--border-light, #e2e8f0); border-radius:10px; overflow-x:auto;">
                     <table class="modern-table" style="margin:0;">
                         <thead>
                             <tr>
@@ -356,8 +534,9 @@
 </div>
 
 {{-- Modal Edit Jam Sesi Ujian --}}
-<div id="editSesiModal" style="position:fixed; inset:0; background:rgba(15, 23, 42, 0.55); display:none; align-items:center; justify-content:center; z-index:1050; padding:20px;">
+<div id="editSesiModal" onclick="if(event.target===this) closeEditSesiModal()" style="position:fixed; inset:0; background:rgba(15, 23, 42, 0.55); display:none; align-items:center; justify-content:center; z-index:1050; padding:20px;">
     <div style="background:#ffffff; border-radius:14px; width:100%; max-width:460px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.12); overflow:hidden;">
+        <div class="fl-modal-handle"></div>
         <form method="POST" id="formEditSesiJam">
             @csrf
             @method('PUT')

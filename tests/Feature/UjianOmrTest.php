@@ -2507,5 +2507,21 @@ class UjianOmrTest extends TestCase
         $resPkn->assertStatus(200);
         $resPkn->assertDontSee('ljk-content is-essay-full', false);
         $resPkn->assertDontSee('essay-section-p1 is-full-height', false);
+
+        // 4. Verifikasi tampilan mobile Flutter pada halaman Soal Ujian & Pengaturan Ujian
+        $soalRes = $this->actingAs($this->admin)->get(route('ujian.soal'));
+        $soalRes->assertStatus(200);
+        $soalRes->assertSee('soalMobileFlutterView', false);
+        $soalRes->assertSee('fl-exam-card', false);
+        $soalRes->assertSee('soalMobileBottomBar', false);
+        $soalRes->assertSee('soalFilterSheet', false);
+        $soalRes->assertSee('soalMoreSheet', false);
+        $soalRes->assertSee('PAS Matematika Full Essay');
+        $soalRes->assertDontSee('+ Buat Ujian Baru</span>', false);
+
+        $pengaturanRes = $this->actingAs($this->admin)->get(route('ujian.pengaturan'));
+        $pengaturanRes->assertStatus(200);
+        $pengaturanRes->assertSee('fl-pengaturan-mobile-list', false);
+        $pengaturanRes->assertSee('fl-list-tile', false);
     }
 }
