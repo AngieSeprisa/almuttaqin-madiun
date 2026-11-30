@@ -687,7 +687,7 @@ Route::middleware('auth')->group(function () {
             ->middleware('permission:ujian_nilai|ujian,view')
             ->name('hasil');
         Route::match(['post', 'put'], '/{ujian}/hasil/{hasil}/manual', [UjianController::class, 'updateHasilManual'])
-            ->middleware('permission:ujian_nilai|ujian,edit')
+            ->middleware('permission:ujian_koreksi|ujian_nilai|ujian,edit')
             ->name('update-hasil-manual');
         Route::delete('/{ujian}/hasil/{hasil}', [UjianController::class, 'destroyHasil'])
             ->middleware('permission:ujian_nilai|ujian,delete')

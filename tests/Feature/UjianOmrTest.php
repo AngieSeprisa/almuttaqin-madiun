@@ -2524,4 +2524,323 @@ class UjianOmrTest extends TestCase
         $pengaturanRes->assertSee('fl-pengaturan-mobile-list', false);
         $pengaturanRes->assertSee('fl-list-tile', false);
     }
+
+    public function test_koreksi_ljk_mendeteksi_salah_mata_pelajaran_dari_qr_dan_barcode_tanpa_menimpa_nilai(): void
+    {
+        $lembaga = \App\Models\Lembaga::where('kode', 'smp')->first() ?: \App\Models\Lembaga::first();
+        $mapelPkn = MataPelajaran::create([
+            'lembaga_id'     => $lembaga->id,
+            'kode'           => 'PPKN-7',
+            'mata_pelajaran' => 'Pendidikan Pancasila',
+        ]);
+
+        // Ujian aktif salah: Pendidikan Pancasila (25 PG)
+        $ujianPkn = Ujian::create([
+            'kode_ujian'    => 'UJN-PPKN-25',
+            'nama_ujian'    => 'PAS Pendidikan Pancasila 7A',
+            'mapel_id'      => $mapelPkn->id,
+            'kelas_id'      => $this->kelas->id,
+            'guru_id'       => $this->admin->id,
+            'jumlah_soal'   => 25,
+            'jumlah_opsi'   => 4,
+            'bobot_benar'   => 1.0,
+            'tanggal_ujian' => now()->toDateString(),
+            'status'        => 'aktif',
+        ]);
+
+        // Ujian asli pada LJK: Matematika (20 PG)
+        $ujianMtk = Ujian::create([
+            'kode_ujian'    => 'UJN-MTK-20',
+            'nama_ujian'    => 'PAS Matematika 7A',
+            'mapel_id'      => $this->mapel->id,
+            'kelas_id'      => $this->kelas->id,
+            'guru_id'       => $this->admin->id,
+            'jumlah_soal'   => 20,
+            'jumlah_opsi'   => 4,
+            'bobot_benar'   => 1.0,
+            'tanggal_ujian' => now()->toDateString(),
+            'status'        => 'aktif',
+        ]);
+
+        // 1. Uji via QR Payload milik Matematika yang diunggah ke ujian Pendidikan Pancasila
+        $w = 1200;
+        $h = 1700;
+        $img = imagecreatetruecolor($w, $h);
+        $white = imagecolorallocate($img, 255, 255, 255);
+        $black = imagecolorallocate($img, 0, 0, 0);
+        imagefill($img, 0, 0, $white);
+        imagefilledrectangle($img, 50, 50, 110, 110, $black);
+        imagefilledrectangle($img, $w - 110, 50, $w - 50, 110, $black);
+        imagefilledrectangle($img, 50, $h - 110, 110, $h - 50, $black);
+        imagefilledrectangle($img, $w - 110, $h - 110, $w - 50, $h - 50, $black);
+
+        $tmpQr = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'test_mismatch_qr_' . uniqid() . '.jpg';
+        imagejpeg($img, $tmpQr, 85);
+
+        $uploadedQr = new UploadedFile($tmpQr, 'mtk_ljk.jpg', 'image/jpeg', null, true);
+        $resQr = $this->actingAs($this->admin)->postJson(route('ujian.process-scan', $ujianPkn->id), [
+            'file_scan'   => $uploadedQr,
+            'page_number' => 1,
+            'qr_payload'  => LjkTemplateService::makeQrPayload($ujianMtk, $this->siswa),
+        ]);
+        @unlink($tmpQr);
+
+        $resQr->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.berhasil', 0)
+            ->assertJsonPath('data.salah_ujian', 1)
+            ->assertJsonPath('data.rincian.0.exam_mismatch', true)
+            ->assertJsonPath('data.rincian.0.status_scan', 'salah_ujian')
+            ->assertJsonPath('data.rincian.0.detected_ujian_id', $ujianMtk->id)
+            ->assertJsonPath('data.rincian.0.detected_ujian_mapel', 'Matematika');
+
+        // Pastikan TIDAK ada nilai yang masuk/menimpa ujian Pendidikan Pancasila
+        $this->assertDatabaseMissing('ujian_hasil', [
+            'ujian_id' => $ujianPkn->id,
+            'siswa_id' => $this->siswa->id,
+        ]);
+
+        // 2. Uji via Barcode 1D (LJK-{ujianMtk->id}-{siswa->id}) tanpa qr_payload client
+        $w2 = 1400;
+        $h2 = 1925;
+        $img2 = imagecreatetruecolor($w2, $h2);
+        $white2 = imagecolorallocate($img2, 255, 255, 255);
+        $black2 = imagecolorallocate($img2, 0, 0, 0);
+        imagefill($img2, 0, 0, $white2);
+        imagefilledrectangle($img2, 42, 74, 102, 134, $black2);
+        imagefilledrectangle($img2, 1185, 74, 1245, 134, $black2);
+        imagefilledrectangle($img2, 42, 1772, 102, 1832, $black2);
+        imagefilledrectangle($img2, 1185, 1772, 1245, 1832, $black2);
+
+        $bcPayload = LjkTemplateService::makeBarcodePayload($ujianMtk, $this->siswa);
+        $bars = \App\Services\Omr\QrCodeGenerator::encodeCode128B($bcPayload);
+        $bcStartX = 910;
+        $bcStartY = 145;
+        foreach ($bars as $bIdx => $isDark) {
+            if ($isDark) {
+                imagefilledrectangle($img2, $bcStartX + $bIdx, $bcStartY, $bcStartX + $bIdx, $bcStartY + 70, $black2);
+            }
+        }
+
+        $tmpBc = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'test_mismatch_bc_' . uniqid() . '.jpg';
+        imagejpeg($img2, $tmpBc, 85);
+        imagedestroy($img);
+        imagedestroy($img2);
+
+        $uploadedBc = new UploadedFile($tmpBc, 'mtk_barcode.jpg', 'image/jpeg', null, true);
+        $resBc = $this->actingAs($this->admin)->postJson(route('ujian.process-scan', $ujianPkn->id), [
+            'file_scan'   => $uploadedBc,
+            'page_number' => 1,
+            'qr_payload'  => null,
+        ]);
+        @unlink($tmpBc);
+
+        $resBc->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.salah_ujian', 1)
+            ->assertJsonPath('data.rincian.0.exam_mismatch', true)
+            ->assertJsonPath('data.rincian.0.detected_ujian_id', $ujianMtk->id);
+
+        $this->assertDatabaseMissing('ujian_hasil', [
+            'ujian_id' => $ujianPkn->id,
+            'siswa_id' => $this->siswa->id,
+        ]);
+    }
+
+    public function test_omr_akurat_20_pg_pada_gambar_terkompresi_rendah_pudar_dan_sedikit_bergeser(): void
+    {
+        $ujian = Ujian::create([
+            'kode_ujian'    => 'UJN-MTK-COMP20',
+            'nama_ujian'    => 'PAS Matematika 20 PG Kompresi',
+            'mapel_id'      => $this->mapel->id,
+            'kelas_id'      => $this->kelas->id,
+            'guru_id'       => $this->admin->id,
+            'jumlah_soal'   => 20,
+            'jumlah_opsi'   => 4,
+            'bobot_benar'   => 5.0,
+            'tanggal_ujian' => now()->toDateString(),
+            'status'        => 'aktif',
+        ]);
+
+        $opsiPattern = ['A', 'B', 'C', 'D'];
+        $expectedAnswers = [];
+        for ($no = 1; $no <= 20; $no++) {
+            $kunci = $opsiPattern[($no - 1) % 4];
+            $expectedAnswers[$no] = $kunci;
+            UjianKunci::create([
+                'ujian_id'      => $ujian->id,
+                'nomor_soal'    => $no,
+                'kunci_jawaban' => $kunci,
+                'bobot'         => 5.0,
+            ]);
+        }
+
+        // Simulasikan PDF hasil kompresi kecil (6 MB): resolusi lebih rendah (950x1343), kontras agak pudar,
+        // marker abu-abu gelap, grid sedikit bergeser (+1.3mm X, -1.0mm Y), dan JPEG quality 35!
+        $w = 950;
+        $h = 1343;
+        $img = imagecreatetruecolor($w, $h);
+        $paper = imagecolorallocate($img, 232, 232, 232);
+        $markerCol = imagecolorallocate($img, 82, 82, 82);
+        $headerCol = imagecolorallocate($img, 68, 68, 68);
+        $headerTextWhite = imagecolorallocate($img, 225, 225, 225);
+        $ringCol = imagecolorallocate($img, 120, 120, 120);
+        $letterHint = imagecolorallocate($img, 165, 165, 165);
+        $fadedPencil = imagecolorallocate($img, 122, 122, 122); // pensil agak tipis & pudar akibat kompresi
+        imagefilledrectangle($img, 0, 0, $w, $h, $paper);
+
+        $mmToPxX = $w / 210.0;
+        $mmToPxY = $h / 297.0;
+        $mSizeW = (int) round(10.0 * $mmToPxX);
+        $mSizeH = (int) round(10.0 * $mmToPxY);
+        $tlLeft = (int) round(8.0 * $mmToPxX);
+        $tlTop  = (int) round(8.0 * $mmToPxY);
+        $trLeft = (int) round(192.0 * $mmToPxX);
+        $blTop  = (int) round(279.0 * $mmToPxY);
+
+        imagefilledrectangle($img, $tlLeft, $tlTop, $tlLeft + $mSizeW, $tlTop + $mSizeH, $markerCol);
+        imagefilledrectangle($img, $trLeft, $tlTop, $trLeft + $mSizeW, $tlTop + $mSizeH, $markerCol);
+        imagefilledrectangle($img, $tlLeft, $blTop, $tlLeft + $mSizeW, $blTop + $mSizeH, $markerCol);
+        imagefilledrectangle($img, $trLeft, $blTop, $trLeft + $mSizeW, $blTop + $mSizeH, $markerCol);
+
+        $tlCx = $tlLeft + ($mSizeW / 2.0);
+        $tlCy = $tlTop + ($mSizeH / 2.0);
+        $refW = ($trLeft + ($mSizeW / 2.0)) - $tlCx;
+        $refH = ($blTop + ($mSizeH / 2.0)) - $tlCy;
+
+        // Gambar bar header kolom sedikit pudar dengan celah putih (simulasi teks "NOMOR 1 - 5" blur)
+        $headerBottomV = LjkTemplateService::getNominalHeaderBottomV();
+        $headerTopV = $headerBottomV - (5.0 / LjkTemplateService::REF_HEIGHT_MM);
+        foreach (LjkTemplateService::getColumnHeaderBands(20) as $band) {
+            $hx1 = (int) round($tlCx + $band['u1'] * $refW);
+            $hx2 = (int) round($tlCx + $band['u2'] * $refW);
+            $hy1 = (int) round($tlCy + $headerTopV * $refH);
+            $hy2 = (int) round($tlCy + $headerBottomV * $refH);
+            imagefilledrectangle($img, $hx1, $hy1, $hx2, $hy2, $headerCol);
+            // Garis teks putih di tengah bar header
+            $midY = (int) round(($hy1 + $hy2) / 2);
+            for ($tx = $hx1 + 14; $tx < $hx2 - 14; $tx += 9) {
+                imagefilledrectangle($img, $tx, $midY - 2, $tx + 3, $midY + 2, $headerTextWhite);
+            }
+        }
+
+        // Pergeseran halus (+1.3mm X, -1.0mm Y) yang kerap muncul saat kompresor PDF me-resample halaman
+        $shiftU = 1.3 / LjkTemplateService::REF_WIDTH_MM;
+        $shiftV = -1.0 / LjkTemplateService::REF_HEIGHT_MM;
+
+        $bubbleCoords = LjkTemplateService::getBubbleCoordinates(20, 4);
+        $diam = (int) round(4.5 * $mmToPxX);
+
+        foreach ($bubbleCoords as $no => $opsiList) {
+            foreach ($opsiList as $opsi => $coord) {
+                $px = (int) round($tlCx + (($coord['u'] + $shiftU) * $refW));
+                $py = (int) round($tlCy + (($coord['v'] + $shiftV) * $refH));
+                imageellipse($img, $px, $py, $diam, $diam, $ringCol);
+                // Titik kecil simulasi huruf cetak A/B/C/D di tengah bulatan kosong
+                imagefilledrectangle($img, $px - 1, $py - 2, $px + 1, $py + 2, $letterHint);
+
+                if ($expectedAnswers[$no] === $opsi) {
+                    imagefilledellipse($img, $px, $py, max(6, $diam - 4), max(6, $diam - 4), $fadedPencil);
+                }
+            }
+        }
+
+        $tmpCompressed = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'test_omr_comp35_' . uniqid() . '.jpg';
+        imagejpeg($img, $tmpCompressed, 35); // Kompresi berat kualitas 35
+        imagedestroy($img);
+
+        $uploadedFile = new UploadedFile($tmpCompressed, 'ljk_compressed_6mb_page1.jpg', 'image/jpeg', null, true);
+        $res = $this->actingAs($this->admin)->postJson(route('ujian.process-scan', $ujian->id), [
+            'file_scan'   => $uploadedFile,
+            'page_number' => 1,
+            'qr_payload'  => LjkTemplateService::makeQrPayload($ujian, $this->siswa),
+        ]);
+        @unlink($tmpCompressed);
+
+        $res->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.rincian.0.jumlah_benar', 20)
+            ->assertJsonPath('data.rincian.0.jumlah_salah', 0)
+            ->assertJsonPath('data.rincian.0.jumlah_kosong', 0)
+            ->assertJsonPath('data.rincian.0.nilai_akhir', 100)
+            ->assertJsonPath('data.rincian.0.status_scan', 'valid');
+    }
+
+    public function test_halaman_koreksi_memiliki_filter_mapel_modal_cek_manual_dan_tabel_anti_geser(): void
+    {
+        $ujian = Ujian::create([
+            'kode_ujian'    => 'UJN-UI-KOR',
+            'nama_ujian'    => 'PAS Matematika UI Koreksi',
+            'mapel_id'      => $this->mapel->id,
+            'kelas_id'      => $this->kelas->id,
+            'guru_id'       => $this->admin->id,
+            'jumlah_soal'   => 20,
+            'jumlah_opsi'   => 4,
+            'bobot_benar'   => 5.0,
+            'tanggal_ujian' => now()->toDateString(),
+            'status'        => 'aktif',
+        ]);
+
+        for ($no = 1; $no <= 20; $no++) {
+            UjianKunci::create([
+                'ujian_id'      => $ujian->id,
+                'nomor_soal'    => $no,
+                'kunci_jawaban' => 'A',
+                'bobot'         => 5.0,
+            ]);
+        }
+
+        // 1. Halaman /ujian/koreksi menampilkan alur Langkah 1 (filter kelas & mapel), target aktif,
+        // tabel hasil anti-pergeseran checkbox Filament, serta modal Cek & Koreksi Manual
+        $pageRes = $this->actingAs($this->admin)->get(route('ujian.koreksi', [
+            'filter_kelas_id' => $this->kelas->id,
+            'filter_mapel_id' => $this->mapel->id,
+            'ujian_id'        => $ujian->id,
+        ]));
+        $pageRes->assertStatus(200);
+        $pageRes->assertSee('koreksiFilterKelas', false);
+        $pageRes->assertSee('koreksiFilterMapel', false);
+        $pageRes->assertSee('Verifikasi Mapel Otomatis Aktif');
+        $pageRes->assertSee('data-no-filament-table="true"', false);
+        $pageRes->assertSee('modalCekManual', false);
+        $pageRes->assertSee('openCekManualModal', false);
+
+        // 2. Uji perbaikan jawaban ganda lewat endpoint JSON yang dipanggil modal Cek Manual
+        $jawabanAwal = [];
+        for ($no = 1; $no <= 20; $no++) {
+            $jawabanAwal[$no] = in_array($no, [4, 15], true) ? 'GANDA' : 'A';
+        }
+        $hasil = UjianHasil::create([
+            'ujian_id'      => $ujian->id,
+            'siswa_id'      => $this->siswa->id,
+            'jawaban_siswa' => $jawabanAwal,
+            'jumlah_benar'  => 18,
+            'jumlah_salah'  => 2,
+            'jumlah_kosong' => 0,
+            'nilai_pg'      => 90.0,
+            'nilai_akhir'   => 90.0,
+            'status_scan'   => 'perlu_cek_manual',
+            'catatan_scan'  => 'Nomor 4 terdeteksi jawaban ganda (A, B).; Nomor 15 terdeteksi jawaban ganda (B, C).',
+            'waktu_scan'    => now(),
+        ]);
+
+        $jawabanPerbaikan = $jawabanAwal;
+        $jawabanPerbaikan[4] = 'A';
+        $jawabanPerbaikan[15] = 'A';
+
+        $fixRes = $this->actingAs($this->admin)->postJson(
+            route('ujian.update-hasil-manual', [$ujian->id, $hasil->id]),
+            ['jawaban' => $jawabanPerbaikan]
+        );
+
+        $fixRes->assertStatus(200)
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.jumlah_benar', 20)
+            ->assertJsonPath('data.jumlah_salah', 0)
+            ->assertJsonPath('data.jumlah_kosong', 0)
+            ->assertJsonPath('data.status_scan', 'valid')
+            ->assertJsonPath('data.nama_siswa', 'Ahmad Santri Uji');
+
+        $this->assertEquals(100.0, (float) $fixRes->json('data.nilai_akhir'));
+    }
 }

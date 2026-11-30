@@ -2046,19 +2046,64 @@ class UjianController extends Controller
     }
 
     /**
-     * Sub menu 4: Halaman Koreksi LJK & Input/Upload Nilai Essay
+     * Helper internal untuk membangun data halaman Koreksi LJK (filter Kelas, Mapel, kunci, & lookup ujian)
      */
-    public function koreksiIndex(Request $request)
+    private function buildKoreksiViewData(Request $request, ?Ujian $forcedUjian = null): array
     {
         $scoped = $this->scopedFormal();
-        $ujians = Ujian::with(['mapel', 'kelas', 'guru'])
+        $allUjians = Ujian::with(['mapel', 'kelas.lembaga', 'guru'])
             ->withCount('hasils')
             ->forLembaga($scoped)
-            ->latest('tanggal_ujian')
-            ->get();
+            ->get()
+            ->sortBy(function (Ujian $u) {
+                $tingkat = str_pad((string) ($u->kelas?->tingkat ?? 99), 2, '0', STR_PAD_LEFT);
+                $urutan = str_pad((string) ($u->kelas?->urutan ?? 99), 2, '0', STR_PAD_LEFT);
+                $kelasNama = strtolower(trim((string) ($u->kelas?->nama_kelas ?? 'zzz')));
+                $mapelNama = strtolower(trim((string) ($u->mapel?->mata_pelajaran ?? 'zzz')));
+                $ujianNama = strtolower(trim((string) $u->nama_ujian));
 
-        $selectedUjianId = $request->input('ujian_id') ?: ($ujians->first()?->id ?? null);
-        $ujian = $selectedUjianId ? $ujians->firstWhere('id', (int) $selectedUjianId) : null;
+                return "{$tingkat}_{$urutan}_{$kelasNama}_{$mapelNama}_{$ujianNama}";
+            })
+            ->values();
+
+        $filterKelasId = $request->filled('filter_kelas_id') ? (int) $request->input('filter_kelas_id') : null;
+        $filterMapelId = $request->filled('filter_mapel_id') ? (int) $request->input('filter_mapel_id') : null;
+
+        $kelasOptions = $allUjians->map(fn ($u) => $u->kelas)
+            ->filter()
+            ->unique('id')
+            ->values();
+        $mapelOptions = $allUjians->map(fn ($u) => $u->mapel)
+            ->filter()
+            ->unique('id')
+            ->sortBy(fn ($m) => strtolower((string) $m->mata_pelajaran))
+            ->values();
+
+        $filteredUjians = $allUjians->filter(function (Ujian $u) use ($filterKelasId, $filterMapelId) {
+            if ($filterKelasId && (int) $u->kelas_id !== $filterKelasId) {
+                return false;
+            }
+            if ($filterMapelId && (int) $u->mapel_id !== $filterMapelId) {
+                return false;
+            }
+            return true;
+        })->values();
+
+        if ($forcedUjian) {
+            $ujian = $allUjians->firstWhere('id', (int) $forcedUjian->id) ?: $forcedUjian->load(['mapel', 'kelas.lembaga', 'guru']);
+            if (!$filteredUjians->contains('id', $ujian->id)) {
+                $filteredUjians = $allUjians;
+            }
+        } else {
+            $selectedUjianId = $request->input('ujian_id');
+            $ujian = $selectedUjianId ? $filteredUjians->firstWhere('id', (int) $selectedUjianId) : null;
+            if (!$ujian && $selectedUjianId) {
+                $ujian = $allUjians->firstWhere('id', (int) $selectedUjianId);
+            }
+            if (!$ujian) {
+                $ujian = $filteredUjians->first();
+            }
+        }
 
         $siswasKelas = $this->getSiswasForUjian($ujian, $scoped);
         $hasilsBySiswa = $ujian
@@ -2066,7 +2111,47 @@ class UjianController extends Controller
             : collect();
         $activeTab = $request->input('tab', ($ujian && !$ujian->hasPg() && $ujian->hasEssay()) ? 'essay' : 'omr');
 
-        return view('ujian.upload-scan', compact('ujians', 'ujian', 'siswasKelas', 'hasilsBySiswa', 'activeTab'));
+        $kunciMap = $ujian ? $ujian->kuncis()->pluck('kunci_jawaban', 'nomor_soal')->all() : [];
+        $bobotMap = $ujian ? $ujian->kuncis()->pluck('bobot', 'nomor_soal')->all() : [];
+
+        // Peta ringkas seluruh ujian lembaga ini untuk deteksi cepat salah mapel dari QR/Barcode di browser
+        $ujianLookup = $allUjians->mapWithKeys(function (Ujian $u) {
+            return [
+                (string) $u->id => [
+                    'id'    => $u->id,
+                    'kode'  => $u->kode_ujian,
+                    'nama'  => $u->nama_ujian,
+                    'mapel' => $u->mapel?->mata_pelajaran ?? '-',
+                    'kelas' => $u->kelas?->nama_kelas ?? '-',
+                    'soal'  => $u->ringkasan_soal . ($u->hasPg() ? " ({$u->jumlah_opsi} Opsi)" : ''),
+                    'url'   => route('ujian.koreksi', ['ujian_id' => $u->id]),
+                ],
+            ];
+        })->all();
+
+        return [
+            'ujians'         => $filteredUjians,
+            'allUjiansCount' => $allUjians->count(),
+            'ujian'          => $ujian,
+            'siswasKelas'    => $siswasKelas,
+            'hasilsBySiswa'  => $hasilsBySiswa,
+            'activeTab'      => $activeTab,
+            'kelasOptions'   => $kelasOptions,
+            'mapelOptions'   => $mapelOptions,
+            'filterKelasId'  => $filterKelasId,
+            'filterMapelId'  => $filterMapelId,
+            'kunciMap'       => $kunciMap,
+            'bobotMap'       => $bobotMap,
+            'ujianLookup'    => $ujianLookup,
+        ];
+    }
+
+    /**
+     * Sub menu 4: Halaman Koreksi LJK & Input/Upload Nilai Essay
+     */
+    public function koreksiIndex(Request $request)
+    {
+        return view('ujian.upload-scan', $this->buildKoreksiViewData($request));
     }
 
     /**
@@ -2075,14 +2160,8 @@ class UjianController extends Controller
     public function uploadScan(Request $request, Ujian $ujian)
     {
         $this->ensureUjianInRoom($ujian);
-        $scoped = $this->scopedFormal();
-        $ujians = Ujian::with(['mapel', 'kelas', 'guru'])->withCount('hasils')->forLembaga($scoped)->latest('tanggal_ujian')->get();
 
-        $siswasKelas = $this->getSiswasForUjian($ujian, $scoped);
-        $hasilsBySiswa = UjianHasil::where('ujian_id', $ujian->id)->get()->keyBy('siswa_id');
-        $activeTab = $request->input('tab', (!$ujian->hasPg() && $ujian->hasEssay()) ? 'essay' : 'omr');
-
-        return view('ujian.upload-scan', compact('ujians', 'ujian', 'siswasKelas', 'hasilsBySiswa', 'activeTab'));
+        return view('ujian.upload-scan', $this->buildKoreksiViewData($request, $ujian));
     }
 
     /**
@@ -2126,9 +2205,14 @@ class UjianController extends Controller
         try {
             $result = $scanner->processFile($ujian, $tempPath, null, $pageNumber, is_string($qrPayload) ? $qrPayload : null);
 
+            $salahUjian = (int) ($result['salah_ujian'] ?? 0);
+            $summaryMessage = $salahUjian > 0
+                ? "Terdeteksi {$salahUjian} lembar LJK milik ujian/mata pelajaran lain. Nilai tidak disimpan ke ujian ini."
+                : "Pemindaian selesai: {$result['total_halaman']} halaman diproses ({$result['berhasil']} siswa berhasil dicocokkan, {$result['perlu_cek']} perlu cek manual).";
+
             return response()->json([
                 'success' => true,
-                'message' => "Pemindaian selesai: {$result['total_halaman']} halaman diproses ({$result['berhasil']} siswa berhasil dicocokkan, {$result['perlu_cek']} perlu cek manual).",
+                'message' => $summaryMessage,
                 'data'    => $result,
             ]);
         } catch (\Throwable $e) {
@@ -2543,6 +2627,9 @@ class UjianController extends Controller
     public function updateHasilManual(Request $request, Ujian $ujian, UjianHasil $hasil)
     {
         $this->ensureUjianInRoom($ujian);
+        if ((int) $hasil->ujian_id !== (int) $ujian->id) {
+            abort(404);
+        }
         if ($request->filled('siswa_id')) {
             $newSiswaId = (int) $request->input('siswa_id');
             if ($newSiswaId > 0 && $newSiswaId !== (int) $hasil->siswa_id) {
@@ -2562,7 +2649,7 @@ class UjianController extends Controller
                 $noInt = (int) $no;
                 if ($noInt >= 1 && $noInt <= $ujian->jumlah_soal) {
                     $ansClean = trim((string) $ans);
-                    $currentAnswers[$noInt] = $ansClean !== '' ? strtoupper($ansClean) : null;
+                    $currentAnswers[$noInt] = ($ansClean !== '' && strtolower($ansClean) !== 'null') ? strtoupper($ansClean) : null;
                 }
             }
         } elseif ($request->filled('nomor_soal') && $ujian->jumlah_soal > 0) {
@@ -2595,7 +2682,7 @@ class UjianController extends Controller
         $salah = 0;
         $kosong = 0;
         $totalDidapat = 0.0;
-        $hasGanda = false;
+        $gandaNumbers = [];
 
         for ($no = 1; $no <= $ujian->jumlah_soal; $no++) {
             $jawab = $currentAnswers[$no] ?? null;
@@ -2603,7 +2690,7 @@ class UjianController extends Controller
             $b = (float) ($bobotMap[$no] ?? $ujian->bobot_benar ?? 1.0);
 
             if ($jawab === 'GANDA') {
-                $hasGanda = true;
+                $gandaNumbers[] = $no;
                 $salah++;
             } elseif ($jawab === null) {
                 $kosong++;
@@ -2615,6 +2702,7 @@ class UjianController extends Controller
             }
         }
 
+        $hasGanda = !empty($gandaNumbers);
         $nilaiPg = $totalSkorMaks > 0 ? round(($totalDidapat / $totalSkorMaks) * 100, 2) : 0.0;
         $nilaiAkhir = $ujian->hitungNilaiAkhir($nilaiPg, $nilaiEssay);
 
@@ -2628,14 +2716,19 @@ class UjianController extends Controller
             'nilai_essay'   => $nilaiEssay,
             'nilai_akhir'   => $nilaiAkhir,
             'status_scan'   => $hasGanda ? 'perlu_cek_manual' : 'valid',
-            'catatan_scan'  => $hasGanda ? 'Masih terdapat jawaban ganda.' : 'Telah diverifikasi manual oleh Guru.',
+            'catatan_scan'  => $hasGanda
+                ? 'Masih terdapat jawaban ganda pada nomor ' . implode(', ', $gandaNumbers) . '.'
+                : 'Telah diverifikasi manual oleh Guru.',
         ]);
 
         if ($request->expectsJson() || $request->ajax()) {
+            $fresh = $hasil->fresh('siswa');
             return response()->json([
                 'success' => true,
                 'message' => "Jawaban berhasil diperbarui. Nilai akhir: $nilaiAkhir",
-                'data'    => $hasil->fresh(),
+                'data'    => array_merge($fresh->toArray(), [
+                    'nama_siswa' => $fresh->siswa?->nama_lengkap ?? ('Siswa ID ' . $fresh->siswa_id),
+                ]),
             ]);
         }
 
@@ -2671,9 +2764,23 @@ class UjianController extends Controller
                 ->where('id', '!=', $hasil->id)
                 ->delete();
 
+            $existingAnswers = is_array($hasil->jawaban_siswa) ? $hasil->jawaban_siswa : [];
+            $gandaNumbers = [];
+            foreach ($existingAnswers as $no => $ans) {
+                if (strtoupper((string) $ans) === 'GANDA') {
+                    $gandaNumbers[] = (int) $no;
+                }
+            }
+            sort($gandaNumbers);
+
             $hasil->siswa_id = $siswa->id;
-            $hasil->status_scan = 'valid';
-            $hasil->catatan_scan = 'Telah diverifikasi manual oleh Guru (' . $siswa->nama_lengkap . ')';
+            if (!empty($gandaNumbers)) {
+                $hasil->status_scan = 'perlu_cek_manual';
+                $hasil->catatan_scan = 'Nama siswa ditetapkan (' . $siswa->nama_lengkap . '). Masih ada jawaban ganda di nomor ' . implode(', ', $gandaNumbers) . '.';
+            } else {
+                $hasil->status_scan = 'valid';
+                $hasil->catatan_scan = 'Telah diverifikasi manual oleh Guru (' . $siswa->nama_lengkap . ')';
+            }
             $hasil->save();
         } else {
             $currentAnswers = $validated['jawaban'] ?? [];
@@ -2682,13 +2789,17 @@ class UjianController extends Controller
             $totalSkorMaks = array_sum($bobotMap) ?: ($ujian->jumlah_soal * ($ujian->bobot_benar ?: 1.0));
 
             $benar = 0; $salah = 0; $kosong = 0; $totalDidapat = 0.0;
+            $gandaNumbers = [];
             for ($no = 1; $no <= $ujian->jumlah_soal; $no++) {
                 $ans = $currentAnswers[$no] ?? null;
                 $k = $kunciMap[$no] ?? null;
                 $w = (float)($bobotMap[$no] ?? $ujian->bobot_benar ?? 1.0);
-                if ($ans === null) {
+                if (strtoupper((string) $ans) === 'GANDA') {
+                    $gandaNumbers[] = $no;
+                    $salah++;
+                } elseif ($ans === null || trim((string) $ans) === '') {
                     $kosong++;
-                } elseif ($k && strtoupper($ans) === strtoupper($k)) {
+                } elseif ($k && strtoupper((string) $ans) === strtoupper($k)) {
                     $benar++;
                     $totalDidapat += $w;
                 } else {
@@ -2699,6 +2810,7 @@ class UjianController extends Controller
             $existing = UjianHasil::where('ujian_id', $ujian->id)->where('siswa_id', $siswa->id)->first();
             $existingEssay = ($existing && $existing->nilai_essay !== null) ? (float) $existing->nilai_essay : null;
             $nilaiAkhir = $ujian->hitungNilaiAkhir($nilaiPg, $existingEssay);
+            $hasGanda = !empty($gandaNumbers);
 
             $hasil = UjianHasil::updateOrCreate(
                 [
@@ -2712,8 +2824,10 @@ class UjianController extends Controller
                     'jumlah_kosong' => $kosong,
                     'nilai_pg'      => $nilaiPg,
                     'nilai_akhir'   => $nilaiAkhir,
-                    'status_scan'   => 'valid',
-                    'catatan_scan'  => 'Telah diverifikasi manual oleh Guru (' . $siswa->nama_lengkap . ')',
+                    'status_scan'   => $hasGanda ? 'perlu_cek_manual' : 'valid',
+                    'catatan_scan'  => $hasGanda
+                        ? 'Nama siswa ditetapkan (' . $siswa->nama_lengkap . '). Masih ada jawaban ganda di nomor ' . implode(', ', $gandaNumbers) . '.'
+                        : 'Telah diverifikasi manual oleh Guru (' . $siswa->nama_lengkap . ')',
                     'waktu_scan'    => now(),
                 ]
             );
@@ -2723,11 +2837,17 @@ class UjianController extends Controller
             'success' => true,
             'message' => 'Siswa berhasil dihubungkan: ' . $siswa->nama_lengkap,
             'data'    => [
-                'hasil_id'    => $hasil->id,
-                'siswa_id'    => $siswa->id,
-                'nama_siswa'  => $siswa->nama_lengkap,
-                'status_scan' => 'valid',
-                'nilai_akhir' => $hasil->nilai_akhir,
+                'hasil_id'      => $hasil->id,
+                'siswa_id'      => $siswa->id,
+                'nama_siswa'    => $siswa->nama_lengkap,
+                'jumlah_benar'  => $hasil->jumlah_benar,
+                'jumlah_salah'  => $hasil->jumlah_salah,
+                'jumlah_kosong' => $hasil->jumlah_kosong,
+                'nilai_pg'      => $hasil->nilai_pg,
+                'nilai_akhir'   => $hasil->nilai_akhir,
+                'status_scan'   => $hasil->status_scan,
+                'catatan_scan'  => $hasil->catatan_scan,
+                'jawaban_siswa' => $hasil->jawaban_siswa ?? [],
             ],
         ]);
     }

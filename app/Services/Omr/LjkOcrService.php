@@ -94,7 +94,18 @@ class LjkOcrService
         // 1. Coba Decode Barcode 1D (Code 128B) dari area kotak kanan atas
         $barcodeText = self::decodeBarcode128FromRegion($im, $markers);
         if (!empty($barcodeText)) {
-            if (preg_match('/-(\d{1,6})$/', trim($barcodeText), $m)) {
+            $trimmedBc = trim($barcodeText);
+            if (preg_match('/^LJK-(\d+)-(\d{1,6})$/i', $trimmedBc, $m)) {
+                $uid = (int) $m[1];
+                $sid = (int) $m[2];
+                if ($sid > 0 && Siswa::where('id', $sid)->exists()) {
+                    return [
+                        'siswa_id' => $sid,
+                        'ujian_id' => $uid > 0 ? $uid : $ujian->id,
+                        'method'   => 'barcode_1d',
+                    ];
+                }
+            } elseif (preg_match('/-(\d{1,6})$/', $trimmedBc, $m)) {
                 $sid = (int) $m[1];
                 if ($sid > 0 && Siswa::where('id', $sid)->exists()) {
                     return [
@@ -195,24 +206,32 @@ class LjkOcrService
         }
 
         $patMap = array_flip(self::CODE128_PATTERNS);
-        $stepY = max(2, (int) floor(($y2 - $y1) / 22));
+        $stepY = max(2, (int) floor(($y2 - $y1) / 26));
 
         for ($y = $y1 + 4; $y <= $y2 - 4; $y += $stepY) {
             $lums = [];
+            $yPrev = max($y1, $y - 1);
+            $yNext = min($y2, $y + 1);
             for ($x = $x1; $x <= $x2; $x++) {
-                $rgb = imagecolorat($im, $x, $y);
-                $lums[] = 0.299 * (($rgb >> 16) & 0xFF) + 0.587 * (($rgb >> 8) & 0xFF) + 0.114 * ($rgb & 0xFF);
+                // Rata-rata 3 baris vertikal agar tahan noise JPEG PDF terkompresi tanpa mengaburkan garis barcode vertikal
+                $rgb1 = imagecolorat($im, $x, $yPrev);
+                $rgb2 = imagecolorat($im, $x, $y);
+                $rgb3 = imagecolorat($im, $x, $yNext);
+                $l1 = 0.299 * (($rgb1 >> 16) & 0xFF) + 0.587 * (($rgb1 >> 8) & 0xFF) + 0.114 * ($rgb1 & 0xFF);
+                $l2 = 0.299 * (($rgb2 >> 16) & 0xFF) + 0.587 * (($rgb2 >> 8) & 0xFF) + 0.114 * ($rgb2 & 0xFF);
+                $l3 = 0.299 * (($rgb3 >> 16) & 0xFF) + 0.587 * (($rgb3 >> 8) & 0xFF) + 0.114 * ($rgb3 & 0xFF);
+                $lums[] = ($l1 + $l2 + $l3) / 3.0;
             }
 
             $sorted = $lums;
             sort($sorted);
             $bg = $sorted[(int) (count($sorted) * 0.85)] ?? 220;
             $fg = $sorted[(int) (count($sorted) * 0.10)] ?? 40;
-            if (($bg - $fg) < 40) {
+            if (($bg - $fg) < 28) {
                 continue;
             }
 
-            foreach ([0.50, 0.58, 0.42] as $ratio) {
+            foreach ([0.50, 0.58, 0.42, 0.65, 0.35] as $ratio) {
                 $thresh = $fg + ($bg - $fg) * $ratio;
                 $binRow = [];
                 foreach ($lums as $l) {

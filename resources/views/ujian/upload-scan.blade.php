@@ -31,23 +31,138 @@
     .upload-container {
         width: 100%;
     }
-    .info-summary-card {
+    .koreksi-step-card {
         background: var(--bg-surface, #ffffff);
         border: 1px solid var(--border-light, #e2e8f0);
-        border-radius: 12px;
-        padding: 18px 22px;
-        margin-bottom: 20px;
+        border-radius: 14px;
+        padding: 18px 20px;
+        margin-bottom: 16px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+    }
+    .koreksi-step-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+    }
+    .koreksi-step-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .koreksi-step-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+    }
+    .koreksi-filter-grid {
+        display: grid;
+        grid-template-columns: 180px 210px 1fr;
+        gap: 10px;
+        align-items: end;
+    }
+    @media (max-width: 900px) {
+        .koreksi-filter-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+    .koreksi-field-lbl {
+        display: block;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #475569;
+        margin-bottom: 5px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+    .koreksi-select {
+        width: 100%;
+        padding: 8px 12px;
+        font-size: 13px;
+        border: 1px solid #cbd5e1;
+        border-radius: 9px;
+        background: #ffffff;
+        color: #0f172a;
+        box-sizing: border-box;
+    }
+    .koreksi-select:focus {
+        outline: none;
+        border-color: #0052FF;
+        box-shadow: 0 0 0 3px rgba(0, 82, 255, 0.12);
+    }
+    .active-target-banner {
+        background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+        border: 1.5px solid #93c5fd;
+        border-radius: 14px;
+        padding: 16px 20px;
+        margin-bottom: 18px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 16px;
         flex-wrap: wrap;
     }
+    .active-target-pills {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 6px;
+    }
+    .target-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+    .target-pill-mapel {
+        background: #1d4ed8;
+        color: #ffffff;
+        font-size: 13px;
+        padding: 5px 12px;
+    }
+    .target-pill-kelas {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+    .target-pill-soal {
+        background: #ecfdf5;
+        color: #065f46;
+        border: 1px solid #a7f3d0;
+    }
+    .target-pill-guard {
+        background: #ffffff;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+        font-weight: 600;
+    }
+    .mismatch-inline-banner {
+        display: none;
+        background: #fffbeb;
+        border: 1.5px solid #f59e0b;
+        border-radius: 14px;
+        padding: 16px 20px;
+        margin-bottom: 18px;
+        color: #78350f;
+    }
     .dropzone-box {
         background: var(--bg-surface, #ffffff);
         border: 2px dashed #0052FF;
         border-radius: 16px;
-        padding: 44px 24px;
+        padding: 36px 24px;
         text-align: center;
         cursor: pointer;
         transition: all 0.2s ease;
@@ -58,10 +173,23 @@
         border-color: #003ecb;
         transform: translateY(-2px);
     }
+    .dropzone-target-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #1e40af;
+        font-size: 12.5px;
+        font-weight: 700;
+        margin-bottom: 16px;
+    }
     .dropzone-icon-circle {
-        width: 68px;
-        height: 68px;
-        margin: 0 auto 16px;
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 14px;
         border-radius: 50%;
         background: #eff6ff;
         display: flex;
@@ -124,9 +252,91 @@
         background: var(--bg-surface, #ffffff);
         border: 1px solid var(--border-light, #e2e8f0);
         border-radius: 14px;
-        padding: 24px;
+        padding: 22px;
         margin-top: 20px;
         display: none;
+    }
+    .result-filter-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin: 14px 0 12px;
+        padding: 10px 14px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+    }
+    .result-filter-pills {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+    .rf-pill {
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #475569;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 5px 12px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .rf-pill.active {
+        background: #0052FF;
+        color: #ffffff;
+        border-color: #0052FF;
+    }
+    .rf-pill.rf-warn.active {
+        background: #d97706;
+        border-color: #d97706;
+        color: #ffffff;
+    }
+    .manual-check-callout {
+        display: none;
+        background: #fffbeb;
+        border: 1px solid #fcd34d;
+        border-left: 4px solid #f59e0b;
+        color: #92400e;
+        padding: 11px 14px;
+        border-radius: 10px;
+        font-size: 12.5px;
+        margin-bottom: 12px;
+        line-height: 1.45;
+    }
+    .btn-cek-manual {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 6px 11px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: all 0.15s ease;
+        white-space: nowrap;
+    }
+    .btn-cek-manual-warn {
+        background: #fef3c7;
+        border-color: #f59e0b;
+        color: #92400e;
+    }
+    .btn-cek-manual-warn:hover {
+        background: #f59e0b;
+        color: #ffffff;
+    }
+    .btn-cek-manual-soft {
+        background: #eff6ff;
+        border-color: #bfdbfe;
+        color: #1d4ed8;
+    }
+    .btn-cek-manual-soft:hover {
+        background: #1d4ed8;
+        color: #ffffff;
     }
     .koreksi-tabs {
         display: flex;
@@ -181,7 +391,133 @@
         border-color: #7c3aed;
         box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15);
     }
+
+    /* Modal Cek & Koreksi Jawaban Manual */
+    .cm-modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.58);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 1060;
+        padding: 16px;
+    }
+    .cm-modal-card {
+        background: #ffffff;
+        border-radius: 16px;
+        width: 100%;
+        max-width: 880px;
+        max-height: 90vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25);
+    }
+    .cm-modal-head {
+        padding: 16px 22px;
+        border-bottom: 1px solid #e2e8f0;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        flex-shrink: 0;
+        background: #ffffff;
+    }
+    .cm-modal-body {
+        padding: 16px 22px;
+        overflow-y: auto;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+    .cm-modal-foot {
+        padding: 14px 22px;
+        border-top: 1px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        background: #f8fafc;
+        flex-shrink: 0;
+    }
+    .cm-q-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+        gap: 10px;
+    }
+    .cm-q-card {
+        border: 1.5px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 9px 10px;
+        background: #f8fafc;
+        transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .cm-q-card.is-ganda {
+        border-color: #f59e0b;
+        background: #fffbeb;
+        box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.15);
+    }
+    .cm-q-card.is-kosong {
+        border-color: #cbd5e1;
+        background: #f1f5f9;
+    }
+    .cm-opt-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 1.5px solid #cbd5e1;
+        background: #ffffff;
+        color: #334155;
+        font-size: 11.5px;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.12s ease;
+    }
+    .cm-opt-btn:hover {
+        border-color: #0052FF;
+        color: #0052FF;
+    }
+    .cm-opt-btn.selected {
+        background: #0052FF;
+        border-color: #0052FF;
+        color: #ffffff;
+    }
+    .cm-opt-btn.is-kunci-hint:not(.selected) {
+        border-style: dashed;
+        border-color: #10b981;
+    }
+    .cm-opt-clear {
+        width: 24px;
+        height: 28px;
+        border-radius: 6px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #94a3b8;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .cm-opt-clear:hover {
+        border-color: #ef4444;
+        color: #ef4444;
+        background: #fef2f2;
+    }
 </style>
+
+@php
+    $groupedUjians = ($ujians ?? collect())->groupBy(function ($u) {
+        $kelasLabel = $u->kelas?->nama_kelas ?? 'Tanpa Kelas';
+        $lembagaTag = $u->kelas?->lembaga?->singkatan ?: ($u->kelas?->jenjang ?: '');
+        return $lembagaTag !== '' ? "Kelas {$kelasLabel} ({$lembagaTag})" : "Kelas {$kelasLabel}";
+    });
+@endphp
 
 <div class="upload-container">
     @if(session('success'))
@@ -199,21 +535,74 @@
         </div>
     @endif
 
-    @if(isset($ujians) && $ujians->count() > 0)
-    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 18px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
-        <div style="display:flex; align-items:center; gap:10px;">
-            <label for="selectUjian" style="font-size:13px; font-weight:700; color:#334155; margin:0;">Pilih Ujian:</label>
-            <select id="selectUjian" class="form-control" style="font-size:13px; padding:6px 12px; border-radius:8px; border:1px solid #cbd5e1; min-width:280px;" onchange="window.location.href='{{ route('ujian.koreksi') }}?ujian_id=' + this.value">
-                @foreach($ujians as $u)
-                    <option value="{{ $u->id }}" {{ ($ujian && $ujian->id == $u->id) ? 'selected' : '' }}>
-                        {{ $u->nama_ujian }} ({{ $u->kelas?->nama_kelas ?? '-' }} - {{ $u->mapel?->mata_pelajaran ?? '-' }})
-                    </option>
-                @endforeach
-            </select>
+    {{-- LANGKAH 1: PILIH KELAS, MATA PELAJARAN & UJIAN --}}
+    @if(($allUjiansCount ?? ($ujians?->count() ?? 0)) > 0)
+    <div class="koreksi-step-card">
+        <div class="koreksi-step-head">
+            <div class="koreksi-step-title">
+                <span class="koreksi-step-badge">Langkah 1</span>
+                <div>
+                    <div style="font-size:14.5px; font-weight:800; color:#0f172a;">Pilih Kelas &amp; Mata Pelajaran yang Akan Dikoreksi</div>
+                    <div style="font-size:12px; color:#64748b;">Pastikan kelas dan mata pelajaran sesuai dengan tumpukan lembar LJK yang akan Anda unggah.</div>
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+                @if(!empty($filterKelasId) || !empty($filterMapelId))
+                    <a href="{{ route('ujian.koreksi') }}" style="font-size:12px; font-weight:700; color:#dc2626; text-decoration:none;">Reset Filter</a>
+                @endif
+                <span style="font-size:12px; color:#64748b;">Menampilkan <strong>{{ $ujians->count() }}</strong> dari {{ $allUjiansCount ?? $ujians->count() }} ujian</span>
+            </div>
         </div>
-        <div style="font-size:12px; color:#64748b;">
-            Total Ujian: <strong>{{ $ujians->count() }}</strong>
-        </div>
+
+        <form method="GET" action="{{ route('ujian.koreksi') }}" id="koreksiFilterForm">
+            <div class="koreksi-filter-grid">
+                <div>
+                    <label for="koreksiFilterKelas" class="koreksi-field-lbl">Filter Kelas</label>
+                    <select name="filter_kelas_id" id="koreksiFilterKelas" class="koreksi-select no-fi-select" onchange="onKoreksiFilterChanged()">
+                        <option value="">Semua Kelas</option>
+                        @foreach(($kelasOptions ?? collect()) as $kOpt)
+                            <option value="{{ $kOpt->id }}" {{ (int) ($filterKelasId ?? 0) === (int) $kOpt->id ? 'selected' : '' }}>
+                                Kelas {{ $kOpt->nama_kelas }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="koreksiFilterMapel" class="koreksi-field-lbl">Filter Mata Pelajaran</label>
+                    <select name="filter_mapel_id" id="koreksiFilterMapel" class="koreksi-select no-fi-select" onchange="onKoreksiFilterChanged()">
+                        <option value="">Semua Mapel</option>
+                        @foreach(($mapelOptions ?? collect()) as $mOpt)
+                            <option value="{{ $mOpt->id }}" {{ (int) ($filterMapelId ?? 0) === (int) $mOpt->id ? 'selected' : '' }}>
+                                {{ $mOpt->mata_pelajaran }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="selectUjian" class="koreksi-field-lbl">Pilih Ujian Aktif</label>
+                    <select name="ujian_id" id="selectUjian" class="koreksi-select no-fi-select" style="font-weight:700; border-color:#93c5fd; background:#f8fbff;" onchange="if(this.value) this.form.submit();">
+                        @forelse($groupedUjians as $groupLabel => $groupItems)
+                            <optgroup label="{{ $groupLabel }}">
+                                @foreach($groupItems as $u)
+                                    @php
+                                        $mLabel = $u->mapel?->mata_pelajaran ?? 'Mapel -';
+                                        $kLabel = $u->kelas?->nama_kelas ?? '-';
+                                        $sLabel = $u->ringkasan_soal . ($u->hasPg() ? " ({$u->jumlah_opsi} Opsi)" : '');
+                                    @endphp
+                                    <option value="{{ $u->id }}" {{ ($ujian && $ujian->id == $u->id) ? 'selected' : '' }}>
+                                        {{ $mLabel }} — {{ $u->nama_ujian }} [Kelas {{ $kLabel }} • {{ $sLabel }}]
+                                    </option>
+                                @endforeach
+                            </optgroup>
+                        @empty
+                            <option value="">Tidak ada ujian yang cocok dengan filter</option>
+                        @endforelse
+                    </select>
+                </div>
+            </div>
+        </form>
     </div>
     @endif
 
@@ -223,8 +612,8 @@
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
             <polyline points="14 2 14 8 20 8"></polyline>
         </svg>
-        <h3 style="font-size:16px; font-weight:700; color:#1e293b; margin:0 0 8px;">Belum Ada Ujian</h3>
-        <p style="font-size:13px; margin:0 auto 16px; max-width:400px;">Silakan buat ujian baru atau unggah soal terlebih dahulu sebelum melakukan koreksi scan LJK.</p>
+        <h3 style="font-size:16px; font-weight:700; color:#1e293b; margin:0 0 8px;">Belum Ada Ujian yang Dipilih</h3>
+        <p style="font-size:13px; margin:0 auto 16px; max-width:420px;">Silakan buat ujian baru, ubah filter kelas/mapel di atas, atau unggah soal terlebih dahulu sebelum melakukan koreksi scan LJK.</p>
         <a href="{{ route('ujian.soal') }}" class="btn btn-primary" style="font-size:13px; padding:8px 18px; border-radius:8px;">
             Ke Menu Soal Ujian
         </a>
@@ -240,30 +629,61 @@
         }
         $hasilsBySiswa = $hasilsBySiswa ?? collect();
         $essayDinilaiCount = $hasilsBySiswa->whereNotNull('nilai_essay')->count();
+        $activeMapelNama = $ujian->mapel?->mata_pelajaran ?? '-';
+        $activeKelasNama = $ujian->kelas?->nama_kelas ?? '-';
+        $activeSoalRingkas = $ujian->ringkasan_soal . ($ujian->hasPg() ? " ({$ujian->jumlah_opsi} Opsi)" : '');
     @endphp
-    <!-- Kartu Informasi Ujian -->
-    <div class="info-summary-card">
+
+    {{-- BANNER TARGET AKTIF (SANGAT JELAS AGAR TIDAK SALAH MAPEL) --}}
+    <div class="active-target-banner">
         <div>
-            <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px; flex-wrap:wrap;">
-                <h2 style="font-size:18px; font-weight:700; margin:0; color:#1e293b;">{{ $ujian->nama_ujian }}</h2>
-                <span class="badge" style="background:#eff6ff; color:#0052FF; font-weight:600; padding:2px 8px; border-radius:6px; font-size:11px;">{{ $ujian->kode_ujian }}</span>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span class="koreksi-step-badge" style="background:#1d4ed8; color:#ffffff;">Langkah 2 • Target Aktif</span>
+                <span style="font-size:12px; color:#475569; font-weight:600;">{{ $ujian->kode_ujian }}</span>
                 @if($ujian->hasEssay())
                     <span class="badge" style="background:#f5f3ff; color:#6d28d9; font-weight:700; padding:2px 8px; border-radius:6px; font-size:11px;">
                         Bobot PG {{ $weights['pg'] }}% &bull; Essay {{ $weights['essay'] }}%
                     </span>
                 @endif
             </div>
-            <div style="font-size:13px; color:#64748b; display:flex; gap:16px; flex-wrap:wrap;">
-                <span><strong>Mapel:</strong> {{ $ujian->mapel?->mata_pelajaran ?? '-' }}</span>
-                <span><strong>Kelas:</strong> {{ $ujian->kelas?->nama_kelas ?? '-' }}</span>
-                <span><strong>Guru:</strong> {{ $ujian->guru?->name ?? '-' }}</span>
-                <span><strong>Soal:</strong> {{ $ujian->ringkasan_soal }}@if($ujian->hasPg()) ({{ $ujian->jumlah_opsi }} Opsi)@endif</span>
+            <h2 style="font-size:18px; font-weight:800; margin:6px 0 2px; color:#0f172a;">{{ $ujian->nama_ujian }}</h2>
+            <div class="active-target-pills">
+                <span class="target-pill target-pill-mapel">Mapel: {{ $activeMapelNama }}</span>
+                <span class="target-pill target-pill-kelas">Kelas {{ $activeKelasNama }}</span>
+                <span class="target-pill target-pill-soal">{{ $activeSoalRingkas }}</span>
+                <span class="target-pill target-pill-guard" title="Jika file scan LJK yang diunggah milik mapel/ujian lain, sistem otomatis berhenti dan menawarkan pindah ke ujian yang benar.">
+                    🛡️ Verifikasi Mapel Otomatis Aktif
+                </span>
+            </div>
+            <div style="font-size:12px; color:#475569; margin-top:6px;">
+                Guru Pengampu: <strong>{{ $ujian->guru?->name ?? '-' }}</strong>
             </div>
         </div>
-        <div>
-            <span style="font-size:12px; color:#64748b;">Sudah Dikoreksi:</span>
-            <div style="font-size:20px; font-weight:800; color:#0052FF; text-align:right;">
-                {{ $ujian->hasils_count ?? 0 }} <span style="font-size:13px; font-weight:500; color:#64748b;">Siswa</span>
+        <div style="text-align:right; background:#ffffff; border:1px solid #bfdbfe; border-radius:12px; padding:10px 16px; min-width:130px;">
+            <span style="font-size:11.5px; color:#64748b; font-weight:600;">Sudah Dikoreksi</span>
+            <div style="font-size:22px; font-weight:800; color:#0052FF; line-height:1.2; margin-top:2px;">
+                <span id="headerSudahDikoreksi">{{ $ujian->hasils_count ?? 0 }}</span>
+                <span style="font-size:12.5px; font-weight:500; color:#64748b;">Siswa</span>
+            </div>
+        </div>
+    </div>
+
+    {{-- Banner Peringatan Salah Mapel (muncul otomatis jika user mengunggah LJK ujian lain) --}}
+    <div id="mismatchInlineBanner" class="mismatch-inline-banner">
+        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap;">
+            <div style="flex:1; min-width:240px;">
+                <div style="font-size:14.5px; font-weight:800; color:#92400e; margin-bottom:4px;">
+                    ⚠️ Berkas LJK Tidak Cocok dengan Mata Pelajaran Aktif!
+                </div>
+                <div id="mismatchInlineText" style="font-size:13px; line-height:1.5; color:#78350f;"></div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <a id="mismatchSwitchBtn" href="#" class="btn btn-primary" style="font-size:13px; padding:8px 16px; border-radius:8px; font-weight:700; text-decoration:none;">
+                    Pindah ke Ujian yang Benar &rarr;
+                </a>
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('mismatchInlineBanner').style.display='none'" style="font-size:12.5px; padding:8px 12px; border-radius:8px;">
+                    Tutup
+                </button>
             </div>
         </div>
     </div>
@@ -294,9 +714,14 @@
     <!-- Dropzone Area -->
     <div class="dropzone-box" id="dropzoneBox" onclick="document.getElementById('fileInput').click()">
         <input type="file" id="fileInput" name="file_scan" accept=".pdf,.jpg,.jpeg,.png,.webp" multiple style="display:none;" onchange="handleFileSelected(this.files)">
-        
+
+        <div class="dropzone-target-chip">
+            <span>Mengoreksi untuk:</span>
+            <span>{{ $activeMapelNama }} &bull; Kelas {{ $activeKelasNama }} &bull; {{ $activeSoalRingkas }}</span>
+        </div>
+
         <div class="dropzone-icon-circle">
-            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                 <polyline points="17 8 12 3 7 8"></polyline>
                 <line x1="12" y1="3" x2="12" y2="15"></line>
@@ -304,14 +729,14 @@
         </div>
 
         <h3 style="font-size:16px; font-weight:700; color:#1e293b; margin:0 0 6px;">
-            Pilih atau Tarik File Hasil Scan ke Sini
+            Pilih atau Tarik File Hasil Scan LJK {{ $activeMapelNama }} ke Sini
         </h3>
-        <p style="font-size:13px; color:#64748b; margin:0 auto 16px; max-width:520px;">
-            Dukung 1 file <strong>PDF multi-halaman</strong> (satu tumpuk lembar jawab satu kelas) atau beberapa gambar <strong>JPG/PNG</strong> sekaligus. Halaman akan dikonversi &amp; dikompresi otomatis per lembar sebelum dikirim.
+        <p style="font-size:13px; color:#64748b; margin:0 auto 16px; max-width:560px;">
+            Mendukung <strong>PDF multi-halaman</strong> (baik ukuran asli maupun hasil kompresi kecil) serta gambar <strong>JPG/PNG</strong>. Setiap halaman dirender beresolusi tinggi secara lokal, dicek kecocokan mapelnya, lalu dikoreksi satu per satu.
         </p>
 
         <button type="button" class="btn btn-primary" style="padding:9px 22px; font-size:13px; border-radius:8px; pointer-events:none;">
-            Pilih Berkas LJK
+            Pilih Berkas LJK ({{ $activeMapelNama }})
         </button>
     </div>
 
@@ -320,7 +745,7 @@
         <div style="display:flex; justify-content:space-between; align-items:center;">
             <div>
                 <strong style="font-size:15px; color:#1e293b;" id="progressTitle">Mengunggah file scan...</strong>
-                <div style="font-size:13px; color:#64748b;" id="progressSubtitle">Mohon tunggu, berkas sedang dikirim ke server.</div>
+                <div style="font-size:13px; color:#64748b;" id="progressSubtitle">Mohon tunggu, berkas sedang diproses.</div>
             </div>
             <span style="font-size:16px; font-weight:700; color:#0052FF;" id="progressPercent">0%</span>
         </div>
@@ -340,20 +765,20 @@
 
     <!-- Results Card -->
     <div class="result-card" id="resultCard">
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:12px;">
             <div style="display:flex; align-items:center; gap:10px;">
-                <div style="width:38px; height:38px; border-radius:50%; background:#ecfdf5; color:#059669; display:flex; align-items:center; justify-content:center;">
+                <div style="width:38px; height:38px; border-radius:50%; background:#ecfdf5; color:#059669; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
                         <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
                 </div>
                 <div>
-                    <h3 style="font-size:16px; font-weight:700; margin:0; color:#1e293b;">Koreksi Selesai!</h3>
+                    <h3 style="font-size:16px; font-weight:700; margin:0; color:#1e293b;">Koreksi Selesai &mdash; {{ $activeMapelNama }} (Kelas {{ $activeKelasNama }})</h3>
                     <p style="font-size:13px; color:#64748b; margin:2px 0 0;" id="resultSummaryText">Hasil pemindaian berhasil diproses.</p>
                 </div>
             </div>
 
-            <div style="display:flex; gap:8px;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="btn btn-secondary" onclick="resetUploadForm()" style="font-size:13px; padding:7px 14px; border-radius:8px;">
                     Unggah Lagi
                 </button>
@@ -363,18 +788,32 @@
             </div>
         </div>
 
-        <div class="table-card" style="margin-top:16px;">
+        <div id="manualCheckCallout" class="manual-check-callout">
+            <strong>Apa arti status "Perlu Cek Manual"?</strong> Artinya pada lembar tersebut terdeteksi <strong>jawaban ganda</strong> (misal dua bulatan dihitamkan atau bekas hapusan kurang bersih) atau <strong>nama siswa belum terbaca</strong>. Klik tombol <strong>Cek &amp; Edit Jawaban</strong> pada baris terkait untuk memilih jawaban yang benar langsung di sini tanpa perlu pindah halaman.
+        </div>
+
+        <div class="result-filter-bar">
+            <div class="result-filter-pills">
+                <button type="button" id="rfAll" class="rf-pill active" onclick="setResultFilter('all')">Semua (<span id="rfCountAll">0</span>)</button>
+                <button type="button" id="rfManual" class="rf-pill rf-warn" onclick="setResultFilter('perlu_cek_manual')">Perlu Cek Manual (<span id="rfCountManual">0</span>)</button>
+                <button type="button" id="rfValid" class="rf-pill" onclick="setResultFilter('valid')">Valid (<span id="rfCountValid">0</span>)</button>
+            </div>
+            <input type="text" id="resultSearchInput" class="koreksi-select" style="width:230px; padding:6px 11px; font-size:12.5px;" placeholder="Cari nama siswa atau halaman..." oninput="renderScanResultRows()">
+        </div>
+
+        <div class="table-card no-fi-enhance" style="margin-top:8px;">
             <div class="table-wrapper">
-                <table class="modern-table">
+                <table id="resultTable" class="modern-table no-filament-table" data-no-filament-table="true">
                     <thead>
                         <tr>
-                            <th style="width:65px; text-align:center;">Hal</th>
-                            <th>Nama Siswa</th>
-                            <th style="width:85px; text-align:center;">Benar</th>
-                            <th style="width:85px; text-align:center;">Salah</th>
-                            <th style="width:85px; text-align:center;">Kosong</th>
-                            <th style="width:100px; text-align:center;">Nilai</th>
-                            <th style="width:160px; text-align:center;">Status Scan</th>
+                            <th style="width:62px; text-align:center;">Hal</th>
+                            <th>Nama Siswa &amp; Catatan Scan</th>
+                            <th style="width:72px; text-align:center;">Benar</th>
+                            <th style="width:72px; text-align:center;">Salah</th>
+                            <th style="width:74px; text-align:center;">Kosong</th>
+                            <th style="width:82px; text-align:center;">Nilai</th>
+                            <th style="width:140px; text-align:center;">Status Scan</th>
+                            <th style="width:160px; text-align:center;">Aksi Cek Manual</th>
                         </tr>
                     </thead>
                     <tbody id="resultTableBody">
@@ -397,15 +836,15 @@
         </h4>
         <div class="guide-step">
             <span class="guide-step-num">1</span>
-            <div><strong>Pastikan 4 Kotak Sudut (Fiducial Markers) Terlihat Jelas:</strong> 4 kotak hitam di pojok lembar A4 digunakan untuk kalibrasi kemiringan dan sudut kertas secara otomatis. Jangan sampai terpotong saat scan.</div>
+            <div><strong>Pastikan Kelas &amp; Mata Pelajaran Sudah Sesuai:</strong> Sistem membaca QR/Barcode pada lembar LJK dan otomatis mencegah pemindaian jika berkas yang diunggah berasal dari ujian/mapel lain.</div>
         </div>
         <div class="guide-step">
             <span class="guide-step-num">2</span>
-            <div><strong>Resolusi Scanner Disarankan 150 – 300 DPI:</strong> Menggunakan mode Grayscale atau Warna standar dokumen. File PDF multi-halaman dari Automatic Document Feeder (ADF) sangat disarankan.</div>
+            <div><strong>4 Kotak Sudut (Fiducial Markers) Terlihat Jelas:</strong> Jangan sampai terpotong saat scan. File PDF hasil kompresi tetap didukung dengan kalibrasi adaptif &amp; mikro-penyelarasan otomatis.</div>
         </div>
         <div class="guide-step">
             <span class="guide-step-num">3</span>
-            <div><strong>Pensil / Pulpen Hitam Pekat:</strong> Siswa disarankan mengisi bulatan penuh menggunakan pensil 2B atau pulpen bertinta gelap.</div>
+            <div><strong>Tindaklanjuti Status "Perlu Cek Manual":</strong> Klik tombol <strong>Cek &amp; Edit Jawaban</strong> pada baris kuning untuk memperbaiki nomor yang terdeteksi ganda atau kosong, lalu simpan agar status otomatis menjadi <strong>Valid</strong>.</div>
         </div>
     </div>
     </div><!-- /#panelOmr -->
@@ -534,7 +973,55 @@
         </div>
     </div>
     @endif
+    @endif
 </div>
+
+{{-- MODAL CEK & KOREKSI MANUAL JAWABAN PG LANGSUNG DI HALAMAN KOREKSI --}}
+@if($ujian && $ujian->hasPg())
+<div id="modalCekManual" class="cm-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cmModalTitle">
+    <div class="cm-modal-card">
+        <div class="cm-modal-head">
+            <div>
+                <h3 id="cmModalTitle" style="font-size:16px; font-weight:800; margin:0; color:#0f172a;">Cek &amp; Koreksi Manual Jawaban</h3>
+                <div id="cmModalSubtitle" style="font-size:12.5px; color:#64748b; margin-top:3px;">Memeriksa jawaban siswa</div>
+            </div>
+            <button type="button" onclick="closeCekManualModal()" style="border:none; background:#f1f5f9; width:32px; height:32px; border-radius:8px; font-size:20px; line-height:1; cursor:pointer; color:#64748b;">&times;</button>
+        </div>
+
+        <div class="cm-modal-body">
+            <div id="cmNoteBox" style="background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:10px 14px; font-size:12.5px; color:#92400e; margin-bottom:14px; line-height:1.5;"></div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+                <div class="result-filter-pills">
+                    <button type="button" id="cmFilterAll" class="rf-pill active" onclick="setModalQuestionFilter('all')">Semua Nomor ({{ $ujian->jumlah_soal }})</button>
+                    <button type="button" id="cmFilterIssue" class="rf-pill rf-warn" onclick="setModalQuestionFilter('issue')">Hanya Ganda / Bermasalah (<span id="cmIssueCount">0</span>)</button>
+                    <button type="button" id="cmFilterKosong" class="rf-pill" onclick="setModalQuestionFilter('kosong')">Kosong (<span id="cmKosongCount">0</span>)</button>
+                </div>
+                <div style="font-size:11.5px; color:#64748b;">
+                    Lingkaran garis putus-putus hijau = Kunci Jawaban &bull; Klik <strong>&times;</strong> untuk mengosongkan
+                </div>
+            </div>
+
+            <div id="cmQuestionGrid" class="cm-q-grid"></div>
+        </div>
+
+        <div class="cm-modal-foot">
+            <div id="cmLiveScore" style="font-size:13px; color:#334155; font-weight:600;">
+                Benar: <strong style="color:#059669;" id="cmPrevBenar">0</strong> &bull;
+                Salah: <strong style="color:#dc2626;" id="cmPrevSalah">0</strong> &bull;
+                Kosong: <strong style="color:#64748b;" id="cmPrevKosong">0</strong> &bull;
+                Nilai PG: <strong style="color:#0052FF; font-size:15px;" id="cmPrevNilai">0</strong>
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button type="button" class="btn btn-secondary" onclick="closeCekManualModal()" style="font-size:13px; padding:8px 16px; border-radius:8px;">Batal</button>
+                <button type="button" id="cmSaveBtn" class="btn btn-primary" onclick="saveCekManualModal()" style="font-size:13px; padding:8px 18px; border-radius:8px; font-weight:700;">
+                    Simpan &amp; Tandai Valid
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
 
 <style>
 @keyframes spin {
@@ -554,6 +1041,16 @@
         onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/@undecaf/barcode-detector-polyfill@0.9.21/dist/index.js'"></script>
 
 <script>
+    function onKoreksiFilterChanged() {
+        const form = document.getElementById('koreksiFilterForm');
+        const sel = document.getElementById('selectUjian');
+        if (sel) sel.value = '';
+        if (form) form.submit();
+    }
+</script>
+
+@if($ujian)
+<script>
     const dropzone = document.getElementById('dropzoneBox');
     const fileInput = document.getElementById('fileInput');
     const progressCard = document.getElementById('progressCard');
@@ -566,11 +1063,32 @@
     const resultTableBody = document.getElementById('resultTableBody');
     const resultSummaryText = document.getElementById('resultSummaryText');
 
+    const ACTIVE_UJIAN_ID = {{ (int) $ujian->id }};
+    const ACTIVE_UJIAN_KODE = @json($ujian->kode_ujian);
+    const ACTIVE_UJIAN_MAPEL = @json($activeMapelNama);
+    const ACTIVE_UJIAN_KELAS = @json($activeKelasNama);
+    const ACTIVE_UJIAN_SOAL = @json($activeSoalRingkas);
+    const JUMLAH_SOAL_PG = {{ (int) $ujian->jumlah_soal }};
+    const JUMLAH_OPSI_PG = {{ (int) $ujian->jumlah_opsi }};
+    const OPSI_LETTERS = JUMLAH_OPSI_PG >= 5 ? ['A', 'B', 'C', 'D', 'E'] : ['A', 'B', 'C', 'D'];
+    const KUNCI_MAP = @json($kunciMap ?? []);
+    const BOBOT_MAP = @json($bobotMap ?? []);
+    const BOBOT_BENAR_DEFAULT = {{ (float) ($ujian->bobot_benar ?? 1.0) }};
+    const UJIAN_LOOKUP = @json($ujianLookup ?? []);
+
     const PROCESS_SCAN_URL = '{{ route('ujian.process-scan', $ujian->id) }}';
     const ASSIGN_SISWA_URL = '{{ route('ujian.assign-hasil-siswa', $ujian->id) }}';
+    const UPDATE_MANUAL_URL_PATTERN = '{{ route('ujian.update-hasil-manual', [$ujian->id, ':hasil_id']) }}';
     const SISWAS_KELAS = @json($siswasKelas ?? []);
     const CSRF_TOKEN = '{{ csrf_token() }}';
     const PDF_WORKER_URL = '{{ asset('js/vendor/pdfjs/pdf.worker.min.js') }}';
+
+    // State hasil scan untuk pembaruan real-time & modal cek manual
+    let scanResultsList = [];
+    let activeResultFilter = 'all';
+    let modalEditingHalaman = null;
+    let modalDraftAnswers = {};
+    let modalQuestionFilter = 'all';
 
     if (typeof window.BarcodeDetector === 'undefined' && typeof barcodeDetectorPolyfill !== 'undefined') {
         window.BarcodeDetector = barcodeDetectorPolyfill.BarcodeDetectorPolyfill;
@@ -608,6 +1126,15 @@
         }
     });
 
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     function updateProgress(pct, title, subtitle, step) {
         const safePct = Math.max(0, Math.min(100, Math.round(pct)));
         progressBarFill.style.width = safePct + '%';
@@ -618,11 +1145,152 @@
     }
 
     /**
-     * Ekspor canvas menjadi JPEG Blob dengan batas aman < 1.4 MB agar tidak pernah ditolak batas upload PHP server
+     * Cek cepat apakah payload QR/Barcode yang terbaca di browser milik ujian/mapel lain
+     */
+    function detectClientSideExamMismatch(qrPayload) {
+        if (!qrPayload || typeof qrPayload !== 'string') return null;
+        const trimmed = qrPayload.trim();
+        let detectedId = null;
+        let detectedKode = null;
+
+        try {
+            const parsed = JSON.parse(trimmed);
+            if (parsed && parsed.u) detectedId = Number(parsed.u);
+            if (parsed && parsed.k) detectedKode = String(parsed.k).trim();
+        } catch (e) {}
+
+        if (!detectedId) {
+            const m = trimmed.match(/^LJK-(\d+)-(\d{1,6})$/i);
+            if (m) detectedId = Number(m[1]);
+        }
+
+        if (detectedId && detectedId !== ACTIVE_UJIAN_ID) {
+            const info = UJIAN_LOOKUP[String(detectedId)];
+            if (info) {
+                return {
+                    detected_ujian_id: info.id,
+                    detected_ujian_nama: info.nama,
+                    detected_ujian_mapel: info.mapel,
+                    detected_ujian_kelas: info.kelas,
+                    detected_ujian_soal: info.soal,
+                    detected_ujian_url: info.url,
+                    expected_ujian_mapel: ACTIVE_UJIAN_MAPEL,
+                    expected_ujian_kelas: ACTIVE_UJIAN_KELAS,
+                    expected_ujian_soal: ACTIVE_UJIAN_SOAL,
+                };
+            }
+        }
+
+        if (detectedKode && detectedKode.toUpperCase() !== String(ACTIVE_UJIAN_KODE || '').toUpperCase()) {
+            const matchByKode = Object.values(UJIAN_LOOKUP).find(
+                u => String(u.kode || '').toUpperCase() === detectedKode.toUpperCase()
+            );
+            if (matchByKode && Number(matchByKode.id) !== ACTIVE_UJIAN_ID) {
+                return {
+                    detected_ujian_id: matchByKode.id,
+                    detected_ujian_nama: matchByKode.nama,
+                    detected_ujian_mapel: matchByKode.mapel,
+                    detected_ujian_kelas: matchByKode.kelas,
+                    detected_ujian_soal: matchByKode.soal,
+                    detected_ujian_url: matchByKode.url,
+                    expected_ujian_mapel: ACTIVE_UJIAN_MAPEL,
+                    expected_ujian_kelas: ACTIVE_UJIAN_KELAS,
+                    expected_ujian_soal: ACTIVE_UJIAN_SOAL,
+                };
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Tampilkan peringatan tegas salah mata pelajaran + tombol 1-klik pindah ke ujian yang benar
+     */
+    function showExamMismatchDialog(info) {
+        progressCard.style.display = 'none';
+        dropzone.style.display = 'block';
+        fileInput.value = '';
+
+        const detMapel = info.detected_ujian_mapel || '-';
+        const detKelas = info.detected_ujian_kelas || '-';
+        const detSoal = info.detected_ujian_soal || '';
+        const detNama = info.detected_ujian_nama || detMapel;
+        const expMapel = info.expected_ujian_mapel || ACTIVE_UJIAN_MAPEL;
+        const expKelas = info.expected_ujian_kelas || ACTIVE_UJIAN_KELAS;
+        const expSoal = info.expected_ujian_soal || ACTIVE_UJIAN_SOAL;
+        const switchUrl = info.detected_ujian_url || '';
+
+        // Tampilkan juga banner inline persisten di atas dropzone
+        const banner = document.getElementById('mismatchInlineBanner');
+        const bannerText = document.getElementById('mismatchInlineText');
+        const switchBtn = document.getElementById('mismatchSwitchBtn');
+        if (banner && bannerText) {
+            bannerText.innerHTML =
+                `LJK yang Anda unggah terdeteksi milik <strong>${escapeHtml(detMapel)} (Kelas ${escapeHtml(detKelas)}${detSoal ? ' • ' + escapeHtml(detSoal) : ''})</strong>, ` +
+                `sedangkan ujian yang sedang aktif adalah <strong>${escapeHtml(expMapel)} (Kelas ${escapeHtml(expKelas)} • ${escapeHtml(expSoal)})</strong>. ` +
+                `Pemindaian dihentikan otomatis agar tidak merusak nilai mata pelajaran yang salah.`;
+            if (switchBtn && switchUrl) {
+                switchBtn.href = switchUrl;
+                switchBtn.textContent = `Pindah ke ${detMapel} (Kelas ${detKelas}) →`;
+                switchBtn.style.display = 'inline-flex';
+            } else if (switchBtn) {
+                switchBtn.style.display = 'none';
+            }
+            banner.style.display = 'block';
+        }
+
+        if (window.Swal) {
+            Swal.fire({
+                toast: false,
+                position: 'center',
+                icon: 'warning',
+                title: 'Mata Pelajaran LJK Tidak Cocok!',
+                html: `
+                    <div style="text-align:left; font-size:13.5px; line-height:1.55; color:#334155;">
+                        <div style="background:#eff6ff; border:1px solid #93c5fd; border-radius:10px; padding:10px 12px; margin-bottom:10px;">
+                            <div style="font-size:11px; font-weight:800; color:#1d4ed8; text-transform:uppercase;">LJK yang Anda Unggah:</div>
+                            <div style="font-weight:800; color:#0f172a; font-size:14.5px;">${escapeHtml(detMapel)} &bull; Kelas ${escapeHtml(detKelas)}</div>
+                            <div style="font-size:12px; color:#475569;">${escapeHtml(detNama)}${detSoal ? ' • ' + escapeHtml(detSoal) : ''}</div>
+                        </div>
+                        <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:10px 12px; margin-bottom:10px;">
+                            <div style="font-size:11px; font-weight:800; color:#b91c1c; text-transform:uppercase;">Ujian yang Sedang Dipilih Sekarang:</div>
+                            <div style="font-weight:800; color:#0f172a; font-size:14px;">${escapeHtml(expMapel)} &bull; Kelas ${escapeHtml(expKelas)}</div>
+                            <div style="font-size:12px; color:#475569;">${escapeHtml(expSoal)}</div>
+                        </div>
+                        <div style="font-size:12.5px; color:#64748b;">
+                            Pemindaian dihentikan otomatis dan <strong>nilai tidak disimpan</strong> agar tidak menimpa mata pelajaran yang salah.
+                        </div>
+                    </div>
+                `,
+                showCancelButton: true,
+                confirmButtonText: switchUrl ? `Pindah ke ${detMapel} (${detKelas})` : 'Mengerti',
+                cancelButtonText: 'Tutup',
+                confirmButtonColor: '#0052FF',
+                cancelButtonColor: '#64748b',
+                timer: undefined,
+                showConfirmButton: true,
+            }).then((res) => {
+                if (res.isConfirmed && switchUrl) {
+                    window.location.href = switchUrl;
+                }
+            });
+        } else {
+            const go = confirm(
+                `Salah Mata Pelajaran!\n\nLJK yang diunggah: ${detMapel} (Kelas ${detKelas})\nUjian aktif: ${expMapel} (Kelas ${expKelas})\n\nPindah ke halaman koreksi ${detMapel} sekarang?`
+            );
+            if (go && switchUrl) {
+                window.location.href = switchUrl;
+            }
+        }
+    }
+
+    /**
+     * Ekspor canvas menjadi JPEG berkualitas tinggi dengan batas aman < 1.65 MB
+     * (menjaga ketajaman bulatan & mencegah double-compression blur pada PDF hasil kompresi)
      */
     function canvasToSafeJpegBlob(canvas) {
         return new Promise((resolve, reject) => {
-            const qualities = [0.85, 0.72, 0.58];
+            const qualities = [0.92, 0.86, 0.78];
             let idx = 0;
 
             function tryNext() {
@@ -631,7 +1299,7 @@
                         reject(new Error('Gagal mengonversi halaman ke gambar JPEG.'));
                         return;
                     }
-                    if (blob.size <= 1400 * 1024 || idx >= qualities.length - 1) {
+                    if (blob.size <= 1650 * 1024 || idx >= qualities.length - 1) {
                         resolve(blob);
                     } else {
                         idx++;
@@ -645,7 +1313,96 @@
     }
 
     /**
-     * Dekode QR Code identitas siswa langsung di browser menggunakan jsQR / ZBar / BarcodeDetector
+     * Tingkatkan kontras grayscale untuk membantu pembacaan QR/Barcode pada PDF hasil kompresi kecil
+     */
+    function stretchContrastImageData(imgData, binarize) {
+        const src = imgData.data;
+        const len = src.length;
+        const out = new ImageData(imgData.width, imgData.height);
+        const dst = out.data;
+        const hist = new Uint32Array(256);
+        const totalPx = len / 4;
+
+        for (let i = 0; i < len; i += 4) {
+            const g = Math.round(0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2]);
+            hist[g]++;
+        }
+
+        let acc = 0;
+        let lo = 0;
+        let hi = 255;
+        const pLoTarget = totalPx * 0.03;
+        const pHiTarget = totalPx * 0.94;
+        for (let v = 0; v < 256; v++) {
+            acc += hist[v];
+            if (acc >= pLoTarget) { lo = v; break; }
+        }
+        acc = 0;
+        for (let v = 0; v < 256; v++) {
+            acc += hist[v];
+            if (acc >= pHiTarget) { hi = v; break; }
+        }
+        const span = Math.max(20, hi - lo);
+        const mid = lo + span * 0.54;
+
+        for (let i = 0; i < len; i += 4) {
+            const g = 0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2];
+            let val;
+            if (binarize) {
+                val = g < mid ? 0 : 255;
+            } else {
+                val = Math.max(0, Math.min(255, Math.round(((g - lo) / span) * 255)));
+            }
+            dst[i] = val;
+            dst[i + 1] = val;
+            dst[i + 2] = val;
+            dst[i + 3] = 255;
+        }
+        return out;
+    }
+
+    async function tryDecodeImageData(imgData, canvasEl) {
+        const tw = imgData.width;
+        const th = imgData.height;
+
+        if (typeof window.jsQR === 'function') {
+            try {
+                const qrResult = window.jsQR(imgData.data, tw, th, { inversionAttempts: 'attemptBoth' });
+                if (qrResult && qrResult.data && qrResult.data.trim().length > 0) {
+                    return qrResult.data.trim();
+                }
+            } catch (e) {}
+        }
+
+        if (typeof zbarWasm !== 'undefined' && typeof zbarWasm.scanImageData === 'function') {
+            try {
+                const symbols = await zbarWasm.scanImageData(imgData);
+                if (symbols && symbols.length > 0) {
+                    for (const sym of symbols) {
+                        const val = sym.decode ? sym.decode() : '';
+                        if (val && val.trim().length > 0) {
+                            return val.trim();
+                        }
+                    }
+                }
+            } catch (e) {}
+        }
+
+        if (qrDetectorInstance && canvasEl) {
+            try {
+                const codes = await qrDetectorInstance.detect(canvasEl);
+                if (codes && codes.length > 0 && codes[0].rawValue) {
+                    return String(codes[0].rawValue).trim();
+                }
+            } catch (e) {}
+        }
+
+        return null;
+    }
+
+    /**
+     * Dekode QR Code / Barcode identitas siswa langsung di browser menggunakan jsQR / ZBar / BarcodeDetector
+     * dengan fallback contrast-stretch & upscale khusus untuk PDF hasil kompresi kecil
      */
     async function decodeQrFromCanvas(sourceCanvas) {
         const w = sourceCanvas.width;
@@ -660,10 +1417,9 @@
             }
         }
 
-        // Daftar area pencarian QR Code (prioritas pojok kanan atas LJK: x: 55%-95%, y: 2%-30%)
         const regions = [
-            { x: Math.floor(w * 0.55), y: Math.floor(h * 0.02), w: Math.ceil(w * 0.40), h: Math.ceil(h * 0.28) },
-            { x: Math.floor(w * 0.50), y: 0, w: Math.ceil(w * 0.50), h: Math.ceil(h * 0.35) },
+            { x: Math.floor(w * 0.55), y: Math.floor(h * 0.02), w: Math.ceil(w * 0.43), h: Math.ceil(h * 0.30) },
+            { x: Math.floor(w * 0.48), y: 0, w: Math.ceil(w * 0.52), h: Math.ceil(h * 0.36) },
             { x: 0, y: 0, w: w, h: Math.ceil(h * 0.45) },
             { x: 0, y: 0, w: w, h: h },
         ];
@@ -671,11 +1427,11 @@
         const cropCanvas = document.createElement('canvas');
         const cropCtx = cropCanvas.getContext('2d', { willReadFrequently: true });
 
+        // Pass 1: Pembacaan normal cepat
         for (const reg of regions) {
             if (reg.w < 40 || reg.h < 40) continue;
 
-            // Skala area crop agar optimal untuk pembacaan QR
-            const maxDim = 900;
+            const maxDim = 1100;
             const scale = Math.min(1, maxDim / Math.max(reg.w, reg.h));
             const tw = Math.max(40, Math.round(reg.w * scale));
             const th = Math.max(40, Math.round(reg.h * scale));
@@ -685,39 +1441,28 @@
             cropCtx.drawImage(sourceCanvas, reg.x, reg.y, reg.w, reg.h, 0, 0, tw, th);
             const imgData = cropCtx.getImageData(0, 0, tw, th);
 
-            // 1. Coba jsQR (Pure JS, paling andal dan sinkron)
-            if (typeof window.jsQR === 'function') {
-                try {
-                    const qrResult = window.jsQR(imgData.data, tw, th, { inversionAttempts: 'attemptBoth' });
-                    if (qrResult && qrResult.data && qrResult.data.trim().length > 0) {
-                        return qrResult.data.trim();
-                    }
-                } catch (e) {}
-            }
+            const found = await tryDecodeImageData(imgData, cropCanvas);
+            if (found) return found;
+        }
 
-            // 2. Coba ZBar WebAssembly
-            if (typeof zbarWasm !== 'undefined' && typeof zbarWasm.scanImageData === 'function') {
-                try {
-                    const symbols = await zbarWasm.scanImageData(imgData);
-                    if (symbols && symbols.length > 0) {
-                        for (const sym of symbols) {
-                            const val = sym.decode ? sym.decode() : '';
-                            if (val && val.trim().length > 0) {
-                                return val.trim();
-                            }
-                        }
-                    }
-                } catch (e) {}
-            }
+        // Pass 2: Upscale + peningkatan kontras & binerisasi area QR/Barcode kanan atas (khusus PDF terkompresi buram)
+        const qrReg = regions[0];
+        if (qrReg.w >= 40 && qrReg.h >= 40) {
+            const upScale = Math.min(2.0, 1200 / Math.max(qrReg.w, qrReg.h));
+            const tw = Math.max(80, Math.round(qrReg.w * Math.max(1.35, upScale)));
+            const th = Math.max(80, Math.round(qrReg.h * Math.max(1.35, upScale)));
 
-            // 3. Coba Native / Polyfill BarcodeDetector
-            if (qrDetectorInstance) {
-                try {
-                    const codes = await qrDetectorInstance.detect(cropCanvas);
-                    if (codes && codes.length > 0 && codes[0].rawValue) {
-                        return String(codes[0].rawValue).trim();
-                    }
-                } catch (e) {}
+            cropCanvas.width = tw;
+            cropCanvas.height = th;
+            cropCtx.imageSmoothingEnabled = true;
+            cropCtx.drawImage(sourceCanvas, qrReg.x, qrReg.y, qrReg.w, qrReg.h, 0, 0, tw, th);
+            const rawImg = cropCtx.getImageData(0, 0, tw, th);
+
+            for (const binMode of [false, true]) {
+                const enhanced = stretchContrastImageData(rawImg, binMode);
+                cropCtx.putImageData(enhanced, 0, 0);
+                const found = await tryDecodeImageData(enhanced, cropCanvas);
+                if (found) return found;
             }
         }
 
@@ -725,7 +1470,7 @@
     }
 
     /**
-     * Render file gambar (JPG/PNG/WebP) ke canvas dengan ukuran optimal (~1450px max lebar)
+     * Render file gambar (JPG/PNG/WebP) ke canvas dengan ukuran optimal (~1800px max lebar)
      */
     function loadImageFileToCanvas(file) {
         return new Promise((resolve, reject) => {
@@ -733,7 +1478,7 @@
             const img = new Image();
             img.onload = () => {
                 URL.revokeObjectURL(url);
-                const maxW = 1450;
+                const maxW = 1800;
                 const scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
                 const canvas = document.createElement('canvas');
                 canvas.width = Math.round(img.naturalWidth * scale);
@@ -753,7 +1498,7 @@
     }
 
     /**
-     * Kirim satu halaman JPEG terkompresi (+ QR payload jika terbaca) ke server untuk dikoreksi OMR
+     * Kirim satu halaman JPEG (+ QR payload jika terbaca) ke server untuk dikoreksi OMR
      */
     async function uploadSinglePageToServer(blob, filename, pageNumber, qrPayload) {
         const formData = new FormData();
@@ -809,59 +1554,78 @@
         const renderCanvas = document.createElement('canvas');
         const renderCtx = renderCanvas.getContext('2d', { willReadFrequently: true });
 
-        for (let p = 1; p <= numPages; p++) {
-            const globalPage = pageOffset + p;
-            const basePct = ((p - 1) / numPages) * 100;
+        try {
+            for (let p = 1; p <= numPages; p++) {
+                const globalPage = pageOffset + p;
+                const basePct = ((p - 1) / numPages) * 100;
 
-            updateProgress(
-                Math.max(5, basePct + (25 / numPages)),
-                `Memproses Halaman ${p} dari ${numPages}...`,
-                `Berkas: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`,
-                `Merender gambar LJK & membaca QR Code siswa halaman #${p}...`
-            );
+                updateProgress(
+                    Math.max(5, basePct + (25 / numPages)),
+                    `Memproses Halaman ${p} dari ${numPages}...`,
+                    `Berkas: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`,
+                    `Merender gambar LJK resolusi tinggi & membaca QR/Barcode halaman #${p}...`
+                );
 
-            const page = await pdfDoc.getPage(p);
-            const unscaledViewport = page.getViewport({ scale: 1.0 });
-            // Target lebar ~1400px (setara ~170 DPI A4) — sangat tajam untuk OMR & QR, ukuran file ringan
-            const targetWidth = 1400;
-            const scale = Math.min(2.5, Math.max(1.2, targetWidth / unscaledViewport.width));
-            const viewport = page.getViewport({ scale });
+                const page = await pdfDoc.getPage(p);
+                const unscaledViewport = page.getViewport({ scale: 1.0 });
+                // Target lebar ~1800px (~215 DPI A4) agar PDF kompresi kecil (6 MB) maupun asli (80 MB) tetap tajam
+                const targetWidth = 1800;
+                const scale = Math.min(3.0, Math.max(1.4, targetWidth / unscaledViewport.width));
+                const viewport = page.getViewport({ scale });
 
-            renderCanvas.width = Math.round(viewport.width);
-            renderCanvas.height = Math.round(viewport.height);
-            renderCtx.fillStyle = '#ffffff';
-            renderCtx.fillRect(0, 0, renderCanvas.width, renderCanvas.height);
+                renderCanvas.width = Math.round(viewport.width);
+                renderCanvas.height = Math.round(viewport.height);
+                renderCtx.fillStyle = '#ffffff';
+                renderCtx.fillRect(0, 0, renderCanvas.width, renderCanvas.height);
 
-            await page.render({ canvasContext: renderCtx, viewport }).promise;
+                await page.render({ canvasContext: renderCtx, viewport }).promise;
 
-            // Baca QR Code langsung di browser
-            const qrPayload = await decodeQrFromCanvas(renderCanvas);
+                // Baca QR/Barcode langsung di browser
+                const qrPayload = await decodeQrFromCanvas(renderCanvas);
 
-            // Kompres ke JPEG ringan (< 1.4 MB)
-            const jpegBlob = await canvasToSafeJpegBlob(renderCanvas);
+                // Cek cepat salah mapel sebelum mengirim ke server
+                const clientMismatch = detectClientSideExamMismatch(qrPayload);
+                if (clientMismatch) {
+                    page.cleanup();
+                    return { count: p - 1, mismatch: clientMismatch };
+                }
 
-            updateProgress(
-                basePct + (65 / numPages),
-                `Mengoreksi OMR Halaman ${p} dari ${numPages}...`,
-                `Ukuran terkompresi: ${(jpegBlob.size / 1024).toFixed(0)} KB` + (qrPayload ? ' • QR Siswa Terbaca' : ''),
-                `Memeriksa fiducial marker & menilai bulatan jawaban halaman #${p}...`
-            );
+                // Ekspor JPEG berkualitas tinggi (< 1.65 MB)
+                const jpegBlob = await canvasToSafeJpegBlob(renderCanvas);
 
-            const serverData = await uploadSinglePageToServer(
-                jpegBlob,
-                `ljk_page_${globalPage}.jpg`,
-                globalPage,
-                qrPayload
-            );
+                updateProgress(
+                    basePct + (65 / numPages),
+                    `Mengoreksi OMR Halaman ${p} dari ${numPages}...`,
+                    `Ukuran kirim: ${(jpegBlob.size / 1024).toFixed(0)} KB` + (qrPayload ? ' • Identitas LJK Terbaca' : ''),
+                    `Memverifikasi mapel, kalibrasi marker & menilai bulatan jawaban halaman #${p}...`
+                );
 
-            mergePageResult(aggregated, serverData);
-            updateProgress((p / numPages) * 100, `Halaman ${p} dari ${numPages} selesai`, undefined, `Selesai memproses halaman #${p}.`);
+                const serverData = await uploadSinglePageToServer(
+                    jpegBlob,
+                    `ljk_page_${globalPage}.jpg`,
+                    globalPage,
+                    qrPayload
+                );
 
-            page.cleanup();
+                // Cek respons server bila mismatch terdeteksi via Barcode 1D / OCR server-side
+                const mismatchRow = (serverData && Array.isArray(serverData.rincian))
+                    ? serverData.rincian.find(item => item && item.exam_mismatch)
+                    : null;
+                if (mismatchRow) {
+                    page.cleanup();
+                    return { count: p - 1, mismatch: mismatchRow };
+                }
+
+                mergePageResult(aggregated, serverData);
+                updateProgress((p / numPages) * 100, `Halaman ${p} dari ${numPages} selesai`, undefined, `Selesai memproses halaman #${p}.`);
+
+                page.cleanup();
+            }
+        } finally {
+            await pdfDoc.destroy();
         }
 
-        await pdfDoc.destroy();
-        return numPages;
+        return { count: numPages, mismatch: null };
     }
 
     function mergePageResult(aggregated, serverData) {
@@ -883,12 +1647,14 @@
         for (const f of files) {
             const ext = (f.name.split('.').pop() || '').toLowerCase();
             if (!validExts.includes(ext)) {
-                alert('Format berkas "' + f.name + '" tidak didukung. Harap pilih berkas PDF, JPG, atau PNG.');
+                showError('Format berkas "' + f.name + '" tidak didukung. Harap pilih berkas PDF, JPG, atau PNG.');
                 return;
             }
         }
 
-        // Tampilkan progress UI
+        const mismatchBanner = document.getElementById('mismatchInlineBanner');
+        if (mismatchBanner) mismatchBanner.style.display = 'none';
+
         dropzone.style.display = 'none';
         progressCard.style.display = 'block';
         resultCard.style.display = 'none';
@@ -909,8 +1675,12 @@
                 const ext = (file.name.split('.').pop() || '').toLowerCase();
 
                 if (ext === 'pdf') {
-                    const count = await processPdfClientSide(file, pageCounter, aggregated);
-                    pageCounter += count;
+                    const pdfRes = await processPdfClientSide(file, pageCounter, aggregated);
+                    if (pdfRes && pdfRes.mismatch) {
+                        showExamMismatchDialog(pdfRes.mismatch);
+                        return;
+                    }
+                    pageCounter += (pdfRes ? pdfRes.count : 0);
                 } else {
                     pageCounter++;
                     const basePct = (i / files.length) * 100;
@@ -918,18 +1688,25 @@
                         Math.max(10, basePct + (25 / files.length)),
                         `Memproses gambar ${i + 1} dari ${files.length}...`,
                         `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`,
-                        'Mengoptimalkan resolusi gambar & membaca QR Code siswa...'
+                        'Mengoptimalkan resolusi gambar & membaca QR/Barcode siswa...'
                     );
 
                     const canvas = await loadImageFileToCanvas(file);
                     const qrPayload = await decodeQrFromCanvas(canvas);
+
+                    const clientMismatch = detectClientSideExamMismatch(qrPayload);
+                    if (clientMismatch) {
+                        showExamMismatchDialog(clientMismatch);
+                        return;
+                    }
+
                     const jpegBlob = await canvasToSafeJpegBlob(canvas);
 
                     updateProgress(
                         basePct + (65 / files.length),
                         `Mengoreksi OMR gambar ${i + 1} dari ${files.length}...`,
-                        `Ukuran terkompresi: ${(jpegBlob.size / 1024).toFixed(0)} KB` + (qrPayload ? ' • QR Siswa Terbaca' : ''),
-                        'Memeriksa fiducial marker & menilai bulatan jawaban...'
+                        `Ukuran kirim: ${(jpegBlob.size / 1024).toFixed(0)} KB` + (qrPayload ? ' • Identitas LJK Terbaca' : ''),
+                        'Memverifikasi mapel, kalibrasi marker & menilai bulatan jawaban...'
                     );
 
                     const serverData = await uploadSinglePageToServer(
@@ -938,6 +1715,15 @@
                         pageCounter,
                         qrPayload
                     );
+
+                    const mismatchRow = (serverData && Array.isArray(serverData.rincian))
+                        ? serverData.rincian.find(item => item && item.exam_mismatch)
+                        : null;
+                    if (mismatchRow) {
+                        showExamMismatchDialog(mismatchRow);
+                        return;
+                    }
+
                     mergePageResult(aggregated, serverData);
                 }
             }
@@ -946,7 +1732,7 @@
             setTimeout(() => {
                 progressCard.style.display = 'none';
                 showScanResults(aggregated);
-            }, 350);
+            }, 300);
         } catch (err) {
             showError(err && err.message ? err.message : 'Terjadi kesalahan saat memproses berkas LJK.');
         }
@@ -957,7 +1743,7 @@
         if (Array.isArray(SISWAS_KELAS)) {
             SISWAS_KELAS.forEach(s => {
                 const isSel = (selectedId && Number(selectedId) === Number(s.id)) ? 'selected' : '';
-                opts += `<option value="${s.id}" ${isSel}>${s.nama_lengkap} (ID: ${s.id})</option>`;
+                opts += `<option value="${s.id}" ${isSel}>${escapeHtml(s.nama_lengkap)} (ID: ${s.id})</option>`;
             });
         }
         return opts;
@@ -970,8 +1756,60 @@
         }
     }
 
-    async function assignSiswaFromSelect(halaman, hasilId, siswaId, jawabanObj) {
+    function getRowByHalaman(halaman) {
+        return scanResultsList.find(item => Number(item.halaman) === Number(halaman)) || null;
+    }
+
+    function getGandaNumbersForRow(row) {
+        const list = [];
+        if (row && row.jawaban && typeof row.jawaban === 'object') {
+            for (let no = 1; no <= JUMLAH_SOAL_PG; no++) {
+                const ans = row.jawaban[no] ?? row.jawaban[String(no)] ?? null;
+                if (String(ans || '').toUpperCase() === 'GANDA') {
+                    list.push(no);
+                }
+            }
+        }
+        return list;
+    }
+
+    function refreshResultSummaryCounters() {
+        const total = scanResultsList.length;
+        const manualCount = scanResultsList.filter(r => r.status_scan === 'perlu_cek_manual' || !r.siswa_id).length;
+        const validCount = total - manualCount;
+
+        if (resultSummaryText) {
+            resultSummaryText.textContent = `Total ${total} halaman diproses. Valid: ${validCount} lembar, Perlu Cek Manual: ${manualCount} lembar.`;
+        }
+        const cAll = document.getElementById('rfCountAll');
+        const cMan = document.getElementById('rfCountManual');
+        const cVal = document.getElementById('rfCountValid');
+        if (cAll) cAll.textContent = String(total);
+        if (cMan) cMan.textContent = String(manualCount);
+        if (cVal) cVal.textContent = String(validCount);
+
+        const callout = document.getElementById('manualCheckCallout');
+        if (callout) {
+            callout.style.display = manualCount > 0 ? 'block' : 'none';
+        }
+    }
+
+    function setResultFilter(mode) {
+        activeResultFilter = mode;
+        ['rfAll', 'rfManual', 'rfValid'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('active');
+        });
+        const activeId = mode === 'perlu_cek_manual' ? 'rfManual' : (mode === 'valid' ? 'rfValid' : 'rfAll');
+        const activeEl = document.getElementById(activeId);
+        if (activeEl) activeEl.classList.add('active');
+        renderScanResultRows();
+    }
+
+    async function assignSiswaFromSelect(halaman, siswaId) {
         if (!siswaId) return;
+        const row = getRowByHalaman(halaman);
+        if (!row) return;
 
         try {
             const res = await fetch(ASSIGN_SISWA_URL, {
@@ -982,91 +1820,416 @@
                     'X-CSRF-TOKEN': CSRF_TOKEN,
                 },
                 body: JSON.stringify({
-                    hasil_id: hasilId || null,
+                    hasil_id: row.hasil_id || null,
                     siswa_id: Number(siswaId),
-                    jawaban: jawabanObj || {},
+                    jawaban: row.jawaban || {},
                 }),
             });
 
             const payload = await res.json();
             if (!res.ok || !payload.success) {
-                alert(payload.message || 'Gagal menghubungkan siswa.');
+                showToastMessage('error', payload.message || 'Gagal menghubungkan siswa.');
                 return;
             }
 
-            const nameEl = document.getElementById(`siswa_nama_${halaman}`);
-            if (nameEl) nameEl.textContent = payload.data.nama_siswa;
+            row.hasil_id = payload.data.hasil_id;
+            row.siswa_id = payload.data.siswa_id;
+            row.nama_siswa = payload.data.nama_siswa;
+            row.status_scan = payload.data.status_scan || 'valid';
+            row.catatan_scan = payload.data.catatan_scan || ('Diverifikasi manual (' + payload.data.nama_siswa + ')');
+            if (payload.data.jumlah_benar !== undefined) row.jumlah_benar = payload.data.jumlah_benar;
+            if (payload.data.jumlah_salah !== undefined) row.jumlah_salah = payload.data.jumlah_salah;
+            if (payload.data.jumlah_kosong !== undefined) row.jumlah_kosong = payload.data.jumlah_kosong;
+            if (payload.data.nilai_akhir !== undefined) row.nilai_akhir = payload.data.nilai_akhir;
+            if (payload.data.jawaban_siswa) row.jawaban = payload.data.jawaban_siswa;
 
-            const badgeEl = document.getElementById(`status_badge_${halaman}`);
-            if (badgeEl) {
-                badgeEl.innerHTML = '<span class="status-pill status-sudah_kembali" style="font-size:11.5px; font-weight:700;">Valid (Tersimpan)</span>';
-            }
-
-            const noticeEl = document.getElementById(`unassigned_notice_${halaman}`);
-            if (noticeEl) noticeEl.style.display = 'none';
-
-            const dispEl = document.getElementById(`siswa_display_${halaman}`);
-            if (dispEl) dispEl.style.display = 'flex';
-
-            const wrapEl = document.getElementById(`siswa_select_wrap_${halaman}`);
-            if (wrapEl) wrapEl.style.display = 'none';
-
-            const noteEl = document.getElementById(`catatan_scan_${halaman}`);
-            if (noteEl) noteEl.textContent = 'Diverifikasi manual oleh Guru (' + payload.data.nama_siswa + ')';
-
+            refreshResultSummaryCounters();
+            renderScanResultRows();
+            showToastMessage('success', 'Nama siswa diperbarui: ' + row.nama_siswa);
         } catch (e) {
-            alert('Terjadi kesalahan: ' + e.message);
+            showToastMessage('error', 'Terjadi kesalahan: ' + e.message);
         }
     }
 
     function showScanResults(data) {
+        scanResultsList = Array.isArray(data.rincian) ? data.rincian.map(r => Object.assign({}, r)) : [];
+        activeResultFilter = 'all';
         resultCard.style.display = 'block';
-        resultSummaryText.textContent = `Total ${data.total_halaman} halaman diproses. Berhasil: ${data.berhasil} lembar, Perlu Cek Manual: ${data.perlu_cek} lembar.`;
+        refreshResultSummaryCounters();
+        setResultFilter('all');
+    }
+
+    function renderScanResultRows() {
+        const query = ((document.getElementById('resultSearchInput')?.value) || '').trim().toLowerCase();
+
+        const filtered = scanResultsList.filter(r => {
+            const needsCheck = (r.status_scan === 'perlu_cek_manual' || !r.siswa_id);
+            if (activeResultFilter === 'perlu_cek_manual' && !needsCheck) return false;
+            if (activeResultFilter === 'valid' && needsCheck) return false;
+            if (query) {
+                const hay = `#${r.halaman} ${r.nama_siswa || ''} ${r.catatan_scan || ''}`.toLowerCase();
+                if (!hay.includes(query)) return false;
+            }
+            return true;
+        });
 
         let rowsHtml = '';
-        if (data.rincian && data.rincian.length > 0) {
-            data.rincian.forEach(r => {
+        if (filtered.length > 0) {
+            filtered.forEach(r => {
                 const isIdentified = !!r.siswa_id;
-                const statusBadge = (r.status_scan === 'valid' && isIdentified)
-                    ? '<span class="status-pill status-sudah_kembali" style="font-size:11.5px; font-weight:700;">Valid</span>'
-                    : '<span class="status-pill status-pending" style="font-size:11.5px; font-weight:700;">Perlu Cek Manual</span>';
+                const gandaNums = getGandaNumbersForRow(r);
+                const needsCheck = (r.status_scan === 'perlu_cek_manual' || !isIdentified);
+                const rowBg = needsCheck ? 'background:#fffdf5;' : '';
 
-                const jawabanEscaped = JSON.stringify(r.jawaban || {}).replace(/"/g, '&quot;');
+                let statusHtml = '';
+                if (!needsCheck) {
+                    statusHtml = '<span class="status-pill status-sudah_kembali" style="font-size:11.5px; font-weight:700;">Valid</span>';
+                } else if (!isIdentified) {
+                    statusHtml = `
+                        <span class="status-pill status-pending" style="font-size:11.5px; font-weight:700;">Perlu Cek Manual</span>
+                        <div style="font-size:11px; color:#b45309; margin-top:3px; font-weight:600;">Nama belum terbaca</div>
+                    `;
+                } else {
+                    const reasonSub = gandaNums.length > 0
+                        ? `${gandaNums.length} soal ganda (No. ${gandaNums.join(', ')})`
+                        : 'Perlu verifikasi jawaban';
+                    statusHtml = `
+                        <button type="button" onclick="openCekManualModal(${r.halaman})" style="border:none; background:none; padding:0; cursor:pointer;" title="Klik untuk cek & perbaiki jawaban manual">
+                            <span class="status-pill status-pending" style="font-size:11.5px; font-weight:700;">Perlu Cek Manual</span>
+                        </button>
+                        <div style="font-size:11px; color:#b45309; margin-top:3px; font-weight:600;">${escapeHtml(reasonSub)}</div>
+                    `;
+                }
+
+                let aksiHtml = '';
+                if (isIdentified && r.hasil_id && JUMLAH_SOAL_PG > 0) {
+                    if (needsCheck) {
+                        aksiHtml = `
+                            <button type="button" class="btn-cek-manual btn-cek-manual-warn" onclick="openCekManualModal(${r.halaman})">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                </svg>
+                                <span>Cek &amp; Edit Jawaban</span>
+                            </button>
+                        `;
+                    } else {
+                        aksiHtml = `
+                            <button type="button" class="btn-cek-manual btn-cek-manual-soft" onclick="openCekManualModal(${r.halaman})">
+                                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                                <span>Detail / Edit</span>
+                            </button>
+                        `;
+                    }
+                } else if (!isIdentified) {
+                    aksiHtml = '<span style="font-size:11.5px; color:#b45309; font-weight:600;">Pilih nama siswa dulu</span>';
+                } else {
+                    aksiHtml = '-';
+                }
 
                 rowsHtml += `
-                    <tr>
+                    <tr style="${rowBg}">
                         <td style="text-align:center; font-weight:700; color:var(--text-muted);">#${r.halaman}</td>
                         <td class="cell-nama">
                             <div id="unassigned_notice_${r.halaman}" style="${isIdentified ? 'display:none;' : 'display:block; margin-bottom:4px; color:#d97706; font-weight:700;'}">
-                                ⚠️ ${r.nama_siswa || 'Siswa Belum Dipilih'}
+                                ⚠️ ${escapeHtml(r.nama_siswa || 'Siswa Belum Dipilih')}
                             </div>
-                            <div id="siswa_display_${r.halaman}" style="${isIdentified ? 'display:flex;' : 'display:none;'} align-items:center; gap:8px;">
-                                <div style="font-weight:700; color:var(--text-primary); font-size:13.5px;" id="siswa_nama_${r.halaman}">${r.nama_siswa || 'Tidak Dikenali'}</div>
-                                <button type="button" onclick="toggleSiswaSelect(${r.halaman})" class="btn btn-sm btn-secondary" style="font-size:11px; padding:2px 8px; border-radius:5px;" title="Ubah Siswa">Ubah</button>
+                            <div id="siswa_display_${r.halaman}" style="${isIdentified ? 'display:flex;' : 'display:none;'} align-items:center; gap:8px; flex-wrap:wrap;">
+                                <div style="font-weight:700; color:var(--text-primary); font-size:13.5px;" id="siswa_nama_${r.halaman}">${escapeHtml(r.nama_siswa || 'Tidak Dikenali')}</div>
+                                <button type="button" onclick="toggleSiswaSelect(${r.halaman})" class="btn btn-sm btn-secondary" style="font-size:11px; padding:2px 8px; border-radius:5px;" title="Ganti Nama Siswa">Ganti Siswa</button>
                             </div>
-                            <div id="siswa_select_wrap_${r.halaman}" style="${isIdentified ? 'display:none;' : 'display:block;'} margin-top:4px;">
-                                <select class="form-control" style="font-size:12px; padding:4px 8px; border-radius:6px; border:1px solid #3b82f6; max-width:280px; background:#f0f6ff;" onchange="assignSiswaFromSelect(${r.halaman}, ${r.hasil_id || 0}, this.value, ${jawabanEscaped})">
+                            <div id="siswa_select_wrap_${r.halaman}" style="${isIdentified ? 'display:none;' : 'display:block;'} margin-top:5px;">
+                                <select class="form-control no-fi-select" style="font-size:12px; padding:4px 8px; border-radius:6px; border:1px solid #3b82f6; max-width:290px; background:#f0f6ff;" onchange="assignSiswaFromSelect(${r.halaman}, this.value)">
                                     <option value="">-- Pilih Nama Siswa Manual --</option>
                                     ${buildSiswaOptionsHtml(r.siswa_id)}
                                 </select>
                             </div>
-                            <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;" id="catatan_scan_${r.halaman}">${r.catatan_scan || '-'}</div>
+                            <div style="font-size:11.5px; color:${needsCheck ? '#b45309' : 'var(--text-muted)'}; margin-top:3px;" id="catatan_scan_${r.halaman}">${escapeHtml(r.catatan_scan || '-')}</div>
                         </td>
                         <td style="text-align:center; color:#059669; font-weight:700; font-size:14px;">${r.jumlah_benar ?? 0}</td>
                         <td style="text-align:center; color:#dc2626; font-weight:700; font-size:14px;">${r.jumlah_salah ?? 0}</td>
                         <td style="text-align:center; color:var(--text-muted); font-size:14px;">${r.jumlah_kosong ?? 0}</td>
                         <td style="text-align:center;">
-                            <span style="font-weight:800; color:var(--electric-blue, #0052FF); font-size:15px;">${r.nilai_akhir ?? 0}</span>
+                            <span style="font-weight:800; color:var(--electric-blue, #0052FF); font-size:15px;">${Number(r.nilai_akhir ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })}</span>
                         </td>
-                        <td style="text-align:center;" id="status_badge_${r.halaman}">${statusBadge}</td>
+                        <td style="text-align:center;" id="status_badge_${r.halaman}">${statusHtml}</td>
+                        <td style="text-align:center;">${aksiHtml}</td>
                     </tr>
                 `;
             });
         } else {
-            rowsHtml = '<tr><td colspan="7" class="cell-empty">Tidak ada data hasil scan yang terdeteksi.</td></tr>';
+            rowsHtml = '<tr><td colspan="8" class="cell-empty">Tidak ada data hasil scan yang sesuai dengan filter.</td></tr>';
         }
 
         resultTableBody.innerHTML = rowsHtml;
+    }
+
+    // =========================================================================
+    // MODAL CEK & KOREKSI JAWABAN MANUAL LANGSUNG DI HALAMAN KOREKSI
+    // =========================================================================
+    function openCekManualModal(halaman) {
+        const row = getRowByHalaman(halaman);
+        if (!row || !row.hasil_id) return;
+
+        modalEditingHalaman = halaman;
+        modalDraftAnswers = {};
+        for (let no = 1; no <= JUMLAH_SOAL_PG; no++) {
+            const val = (row.jawaban && (row.jawaban[no] !== undefined ? row.jawaban[no] : row.jawaban[String(no)])) ?? '';
+            modalDraftAnswers[no] = val ? String(val).toUpperCase() : '';
+        }
+
+        const titleEl = document.getElementById('cmModalTitle');
+        const subEl = document.getElementById('cmModalSubtitle');
+        const noteEl = document.getElementById('cmNoteBox');
+        if (titleEl) titleEl.textContent = `Cek & Edit Jawaban: ${row.nama_siswa || 'Siswa'}`;
+        if (subEl) subEl.textContent = `Halaman #${row.halaman} • ${ACTIVE_UJIAN_MAPEL} (Kelas ${ACTIVE_UJIAN_KELAS}) • ${JUMLAH_SOAL_PG} Soal PG`;
+
+        const gandaNums = getGandaNumbersForRow(row);
+        if (noteEl) {
+            if (gandaNums.length > 0) {
+                noteEl.style.background = '#fffbeb';
+                noteEl.style.borderColor = '#fcd34d';
+                noteEl.style.color = '#92400e';
+                noteEl.innerHTML = `<strong>Alasan Perlu Cek Manual:</strong> ${escapeHtml(row.catatan_scan || '')}<br>Silakan klik 1 pilihan jawaban yang sesuai dengan lembar fisik siswa pada nomor yang ditandai <strong>GANDA</strong>, lalu klik <strong>Simpan &amp; Tandai Valid</strong>.`;
+            } else {
+                noteEl.style.background = '#eff6ff';
+                noteEl.style.borderColor = '#bfdbfe';
+                noteEl.style.color = '#1e40af';
+                noteEl.innerHTML = `<strong>Mode Verifikasi &amp; Edit:</strong> ${escapeHtml(row.catatan_scan || 'Semua nomor terdeteksi normal. Anda tetap dapat mengubah jawaban jika ditemukan kekeliruan.')}`;
+            }
+        }
+
+        // Jika ada nomor ganda, langsung tampilkan semua nomor tapi sorot merah/kuning dan update hitungan filter
+        modalQuestionFilter = gandaNums.length > 0 ? 'issue' : 'all';
+        renderModalQuestionGrid();
+        updateModalFilterButtons();
+
+        const modal = document.getElementById('modalCekManual');
+        if (modal) modal.style.display = 'flex';
+    }
+
+    function closeCekManualModal() {
+        const modal = document.getElementById('modalCekManual');
+        if (modal) modal.style.display = 'none';
+        modalEditingHalaman = null;
+    }
+
+    function setModalQuestionFilter(mode) {
+        modalQuestionFilter = mode;
+        updateModalFilterButtons();
+        renderModalQuestionGrid();
+    }
+
+    function updateModalFilterButtons() {
+        ['cmFilterAll', 'cmFilterIssue', 'cmFilterKosong'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('active');
+        });
+        const mapId = modalQuestionFilter === 'issue' ? 'cmFilterIssue' : (modalQuestionFilter === 'kosong' ? 'cmFilterKosong' : 'cmFilterAll');
+        const activeEl = document.getElementById(mapId);
+        if (activeEl) activeEl.classList.add('active');
+    }
+
+    function selectModalAnswer(no, opt) {
+        if (opt === '') {
+            modalDraftAnswers[no] = '';
+        } else if (modalDraftAnswers[no] === opt) {
+            modalDraftAnswers[no] = '';
+        } else {
+            modalDraftAnswers[no] = opt;
+        }
+        renderModalQuestionGrid();
+    }
+
+    function renderModalQuestionGrid() {
+        const grid = document.getElementById('cmQuestionGrid');
+        if (!grid) return;
+        const row = getRowByHalaman(modalEditingHalaman);
+        const gandaDetail = (row && row.ganda_detail) ? row.ganda_detail : {};
+
+        let issueCount = 0;
+        let kosongCount = 0;
+        let benar = 0;
+        let salah = 0;
+        let totalDidapat = 0;
+        let totalMaks = 0;
+
+        for (let no = 1; no <= JUMLAH_SOAL_PG; no++) {
+            const ans = modalDraftAnswers[no] || '';
+            const kunci = (KUNCI_MAP[no] || KUNCI_MAP[String(no)] || '').toUpperCase();
+            const bobot = parseFloat(BOBOT_MAP[no] ?? BOBOT_MAP[String(no)] ?? BOBOT_BENAR_DEFAULT) || 1.0;
+            totalMaks += bobot;
+
+            if (ans === 'GANDA') {
+                issueCount++;
+                salah++;
+            } else if (!ans) {
+                kosongCount++;
+            } else if (kunci && ans === kunci) {
+                benar++;
+                totalDidapat += bobot;
+            } else {
+                salah++;
+            }
+        }
+
+        const cIssue = document.getElementById('cmIssueCount');
+        const cKosong = document.getElementById('cmKosongCount');
+        if (cIssue) cIssue.textContent = String(issueCount);
+        if (cKosong) cKosong.textContent = String(kosongCount);
+
+        const prevBenar = document.getElementById('cmPrevBenar');
+        const prevSalah = document.getElementById('cmPrevSalah');
+        const prevKosong = document.getElementById('cmPrevKosong');
+        const prevNilai = document.getElementById('cmPrevNilai');
+        const nilaiPg = totalMaks > 0 ? ((totalDidapat / totalMaks) * 100) : 0;
+        if (prevBenar) prevBenar.textContent = String(benar);
+        if (prevSalah) prevSalah.textContent = String(salah);
+        if (prevKosong) prevKosong.textContent = String(kosongCount);
+        if (prevNilai) prevNilai.textContent = nilaiPg.toFixed(1);
+
+        // Jika filter 'issue' kosong setelah semua ganda diperbaiki, otomatis kembali tampilkan semua nomor
+        if (modalQuestionFilter === 'issue' && issueCount === 0) {
+            modalQuestionFilter = 'all';
+            updateModalFilterButtons();
+        }
+
+        let html = '';
+        for (let no = 1; no <= JUMLAH_SOAL_PG; no++) {
+            const ans = modalDraftAnswers[no] || '';
+            const kunci = (KUNCI_MAP[no] || KUNCI_MAP[String(no)] || '').toUpperCase();
+            const isGanda = ans === 'GANDA';
+            const isKosong = !ans;
+
+            if (modalQuestionFilter === 'issue' && !isGanda) continue;
+            if (modalQuestionFilter === 'kosong' && !isKosong) continue;
+
+            const cardCls = isGanda ? 'is-ganda' : (isKosong ? 'is-kosong' : '');
+            const detectedOpts = gandaDetail[no] || gandaDetail[String(no)] || null;
+            let statusBadge = '';
+            if (isGanda) {
+                const detailTxt = Array.isArray(detectedOpts) && detectedOpts.length ? ` (${detectedOpts.join(',')})` : '';
+                statusBadge = `<span style="font-size:10.5px; font-weight:800; color:#b45309; background:#fef3c7; padding:1px 6px; border-radius:4px;">GANDA${escapeHtml(detailTxt)}</span>`;
+            } else if (isKosong) {
+                statusBadge = `<span style="font-size:10.5px; font-weight:700; color:#64748b;">Kosong</span>`;
+            } else if (kunci && ans === kunci) {
+                statusBadge = `<span style="font-size:10.5px; font-weight:800; color:#059669;">Benar ✓</span>`;
+            } else if (kunci) {
+                statusBadge = `<span style="font-size:10.5px; font-weight:700; color:#dc2626;">Kunci: ${escapeHtml(kunci)}</span>`;
+            }
+
+            let optsHtml = '';
+            OPSI_LETTERS.forEach(opt => {
+                const selCls = ans === opt ? 'selected' : '';
+                const kunciCls = kunci === opt ? 'is-kunci-hint' : '';
+                optsHtml += `<button type="button" class="cm-opt-btn ${selCls} ${kunciCls}" onclick="selectModalAnswer(${no}, '${opt}')">${opt}</button>`;
+            });
+            optsHtml += `<button type="button" class="cm-opt-clear" title="Kosongkan jawaban nomor ${no}" onclick="selectModalAnswer(${no}, '')">&times;</button>`;
+
+            html += `
+                <div class="cm-q-card ${cardCls}">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; margin-bottom:7px;">
+                        <span style="font-size:12.5px; font-weight:800; color:#0f172a;">No. ${no}</span>
+                        ${statusBadge}
+                    </div>
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:3px;">
+                        ${optsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        if (!html) {
+            html = '<div style="grid-column:1/-1; text-align:center; padding:24px; color:#64748b; font-size:13px;">Tidak ada nomor soal pada filter ini.</div>';
+        }
+        grid.innerHTML = html;
+    }
+
+    async function saveCekManualModal() {
+        const row = getRowByHalaman(modalEditingHalaman);
+        if (!row || !row.hasil_id) return;
+
+        const saveBtn = document.getElementById('cmSaveBtn');
+        const originalText = saveBtn ? saveBtn.textContent : 'Simpan & Tandai Valid';
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Menyimpan...';
+        }
+
+        try {
+            const url = UPDATE_MANUAL_URL_PATTERN.replace(':hasil_id', String(row.hasil_id));
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': CSRF_TOKEN,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify({
+                    jawaban: modalDraftAnswers,
+                }),
+            });
+
+            const payload = await res.json();
+            if (!res.ok || !payload.success) {
+                throw new Error((payload && payload.message) ? payload.message : 'Gagal menyimpan koreksi manual.');
+            }
+
+            const updated = payload.data || {};
+            row.jawaban = updated.jawaban_siswa || Object.assign({}, modalDraftAnswers);
+            row.jumlah_benar = updated.jumlah_benar ?? row.jumlah_benar;
+            row.jumlah_salah = updated.jumlah_salah ?? row.jumlah_salah;
+            row.jumlah_kosong = updated.jumlah_kosong ?? row.jumlah_kosong;
+            row.nilai_pg = updated.nilai_pg ?? row.nilai_pg;
+            row.nilai_akhir = updated.nilai_akhir ?? row.nilai_akhir;
+            row.status_scan = updated.status_scan || 'valid';
+            row.catatan_scan = updated.catatan_scan || 'Telah diverifikasi manual oleh Guru.';
+
+            closeCekManualModal();
+            refreshResultSummaryCounters();
+            renderScanResultRows();
+            showToastMessage('success', payload.message || 'Koreksi manual berhasil disimpan.');
+        } catch (err) {
+            showToastMessage('error', err.message || 'Gagal menyimpan koreksi manual.');
+        } finally {
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = originalText;
+            }
+        }
+    }
+
+    // Tutup modal cek manual saat klik backdrop atau tekan Escape
+    const cmOverlay = document.getElementById('modalCekManual');
+    if (cmOverlay) {
+        cmOverlay.addEventListener('click', (e) => {
+            if (e.target === cmOverlay) closeCekManualModal();
+        });
+    }
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modalEditingHalaman !== null) {
+            closeCekManualModal();
+        }
+    });
+
+    function showToastMessage(icon, text) {
+        if (window.Swal) {
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon: icon,
+                title: text,
+                showConfirmButton: false,
+                timer: 3200,
+                timerProgressBar: true,
+            });
+        } else {
+            alert(text);
+        }
     }
 
     function showError(message) {
@@ -1075,6 +2238,8 @@
         fileInput.value = '';
         if (window.Swal) {
             Swal.fire({
+                toast: false,
+                position: 'center',
                 icon: 'error',
                 title: 'Kesalahan Scan LJK',
                 text: message,
@@ -1120,4 +2285,3 @@
 </script>
 @endif
 @endsection
-
