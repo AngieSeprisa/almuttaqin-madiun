@@ -1225,24 +1225,30 @@
         });
     </script>
 
-    {{-- SweetAlert2 Flash Messages --}}
+    {{-- SweetAlert2 Flash Messages (Toast Pojok Kanan Atas — Desktop & Mobile) --}}
     @if(session('success'))
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             var isDark = document.documentElement.classList.contains('dark-mode') || document.body.classList.contains('dark-mode');
             Swal.fire({
+                toast: true,
+                position: 'top-end',
                 icon: 'success',
                 title: 'Berhasil!',
                 text: {!! json_encode(session('success')) !!},
                 timer: 3500,
                 timerProgressBar: true,
                 showConfirmButton: false,
+                showCloseButton: true,
                 background: isDark ? '#141C28' : '#FFFFFF',
                 color: isDark ? '#F8FAFC' : '#111827',
                 customClass: {
-                    popup: 'swal2-modern-popup',
-                    title: 'swal2-modern-title',
-                    htmlContainer: 'swal2-modern-html'
+                    container: 'swal2-app-toast-container',
+                    popup: 'swal2-app-toast',
+                    title: 'swal2-app-toast-title',
+                    htmlContainer: 'swal2-app-toast-html',
+                    timerProgressBar: 'swal2-app-toast-timer',
+                    closeButton: 'swal2-app-toast-close'
                 }
             });
         });
@@ -1254,17 +1260,24 @@
         document.addEventListener('DOMContentLoaded', function() {
             var isDark = document.documentElement.classList.contains('dark-mode') || document.body.classList.contains('dark-mode');
             Swal.fire({
+                toast: true,
+                position: 'top-end',
                 icon: 'error',
                 title: 'Terjadi Kesalahan!',
                 text: {!! json_encode(session('error')) !!},
-                confirmButtonColor: '#DC2626',
-                confirmButtonText: 'Tutup',
+                timer: 5000,
+                timerProgressBar: true,
+                showConfirmButton: false,
+                showCloseButton: true,
                 background: isDark ? '#141C28' : '#FFFFFF',
                 color: isDark ? '#F8FAFC' : '#111827',
                 customClass: {
-                    popup: 'swal2-modern-popup',
-                    title: 'swal2-modern-title',
-                    htmlContainer: 'swal2-modern-html'
+                    container: 'swal2-app-toast-container',
+                    popup: 'swal2-app-toast',
+                    title: 'swal2-app-toast-title',
+                    htmlContainer: 'swal2-app-toast-html',
+                    timerProgressBar: 'swal2-app-toast-timer',
+                    closeButton: 'swal2-app-toast-close'
                 }
             });
         });

@@ -69,7 +69,7 @@ class PwaIconAndManifestTest extends TestCase
         $user = User::where('role', 'yayasan')->first();
 
         $response = $this->actingAs($user)
-            ->withSession(['active_room' => 'yayasan'])
+            ->withSession(['active_room' => 'yayasan', 'success' => 'Selamat datang, Penguji'])
             ->get('/beranda');
         $response->assertStatus(200);
 
@@ -77,5 +77,8 @@ class PwaIconAndManifestTest extends TestCase
         $response->assertSee('name="apple-mobile-web-app-capable" content="yes"', false);
         $response->assertSee('name="apple-mobile-web-app-title" content="Al-Muttaqin"', false);
         $response->assertSee('rel="manifest"', false);
+        $response->assertSee("toast: true,", false);
+        $response->assertSee("position: 'top-end',", false);
+        $response->assertSee('swal2-app-toast', false);
     }
 }

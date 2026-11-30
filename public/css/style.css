@@ -4302,6 +4302,112 @@ html.dark-mode .swal2-btn-cancel {
   transform: translateY(-1px);
 }
 
+/* SweetAlert2 Global Top-End Toast (Desktop & Mobile) */
+.swal2-container.swal2-top-end,
+.swal2-container.swal2-app-toast-container {
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px 16px !important;
+  z-index: 10000020 !important;
+}
+
+.swal2-popup.swal2-toast.swal2-app-toast {
+  width: auto !important;
+  min-width: 260px !important;
+  max-width: min(390px, calc(100vw - 24px)) !important;
+  border-radius: 14px !important;
+  padding: 12px 16px !important;
+  font-family: var(--font-main) !important;
+  background: var(--bg-surface, #FFFFFF) !important;
+  color: var(--text-primary, #111827) !important;
+  border: 1px solid var(--border-light, #E2E8F0) !important;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14), 0 4px 10px rgba(15, 23, 42, 0.06) !important;
+  align-items: center !important;
+  overflow: hidden !important;
+}
+
+html.dark-mode .swal2-popup.swal2-toast.swal2-app-toast,
+body.dark-mode .swal2-popup.swal2-toast.swal2-app-toast {
+  background: #141C28 !important;
+  color: #F8FAFC !important;
+  border-color: #283548 !important;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55) !important;
+}
+
+.swal2-popup.swal2-toast.swal2-app-toast .swal2-icon {
+  margin: 0 10px 0 0 !important;
+  flex-shrink: 0 !important;
+}
+
+.swal2-popup.swal2-toast .swal2-app-toast-title {
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+  color: var(--text-primary, #0F172A) !important;
+  margin: 0 !important;
+  padding: 0 18px 0 0 !important;
+}
+
+html.dark-mode .swal2-popup.swal2-toast .swal2-app-toast-title,
+body.dark-mode .swal2-popup.swal2-toast .swal2-app-toast-title {
+  color: #F8FAFC !important;
+}
+
+.swal2-popup.swal2-toast .swal2-app-toast-html {
+  font-size: 12.5px !important;
+  line-height: 1.45 !important;
+  color: var(--text-secondary, #475569) !important;
+  margin: 2px 0 0 0 !important;
+  padding: 0 !important;
+  word-break: break-word !important;
+}
+
+html.dark-mode .swal2-popup.swal2-toast .swal2-app-toast-html,
+body.dark-mode .swal2-popup.swal2-toast .swal2-app-toast-html {
+  color: #94A3B8 !important;
+}
+
+.swal2-popup.swal2-toast .swal2-app-toast-close {
+  color: #94A3B8 !important;
+  font-size: 20px !important;
+  width: 26px !important;
+  height: 26px !important;
+  box-shadow: none !important;
+}
+
+.swal2-popup.swal2-toast .swal2-app-toast-close:hover {
+  color: var(--text-primary, #0F172A) !important;
+}
+
+.swal2-popup.swal2-toast .swal2-app-toast-timer {
+  height: 3px !important;
+  background: linear-gradient(90deg, #0052FF 0%, #3B82F6 100%) !important;
+}
+
+.swal2-popup.swal2-toast.swal2-icon-success .swal2-app-toast-timer {
+  background: linear-gradient(90deg, #10B981 0%, #059669 100%) !important;
+}
+
+.swal2-popup.swal2-toast.swal2-icon-error .swal2-app-toast-timer {
+  background: linear-gradient(90deg, #EF4444 0%, #DC2626 100%) !important;
+}
+
+.swal2-popup.swal2-toast.swal2-icon-warning .swal2-app-toast-timer {
+  background: linear-gradient(90deg, #F59E0B 0%, #D97706 100%) !important;
+}
+
+@media (max-width: 768px) {
+  .swal2-container.swal2-top-end,
+  .swal2-container.swal2-app-toast-container {
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px 12px !important;
+  }
+
+  .swal2-popup.swal2-toast.swal2-app-toast {
+    min-width: 0 !important;
+    max-width: calc(100vw - 24px) !important;
+    padding: 11px 14px !important;
+    border-radius: 14px !important;
+  }
+}
+
 /* ========================================================
    JENJANG PENDIDIKAN & KIP STYLES
    ======================================================== */

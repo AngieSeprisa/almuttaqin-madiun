@@ -681,6 +681,27 @@
                 box-shadow: 0 14px 30px rgba(36, 14, 88, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35);
             }
         }
+
+        /* SweetAlert2 Top-End Toast Style (Login Page) */
+        .swal2-container.swal2-top-end {
+            padding: 14px !important;
+            z-index: 10000020 !important;
+        }
+        .swal2-popup.swal2-toast.swal2-app-toast {
+            border-radius: 14px !important;
+            padding: 12px 16px !important;
+            max-width: min(370px, calc(100vw - 28px)) !important;
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.22) !important;
+            border: 1px solid rgba(255, 255, 255, 0.25) !important;
+        }
+        .swal2-popup.swal2-toast .swal2-app-toast-title {
+            font-size: 13.5px !important;
+            font-weight: 700 !important;
+        }
+        .swal2-popup.swal2-toast .swal2-app-toast-html {
+            font-size: 12.5px !important;
+            line-height: 1.45 !important;
+        }
     </style>
 </head>
 <body class="login-page">
@@ -910,6 +931,6 @@
         }
     </script>
     <script src="{{ asset('js/sweetalert2.all.min.js') }}"></script>
-    <script src="{{ asset('js/app.js') }}"></script>
+    <script src="{{ asset('js/app.js') }}?v={{ filemtime(public_path('js/app.js')) }}"></script>
 </body>
 </html>

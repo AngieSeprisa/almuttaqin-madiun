@@ -1,3 +1,100 @@
+// ==========================================
+// GLOBAL SWEETALERT2 TOP-END TOAST WRAPPER
+// Mengubah semua notifikasi non-konfirmasi (desktop & mobile) menjadi Toast di pojok kanan atas
+// ==========================================
+(function () {
+  if (typeof window === 'undefined' || !window.Swal || window.Swal._alMuttaqinToastWrapped) {
+    return;
+  }
+
+  var originalSwalFire = window.Swal.fire.bind(window.Swal);
+
+  function stripModalPopupClasses(cls) {
+    if (!cls) return '';
+    return String(cls)
+      .replace(/\bswal2-modern-popup\b/g, '')
+      .replace(/\bswal2-modern-title\b/g, '')
+      .replace(/\bswal2-modern-html\b/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function mergeClass(base, extra) {
+    var cleanExtra = stripModalPopupClasses(extra);
+    if (!cleanExtra) return base;
+    if (cleanExtra.split(' ').indexOf(base) !== -1) return cleanExtra;
+    return base + ' ' + cleanExtra;
+  }
+
+  window.Swal.fire = function () {
+    var args = Array.prototype.slice.call(arguments);
+    var opts;
+
+    if (args.length === 1 && args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) {
+      opts = Object.assign({}, args[0]);
+    } else if (args.length > 0 && typeof args[0] === 'string') {
+      opts = {
+        title: args[0],
+        html: args[1] !== undefined ? args[1] : undefined,
+        icon: args[2] !== undefined ? args[2] : undefined
+      };
+    } else {
+      return originalSwalFire.apply(window.Swal, args);
+    }
+
+    // Pertahankan modal tengah khusus dialog interaktif: konfirmasi, input, loading, atau opt-out eksplisit (toast: false)
+    var isInteractiveModal =
+      opts.toast === false ||
+      opts.showCancelButton === true ||
+      opts.showDenyButton === true ||
+      Boolean(opts.input) ||
+      (opts.allowOutsideClick === false && !opts.timer && opts.toast !== true);
+
+    if (isInteractiveModal) {
+      return originalSwalFire(opts);
+    }
+
+    var isDark = document.documentElement.classList.contains('dark-mode') ||
+      (document.body && document.body.classList.contains('dark-mode'));
+    var origCustom = (opts.customClass && typeof opts.customClass === 'object') ? opts.customClass : {};
+    var origDidOpen = opts.didOpen;
+
+    var toastOpts = Object.assign({}, opts, {
+      toast: true,
+      position: 'top-end',
+      showConfirmButton: false,
+      showCloseButton: opts.showCloseButton !== undefined ? opts.showCloseButton : true,
+      timer: opts.timer !== undefined ? opts.timer : (opts.icon === 'error' ? 5000 : 3500),
+      timerProgressBar: opts.timerProgressBar !== undefined ? opts.timerProgressBar : true,
+      background: opts.background || (isDark ? '#141C28' : '#FFFFFF'),
+      color: opts.color || (isDark ? '#F8FAFC' : '#111827'),
+      customClass: Object.assign({}, origCustom, {
+        container: mergeClass('swal2-app-toast-container', origCustom.container),
+        popup: mergeClass('swal2-app-toast', origCustom.popup),
+        title: mergeClass('swal2-app-toast-title', origCustom.title),
+        htmlContainer: mergeClass('swal2-app-toast-html', origCustom.htmlContainer),
+        timerProgressBar: mergeClass('swal2-app-toast-timer', origCustom.timerProgressBar),
+        closeButton: mergeClass('swal2-app-toast-close', origCustom.closeButton)
+      }),
+      didOpen: function (toastEl) {
+        if (toastEl && window.Swal) {
+          toastEl.addEventListener('mouseenter', window.Swal.stopTimer);
+          toastEl.addEventListener('mouseleave', window.Swal.resumeTimer);
+        }
+        if (typeof origDidOpen === 'function') {
+          origDidOpen(toastEl);
+        }
+      }
+    });
+
+    delete toastOpts.backdrop;
+
+    return originalSwalFire(toastOpts);
+  };
+
+  window.Swal._alMuttaqinToastWrapped = true;
+})();
+
 document.addEventListener('DOMContentLoaded', function () {
   const sidebarToggleBtns = document.querySelectorAll('.js-sidebar-toggle');
   const sidebarOverlay = document.querySelector('.sidebar-overlay');

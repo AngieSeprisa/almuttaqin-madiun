@@ -569,6 +569,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (errStr.includes('secure context') || errStr.includes('https') || errStr.includes('not allowed')) {
                 var isDark = document.documentElement.classList.contains('dark-mode');
                 Swal.fire({
+                    toast: false,
                     icon: 'info',
                     title: 'Akses Kamera Browser Dibatasi',
                     text: 'Safari memerlukan koneksi HTTPS untuk membuka kamera streaming langsung. Beralih ke mode Foto QR...',
