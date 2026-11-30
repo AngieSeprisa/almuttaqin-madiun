@@ -43,6 +43,13 @@ class PengaturanSesiTest extends TestCase
         $response->assertDontSee('ESP32_DAPUR');
         $response->assertSee(route('dashboard-presensi'));
         $response->assertSee(route('pengaturan.sesi.create'));
+        $response->assertSee('pengaturanSesiMobileFlutterView');
+        $response->assertSee('ps-fl-hero');
+        $response->assertSee('ps-fl-tabs');
+        $response->assertSee('ps-fl-card');
+        $response->assertSee('pengaturanSesiMobileBottomBar');
+        $response->assertSee('mobileSesiFilterSheet');
+        $response->assertSee('mobileDeviceFilterSheet');
 
         // Akses halaman penuh tambah sesi
         $createResponse = $this->actingAs($yayasan)->get(route('pengaturan.sesi.create'));

@@ -1119,6 +1119,96 @@ a.btn.btn-secondary:hover {
 }
 .sesi-btn-submit:hover { background: #0043D4; border-color: #0043D4; }
 .sesi-btn-submit-icon { width: 17px; height: 17px; }
+
+/* FLUTTER MATERIAL 3 MOBILE OPTIMIZATION (<= 768px) */
+@media (max-width: 768px) {
+    .sesi-form-page-container {
+        padding-bottom: 96px;
+    }
+    .sesi-form-sections-grid {
+        gap: 14px;
+    }
+    .sesi-card-section {
+        border-radius: 18px;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+    }
+    .sesi-card-header {
+        flex-wrap: wrap;
+        padding: 14px 16px;
+        gap: 10px;
+    }
+    .sesi-card-header > button {
+        width: 100%;
+        justify-content: center;
+        min-height: 40px;
+        border-radius: 12px !important;
+    }
+    .sesi-card-body {
+        padding: 16px;
+    }
+    .sesi-input,
+    .sesi-select {
+        height: 44px;
+        border-radius: 12px;
+        font-size: 14px;
+    }
+    .sesi-alloc-row-card {
+        border-radius: 15px;
+    }
+    .sesi-alloc-row-header {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 11px 14px;
+    }
+    .sesi-alloc-row-header > div {
+        flex-wrap: wrap;
+    }
+    .sesi-alloc-row-body {
+        padding: 14px;
+    }
+    .sesi-gender-pill,
+    .sesi-gender-pill-active,
+    .sesi-gender-pill-active-blue,
+    .sesi-gender-pill-active-pink {
+        border-radius: 11px;
+        padding: 8px 12px;
+        font-size: 12px;
+    }
+    .sesi-chip-label {
+        border-radius: 10px;
+        padding: 7px 11px;
+    }
+    .sesi-bottom-actions-card {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 950;
+        border-radius: 0;
+        border: none;
+        border-top: 1px solid #e2e8f0;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+        box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);
+        display: grid;
+        grid-template-columns: 1fr 1.6fr;
+        gap: 10px;
+    }
+    .sesi-btn-cancel,
+    .sesi-btn-submit {
+        width: 100%;
+        min-height: 44px;
+        border-radius: 14px;
+        padding: 10px 14px;
+        font-size: 13.5px;
+        font-weight: 700;
+    }
+    .sesi-btn-submit {
+        box-shadow: 0 6px 16px rgba(0, 82, 255, 0.28);
+    }
+}
 </style>
 
 @push('scripts')

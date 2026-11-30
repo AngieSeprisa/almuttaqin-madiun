@@ -42,17 +42,396 @@
 
 @section('title', 'Pengaturan Sesi & Perangkat Presensi RFID')
 
+@push('styles')
+<style>
+    /* ========================================================
+       FLUTTER MATERIAL 3 MOBILE VIEW — PENGATURAN SESI & ESP32
+       ======================================================== */
+    .ps-mobile-only,
+    .ps-mobile-bottom-bar,
+    .ps-mobile-sheet-backdrop,
+    .ps-mobile-sheet {
+        display: none;
+    }
+
+    @media (max-width: 768px) {
+        .ps-desktop-only {
+            display: none !important;
+        }
+        .ps-page-shell {
+            padding-bottom: 92px;
+        }
+        .ps-page-shell > .ps-mobile-only {
+            margin-top: 0 !important;
+        }
+        .ps-mobile-only {
+            display: flex !important;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+            min-width: 0;
+        }
+
+        /* Flutter Hero Summary Banner */
+        .ps-fl-hero {
+            border-radius: 20px;
+            padding: 15px 16px;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: linear-gradient(135deg, #0052FF 0%, #1d4ed8 100%);
+            box-shadow: 0 8px 20px rgba(0, 82, 255, 0.22);
+            transition: background 0.25s ease;
+        }
+        .ps-fl-hero.is-live {
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+            box-shadow: 0 8px 20px rgba(5, 150, 105, 0.24);
+        }
+        .ps-fl-hero-icon {
+            width: 46px;
+            height: 46px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.2);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        /* Compact 3-Column Metric Tiles */
+        .ps-fl-stat-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .ps-fl-stat-tile {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 10px 8px;
+            text-align: center;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+            transition: border-color 0.15s ease, transform 0.12s ease;
+        }
+        .ps-fl-stat-tile:active {
+            transform: scale(0.98);
+        }
+        .ps-fl-stat-tile.is-active {
+            border-color: #93c5fd;
+            background: #eff6ff;
+        }
+
+        /* Flutter Material 3 Segmented Tab Bar */
+        .ps-fl-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+            padding: 4px;
+            border-radius: 15px;
+            background: #e2e8f0;
+        }
+        .ps-fl-tab-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 9px 10px;
+            border-radius: 11px;
+            border: none;
+            background: transparent;
+            color: #475569;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            min-width: 0;
+        }
+        .ps-fl-tab-btn.is-active {
+            background: #ffffff;
+            color: #0052FF;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+        }
+        .ps-fl-tab-badge {
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.08);
+            color: inherit;
+        }
+        .ps-fl-tab-btn.is-active .ps-fl-tab-badge {
+            background: #eff6ff;
+            color: #0052FF;
+        }
+
+        /* Search Pill + Filter Button */
+        .ps-fl-search-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .ps-fl-search-box {
+            flex: 1;
+            min-width: 0;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .ps-fl-search-input {
+            width: 100%;
+            height: 44px;
+            padding: 0 34px 0 38px;
+            border-radius: 14px;
+            border: 1.5px solid #e2e8f0;
+            background: #ffffff;
+            font-size: 13.5px;
+            color: #0f172a;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+            outline: none;
+        }
+        .ps-fl-search-input:focus {
+            border-color: #0052FF;
+            box-shadow: 0 0 0 3px rgba(0, 82, 255, 0.12);
+        }
+        .ps-fl-filter-btn {
+            height: 44px;
+            padding: 0 13px;
+            border-radius: 14px;
+            border: 1.5px solid #e2e8f0;
+            background: #ffffff;
+            color: #334155;
+            font-size: 12.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            flex-shrink: 0;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+        }
+        .ps-fl-filter-btn.has-filter {
+            border-color: #0052FF;
+            background: #eff6ff;
+            color: #0052FF;
+        }
+
+        /* Swipeable Flutter ChoiceChips */
+        .ps-fl-chip-strip {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            overflow-x: auto;
+            padding: 2px 1px 4px;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .ps-fl-chip-strip::-webkit-scrollbar {
+            display: none;
+        }
+        .ps-fl-choice-chip {
+            flex: 0 0 auto;
+            padding: 6px 13px;
+            border-radius: 999px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            color: #475569;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .ps-fl-choice-chip.is-selected {
+            background: #0052FF;
+            border-color: #0052FF;
+            color: #ffffff;
+            box-shadow: 0 3px 10px rgba(0, 82, 255, 0.24);
+        }
+
+        /* Flutter Elevated Cards */
+        .ps-fl-card {
+            background: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 18px;
+            padding: 14px;
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+        .ps-fl-card.is-selected {
+            border-color: #0052FF;
+            background: #f8faff;
+            box-shadow: 0 4px 14px rgba(0, 82, 255, 0.1);
+        }
+        .ps-fl-detail-box {
+            background: #f8fafc;
+            border: 1px solid #f1f5f9;
+            border-radius: 13px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .ps-fl-action-btn {
+            min-height: 39px;
+            padding: 8px 10px;
+            border-radius: 12px;
+            font-size: 12.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            width: 100%;
+            text-decoration: none;
+            transition: transform 0.12s ease, opacity 0.15s ease;
+        }
+        .ps-fl-action-btn:active {
+            transform: scale(0.97);
+        }
+
+        /* Sticky Mobile Bottom Bar (Flutter FAB / Bulk Bar) */
+        .ps-mobile-bottom-bar {
+            display: flex !important;
+            align-items: center;
+            gap: 10px;
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 95;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-top: 1px solid #e2e8f0;
+            padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+            box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);
+        }
+        .ps-fl-fab-primary {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12.5px 16px;
+            border-radius: 14px;
+            border: none;
+            background: #0052FF;
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 800;
+            text-decoration: none;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(0, 82, 255, 0.28);
+        }
+        .ps-fl-fab-secondary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .ps-fl-fab-danger {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            border: none;
+            background: #e11d48;
+            color: #ffffff;
+            font-size: 13.5px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(225, 29, 72, 0.25);
+        }
+
+        /* Flutter Material 3 Bottom Sheet */
+        .ps-mobile-sheet-backdrop {
+            display: block;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.5);
+            backdrop-filter: blur(2px);
+            z-index: 180;
+        }
+        .ps-mobile-sheet {
+            display: block;
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 190;
+            background: #ffffff;
+            border-radius: 24px 24px 0 0;
+            padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 -12px 32px rgba(15, 23, 42, 0.22);
+            animation: psFlSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .ps-fl-handle {
+            width: 40px;
+            height: 4px;
+            border-radius: 999px;
+            background: #cbd5e1;
+            margin: 2px auto 12px;
+        }
+        .ps-fl-opt-tile {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 11px 13px;
+            border-radius: 13px;
+            border: 1.5px solid #e2e8f0;
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 13px;
+            font-weight: 600;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.14s ease;
+        }
+        .ps-fl-opt-tile.is-selected {
+            border-color: #0052FF;
+            background: #eff6ff;
+            color: #0052FF;
+            font-weight: 700;
+        }
+
+        @keyframes psFlSlideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+    }
+</style>
+@endpush
+
 @section('body-attrs')
 x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTab($event.detail.tab)"
 @endsection
 
 @section('content')
-<div class="space-y-6">
+<div class="ps-page-shell space-y-6">
 
     <!-- ======================================================= -->
     <!-- FILAMENT V4 PAGE HEADER: BREADCRUMB + TITLE + BLUE CTA  -->
     <!-- ======================================================= -->
-    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+    <div class="ps-desktop-only flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
             <!-- Breadcrumb -->
             <nav class="flex items-center gap-2 text-[13px] font-medium text-gray-500 mb-1.5" aria-label="Breadcrumb">
@@ -156,9 +535,9 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
     @endif
 
     <!-- ======================================================= -->
-    <!-- 4 KARTU RINGKASAN STATISTIK (CLEAN WHITE CARDS)         -->
+    <!-- 4 KARTU RINGKASAN STATISTIK (CLEAN WHITE CARDS - DESKTOP)-->
     <!-- ======================================================= -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div class="ps-desktop-only grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <!-- Total Sesi -->
         <div class="bg-white border border-gray-200 rounded-xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] flex items-start justify-between">
             <div>
@@ -225,10 +604,10 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
     </div>
 
     <!-- ======================================================= -->
-    <!-- VIEW 1: KARTU TABEL JADWAL SESI (FILAMENT V4 STYLE)     -->
+    <!-- VIEW 1: KARTU TABEL JADWAL SESI (FILAMENT V4 - DESKTOP) -->
     <!-- ======================================================= -->
     <section x-show="activeTab === 'sesi'"
-             class="bg-white border border-gray-200 rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.03)] overflow-visible">
+             class="ps-desktop-only bg-white border border-gray-200 rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.03)] overflow-visible">
 
         <!-- Card Top Toolbar: Bulk Actions + Category Pills + Search + Funnel Filter -->
         <div class="px-4 py-3.5 border-b border-gray-200 rounded-t-xl flex flex-wrap items-center justify-between gap-3 bg-white">
@@ -698,11 +1077,11 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
     </section>
 
     <!-- ======================================================= -->
-    <!-- VIEW 2: KARTU TABEL PERANGKAT ESP32 (FILAMENT V4 STYLE) -->
+    <!-- VIEW 2: KARTU TABEL PERANGKAT ESP32 (DESKTOP)           -->
     <!-- ======================================================= -->
     <section x-show="activeTab === 'devices'"
              x-cloak
-             class="bg-white border border-gray-200 rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.03)] overflow-hidden">
+             class="ps-desktop-only bg-white border border-gray-200 rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.03)] overflow-hidden">
 
         <!-- Card Top Toolbar -->
         <div class="px-4 py-3.5 border-b border-gray-200 rounded-t-xl flex flex-wrap items-center justify-between gap-3 bg-white">
@@ -941,19 +1320,737 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
         </div>
     </section>
 
+    <!-- ======================================================= -->
+    <!-- TAMPILAN MOBILE FLUTTER (<= 768px) — PENGATURAN SESI    -->
+    <!-- ======================================================= -->
+    <div class="ps-mobile-only" id="pengaturanSesiMobileFlutterView">
+        <!-- Mobile Header + Live WIB Clock Pill -->
+        <div class="flex items-start justify-between gap-2.5">
+            <div class="min-w-0">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Pengaturan NFC &bull; <span class="text-[#0052FF]" x-text="activeTab === 'devices' ? 'Perangkat ESP32' : 'Jadwal Sesi'">Jadwal Sesi</span>
+                </div>
+                <h2 class="text-[19px] font-extrabold tracking-tight text-slate-900 leading-tight mt-0.5"
+                    x-text="activeTab === 'devices' ? 'Perangkat Mesin ESP32' : 'Pengaturan Sesi'">
+                    Pengaturan Sesi
+                </h2>
+            </div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white border border-slate-200 shadow-2xs shrink-0 mt-0.5">
+                <span class="w-2 h-2 rounded-full bg-[#0052FF] animate-pulse"></span>
+                <span class="font-mono text-[11.5px] font-bold text-slate-800" x-text="clock">00:00:00</span>
+                <span class="text-[10px] font-extrabold text-[#0052FF]">WIB</span>
+            </div>
+        </div>
+
+        <!-- Flutter Hero Summary Banner: Sesi Aktif Jam Ini -->
+        <div class="ps-fl-hero" :class="activeSessionsNow().length > 0 ? 'is-live' : ''">
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 text-[11.5px] font-bold text-white/90">
+                    <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+                    <span>Sesi Aktif Jam Ini</span>
+                </div>
+                <div class="text-[18px] font-extrabold leading-snug truncate mt-1"
+                     x-text="activeSessionsNow().length > 0 ? activeSessionsNow()[0].nama_sesi : 'Standby / Di Luar Jam'"></div>
+                <div class="text-[11.5px] font-medium text-white/85 mt-0.5"
+                     x-text="activeSessionsNow().length > 0 ? (activeSessionsNow().length + ' sesi sedang berjalan aktif') : 'Menunggu jadwal presensi berikutnya'"></div>
+            </div>
+            <div class="ps-fl-hero-icon">
+                <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+            </div>
+        </div>
+
+        <!-- Compact 3-Column Metric Tiles -->
+        <div class="ps-fl-stat-grid">
+            <button type="button"
+                    @click="switchTab('sesi')"
+                    class="ps-fl-stat-tile"
+                    :class="activeTab === 'sesi' ? 'is-active' : ''">
+                <div class="font-mono text-[20px] font-extrabold text-slate-900 leading-tight">{{ $sesis->count() }}</div>
+                <div class="text-[11px] font-bold text-slate-500 mt-0.5">Total Sesi</div>
+            </button>
+            <button type="button"
+                    @click="switchTab('devices')"
+                    class="ps-fl-stat-tile"
+                    :class="activeTab === 'devices' ? 'is-active' : ''">
+                <div class="font-mono text-[20px] font-extrabold text-[#0052FF] leading-tight">
+                    {{ $devices->count() }}<span class="text-[12px] font-semibold text-slate-400">/{{ $allDevices->count() }}</span>
+                </div>
+                <div class="text-[11px] font-bold text-slate-500 mt-0.5">ESP32 Aktif</div>
+            </button>
+            <div class="ps-fl-stat-tile">
+                <div class="font-mono text-[20px] font-extrabold text-emerald-700 leading-tight">{{ $kamars->count() }}</div>
+                <div class="text-[11px] font-bold text-slate-500 mt-0.5">Kamar Data</div>
+            </div>
+        </div>
+
+        <!-- Flutter Material 3 Segmented Tab Switcher -->
+        <div class="ps-fl-tabs" role="tablist" aria-label="Tab Pengaturan Sesi">
+            <button type="button"
+                    role="tab"
+                    @click="switchTab('sesi')"
+                    class="ps-fl-tab-btn"
+                    :class="activeTab === 'sesi' ? 'is-active' : ''">
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <polyline points="12 7 12 12 15 14"></polyline>
+                </svg>
+                <span class="truncate">Jadwal Sesi</span>
+                <span class="ps-fl-tab-badge">{{ $sesis->count() }}</span>
+            </button>
+            <button type="button"
+                    role="tab"
+                    @click="switchTab('devices')"
+                    class="ps-fl-tab-btn"
+                    :class="activeTab === 'devices' ? 'is-active' : ''">
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1">
+                    <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                    <rect x="9" y="9" width="6" height="6"></rect>
+                </svg>
+                <span class="truncate">Perangkat</span>
+                <span class="ps-fl-tab-badge">{{ $allDevices->count() }}</span>
+            </button>
+        </div>
+
+        <!-- =================================================== -->
+        <!-- MOBILE TAB 1: DAFTAR KARTU JADWAL SESI              -->
+        <!-- =================================================== -->
+        <div x-show="activeTab === 'sesi'" class="flex flex-col gap-3">
+            <!-- Search Pill + Filter Button -->
+            <div class="ps-fl-search-row">
+                <div class="ps-fl-search-box">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="search"
+                           x-model="searchQuery"
+                           @input="sesiPage = 1"
+                           placeholder="Cari sesi, kode, atau ESP32..."
+                           class="ps-fl-search-input">
+                    <button type="button"
+                            x-show="searchQuery.length > 0"
+                            x-cloak
+                            @click="searchQuery = ''; sesiPage = 1"
+                            class="absolute right-3 text-slate-400 hover:text-slate-700">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <button type="button"
+                        @click="draftKategori = filterKategori; draftTarget = filterTarget; showMobileSesiFilter = true"
+                        class="ps-fl-filter-btn"
+                        :class="activeFilterCount() > 0 ? 'has-filter' : ''">
+                    <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M2.628 1.601C5.028 1.206 7.49 1 10 1s4.973.206 7.372.601a.75.75 0 01.628.74v2.288a2.25 2.25 0 01-.659 1.59l-4.682 4.683a2.25 2.25 0 00-.659 1.59v3.037c0 .684-.31 1.33-.844 1.757l-1.937 1.55A.75.75 0 018 18.25v-5.757a2.25 2.25 0 00-.659-1.591L2.659 6.22A2.25 2.25 0 012 4.629V2.34a.75.75 0 01.628-.74z" clip-rule="evenodd" />
+                    </svg>
+                    <span>Filter</span>
+                    <span x-show="activeFilterCount() > 0"
+                          x-cloak
+                          x-text="activeFilterCount()"
+                          class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#0052FF] text-white text-[10.5px] font-extrabold"></span>
+                </button>
+            </div>
+
+            <!-- Swipeable Quick Category ChoiceChips -->
+            <div class="ps-fl-chip-strip">
+                <template x-for="kf in kategoriFilters" :key="kf.value">
+                    <button type="button"
+                            @click="filterKategori = kf.value; sesiPage = 1"
+                            class="ps-fl-choice-chip"
+                            :class="filterKategori === kf.value ? 'is-selected' : ''"
+                            x-text="kf.label"></button>
+                </template>
+            </div>
+
+            <!-- Meta Strip + Select Page Toggle -->
+            <div class="flex items-center justify-between gap-2 px-0.5">
+                <span class="text-[12px] font-bold text-slate-500" x-text="sesiPaginationLabel()"></span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button"
+                            x-show="searchQuery.length > 0 || activeFilterCount() > 0"
+                            x-cloak
+                            @click="searchQuery = ''; resetSesiFilters()"
+                            class="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-600 text-[11px] font-bold">
+                        Reset &times;
+                    </button>
+                    @if($sesis->isNotEmpty())
+                    <button type="button"
+                            @click="toggleSelectPageSesi(!isAllPageSesiSelected())"
+                            :class="isAllPageSesiSelected() ? 'bg-[#EFF4FF] border-[#0052FF] text-[#0052FF]' : 'bg-white border-slate-200 text-slate-600'"
+                            class="px-2.5 py-1 rounded-full border text-[11px] font-bold">
+                        <span x-text="isAllPageSesiSelected() ? 'Batal Pilih' : 'Pilih Semua'"></span>
+                    </button>
+                    @endif
+                </div>
+            </div>
+
+            <!-- Daftar Kartu Sesi Presensi -->
+            @forelse($sesis as $s)
+                @php
+                    $jamMulaiShort = substr((string) $s->jam_mulai, 0, 5);
+                    $jamSelesaiShort = substr((string) $s->jam_selesai, 0, 5);
+                    $targetKat = $s->target_kategori ?? 'semua_santri';
+                    $kat = strtolower((string) ($s->kategori ?? 'sholat'));
+
+                    $kategoriPill = match($kat) {
+                        'sholat' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                        'pengajian' => 'bg-teal-50 text-teal-700 border-teal-200',
+                        'sekolah' => 'bg-amber-50 text-amber-700 border-amber-200',
+                        'makan' => 'bg-purple-50 text-purple-700 border-purple-200',
+                        'pegawai' => 'bg-[#EFF4FF] text-[#0052FF] border-[#0052FF]/25',
+                        default => 'bg-slate-100 text-slate-700 border-slate-200',
+                    };
+                @endphp
+                <div x-show="isSesiRowVisible({{ $s->id }})"
+                     :class="isSesiSelected({{ $s->id }}) ? 'is-selected' : ''"
+                     class="ps-fl-card">
+                    <!-- Header Kartu: Checkbox + Nama + Kode + Status Live -->
+                    <div class="flex items-start gap-2.5">
+                        <input type="checkbox"
+                               :checked="isSesiSelected({{ $s->id }})"
+                               @change="toggleSesiSelect({{ $s->id }}, $event.target.checked)"
+                               class="w-4 h-4 mt-1 rounded border-slate-300 text-[#0052FF] accent-[#0052FF] shrink-0 cursor-pointer"
+                               aria-label="Pilih {{ $s->nama_sesi }}">
+
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="text-[14.5px] font-extrabold text-slate-900 leading-snug break-words">{{ $s->nama_sesi }}</div>
+                                <template x-if="isTimeActive('{{ $jamMulaiShort }}', '{{ $jamSelesaiShort }}')">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10.5px] font-extrabold shrink-0">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                        Aktif
+                                    </span>
+                                </template>
+                                <template x-if="!isTimeActive('{{ $jamMulaiShort }}', '{{ $jamSelesaiShort }}')">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-[10.5px] font-bold shrink-0">
+                                        Standby
+                                    </span>
+                                </template>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[11px] font-bold">
+                                    {{ $s->kode_sesi }}
+                                </span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-bold capitalize {{ $kategoriPill }}">
+                                    {{ $kat }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Highlight Bar Jam & Toleransi -->
+                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#EFF4FF]/70 border border-[#0052FF]/15">
+                        <div class="inline-flex items-center gap-1.5 font-mono text-[12.5px] font-extrabold text-[#0052FF]">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                <circle cx="12" cy="12" r="9"></circle>
+                                <polyline points="12 7 12 12 15 14"></polyline>
+                            </svg>
+                            <span>{{ $jamMulaiShort }} – {{ $jamSelesaiShort }} WIB</span>
+                        </div>
+                        <span class="text-[11px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded-lg border border-slate-200 shrink-0">
+                            @if(($s->toleransi_menit ?? 0) > 0)
+                                Toleransi {{ $s->toleransi_menit }} mnt
+                            @else
+                                Tanpa batas
+                            @endif
+                        </span>
+                    </div>
+
+                    <!-- Detail Perangkat ESP32 & Target Peserta -->
+                    <div class="ps-fl-detail-box">
+                        <div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Perangkat ESP32</div>
+                            @if(isset($s->allocations) && $s->allocations->isNotEmpty())
+                                <div class="flex flex-col gap-1.5">
+                                    @foreach($s->allocations as $alloc)
+                                        @php
+                                            $genderTag = '';
+                                            if ($alloc->target_gender === 'L') {
+                                                $genderTag = ' [Putra]';
+                                            } elseif ($alloc->target_gender === 'P') {
+                                                $genderTag = ' [Putri]';
+                                            }
+                                            $badgeColor = match($alloc->target_gender) {
+                                                'L' => 'bg-[#EFF4FF] text-[#0052FF] border-[#0052FF]/20',
+                                                'P' => 'bg-pink-50 text-pink-700 border-pink-200',
+                                                default => 'bg-white text-slate-800 border-slate-200',
+                                            };
+                                            $targetDetail = '';
+                                            if ($alloc->target_kategori === 'kamar' && $alloc->target_filter) {
+                                                $targetDetail = 'Kamar: ' . \Illuminate\Support\Str::limit($alloc->target_filter, 24);
+                                            } elseif ($alloc->target_kategori === 'kelas_pengajian' && $alloc->target_filter) {
+                                                $targetDetail = 'Pengajian: ' . \Illuminate\Support\Str::limit($alloc->target_filter, 24);
+                                            } elseif ($alloc->target_kategori === 'kelas_sekolah' && $alloc->target_filter) {
+                                                $targetDetail = 'Sekolah: ' . $alloc->target_filter;
+                                            }
+                                        @endphp
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border {{ $badgeColor }}">
+                                                <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                    <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                                                    <rect x="9" y="9" width="6" height="6"></rect>
+                                                </svg>
+                                                <span class="break-all">{{ $alloc->device_id ?: 'Semua Mesin' }}{{ $genderTag }}</span>
+                                            </span>
+                                            @if($alloc->device && $alloc->device->nama_lokasi)
+                                                <span class="text-[11.5px] text-slate-600 font-medium">{{ $alloc->device->nama_lokasi }}</span>
+                                            @endif
+                                            @if($targetDetail)
+                                                <span class="text-[11px] text-slate-400">&bull; {{ $targetDetail }}</span>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @elseif($s->device_id_target)
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#EFF4FF] text-[#0052FF] border border-[#0052FF]/20 font-mono text-[11px] font-bold">
+                                        {{ $s->device_id_target }}
+                                    </span>
+                                    <span class="text-[12px] font-medium text-slate-600">{{ $s->nama_lokasi ?? 'Lokasi belum diatur' }}</span>
+                                </div>
+                            @else
+                                <div class="text-[12.5px] font-bold text-slate-700">Semua Perangkat <span class="font-normal text-slate-400">(Lintas lokasi / Global)</span></div>
+                            @endif
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-200/70 flex items-start justify-between gap-3">
+                            <span class="text-[11.5px] font-semibold text-slate-500 shrink-0">Target Peserta</span>
+                            <div class="text-[12px] font-bold text-slate-800 text-right break-words">
+                                @if(isset($s->allocations) && $s->allocations->isNotEmpty())
+                                    @php
+                                        $targetSummariesMobile = $s->allocations->map(function($a) {
+                                            $g = $a->target_gender === 'L' ? 'Putra' : ($a->target_gender === 'P' ? 'Putri' : '');
+                                            return match($a->target_kategori) {
+                                                'gender' => ($g ? "Khusus $g" : 'Semua Santri'),
+                                                'kamar' => 'Kamar: ' . ($a->target_filter ?: 'Semua') . ($g ? " [$g]" : ''),
+                                                'kelas_pengajian' => 'Pengajian: ' . ($a->target_filter ?: 'Semua') . ($g ? " [$g]" : ''),
+                                                'kelas_sekolah' => 'Sekolah: ' . ($a->target_filter ?: 'Semua') . ($g ? " [$g]" : ''),
+                                                'pegawai' => 'Pegawai',
+                                                default => 'Semua Santri' . ($g ? " [$g]" : ''),
+                                            };
+                                        })->unique()->values();
+                                    @endphp
+                                    <span>{{ $targetSummariesMobile->implode(' • ') }}</span>
+                                @elseif($targetKat === 'kamar_khusus')
+                                    <span>Kamar: {{ $s->target_filter ?: 'Reguler' }}</span>
+                                @elseif($targetKat === 'sekolah')
+                                    <span>Sekolah ({{ $s->target_filter ?: 'Semua Siswa' }})</span>
+                                @elseif($targetKat === 'pegawai')
+                                    <span>Guru &amp; Pegawai</span>
+                                @else
+                                    <span>Semua Santri</span>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tombol Aksi 1-Tap (Edit & Hapus) -->
+                    <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
+                        <a href="{{ route('pengaturan.sesi.edit', $s->id) }}"
+                           class="ps-fl-action-btn bg-[#EFF4FF] border border-[#BFDBFE] text-[#0052FF]">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                            <span>Edit Sesi</span>
+                        </a>
+                        <button type="button"
+                                @click="confirmDeleteSesi({{ $s->id }}, @js($s->nama_sesi), @js($s->kode_sesi))"
+                                class="ps-fl-action-btn bg-rose-50 border border-rose-200 text-rose-600">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                            <span>Hapus</span>
+                        </button>
+                    </div>
+                </div>
+            @empty
+                <div class="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center">
+                    <div class="text-sm font-bold text-slate-800">Belum Ada Sesi Presensi</div>
+                    <p class="text-xs text-slate-500 mt-1">Ketuk tombol <strong>Tambah Sesi Baru</strong> di bagian bawah layar.</p>
+                </div>
+            @endforelse
+
+            @if($sesis->isNotEmpty())
+                <div x-show="filteredSesiIds().length === 0" x-cloak
+                     class="bg-white border border-dashed border-slate-300 rounded-2xl p-7 text-center">
+                    <div class="text-sm font-bold text-slate-800">Tidak ada jadwal yang cocok</div>
+                    <p class="text-xs text-slate-500 mt-1">Coba ubah kata kunci atau reset filter kategori.</p>
+                </div>
+            @endif
+
+            <!-- Mobile Pagination Sesi -->
+            <div x-show="sesiTotalPages() > 1" x-cloak
+                 class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-2xl px-3 py-2.5 shadow-2xs">
+                <button type="button"
+                        @click="if (sesiPage > 1) sesiPage--"
+                        :disabled="sesiPage <= 1"
+                        class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 disabled:opacity-40 text-xs font-bold text-slate-700">
+                    &larr; Sebelumnya
+                </button>
+                <span class="text-xs font-extrabold text-slate-700" x-text="'Hal ' + sesiPage + ' / ' + sesiTotalPages()"></span>
+                <button type="button"
+                        @click="if (sesiPage < sesiTotalPages()) sesiPage++"
+                        :disabled="sesiPage >= sesiTotalPages()"
+                        class="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 disabled:opacity-40 text-xs font-bold text-slate-700">
+                    Berikutnya &rarr;
+                </button>
+            </div>
+        </div>
+
+        <!-- =================================================== -->
+        <!-- MOBILE TAB 2: DAFTAR KARTU PERANGKAT ESP32          -->
+        <!-- =================================================== -->
+        <div x-show="activeTab === 'devices'" x-cloak class="flex flex-col gap-3">
+            <!-- Search Pill + Filter Button -->
+            <div class="ps-fl-search-row">
+                <div class="ps-fl-search-box">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="search"
+                           x-model="deviceSearchQuery"
+                           placeholder="Cari serial ESP32 atau lokasi..."
+                           class="ps-fl-search-input">
+                    <button type="button"
+                            x-show="deviceSearchQuery.length > 0"
+                            x-cloak
+                            @click="deviceSearchQuery = ''"
+                            class="absolute right-3 text-slate-400 hover:text-slate-700">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <button type="button"
+                        @click="draftDeviceStatus = deviceStatusFilter; draftDeviceArea = deviceAreaFilter; showMobileDeviceFilter = true"
+                        class="ps-fl-filter-btn"
+                        :class="activeDeviceFilterCount() > 0 ? 'has-filter' : ''">
+                    <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M2.628 1.601C5.028 1.206 7.49 1 10 1s4.973.206 7.372.601a.75.75 0 01.628.74v2.288a2.25 2.25 0 01-.659 1.59l-4.682 4.683a2.25 2.25 0 00-.659 1.59v3.037c0 .684-.31 1.33-.844 1.757l-1.937 1.55A.75.75 0 018 18.25v-5.757a2.25 2.25 0 00-.659-1.591L2.659 6.22A2.25 2.25 0 012 4.629V2.34a.75.75 0 01.628-.74z" clip-rule="evenodd" />
+                    </svg>
+                    <span>Filter</span>
+                    <span x-show="activeDeviceFilterCount() > 0"
+                          x-cloak
+                          x-text="activeDeviceFilterCount()"
+                          class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#0052FF] text-white text-[10.5px] font-extrabold"></span>
+                </button>
+            </div>
+
+            <!-- Quick Status Chips -->
+            <div class="ps-fl-chip-strip">
+                <button type="button"
+                        @click="deviceStatusFilter = 'all'"
+                        class="ps-fl-choice-chip"
+                        :class="deviceStatusFilter === 'all' ? 'is-selected' : ''">
+                    Semua ({{ $allDevices->count() }})
+                </button>
+                <button type="button"
+                        @click="deviceStatusFilter = 'aktif'"
+                        class="ps-fl-choice-chip"
+                        :class="deviceStatusFilter === 'aktif' ? 'is-selected' : ''">
+                    Aktif ({{ $devices->count() }})
+                </button>
+                <button type="button"
+                        @click="deviceStatusFilter = 'nonaktif'"
+                        class="ps-fl-choice-chip"
+                        :class="deviceStatusFilter === 'nonaktif' ? 'is-selected' : ''">
+                    Nonaktif ({{ max(0, $allDevices->count() - $devices->count()) }})
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 px-0.5">
+                <span class="text-[12px] font-bold text-slate-500"
+                      x-text="filteredDevicesCount() + ' dari {{ $allDevices->count() }} perangkat ESP32'"></span>
+                <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                    MQTT Auto-Discovery
+                </span>
+            </div>
+
+            @forelse($allDevices as $dev)
+                @php
+                    $isNewUnlabeled = str_contains(strtolower((string) $dev->nama_lokasi), 'belum diberi lokasi');
+                    $lastSeenFormatted = $dev->last_seen_at
+                        ? \Carbon\Carbon::parse($dev->last_seen_at)->diffForHumans()
+                        : null;
+                @endphp
+                <div x-show="matchesDeviceFilter({{ $dev->id }})" class="ps-fl-card">
+                    <div class="flex items-start gap-3">
+                        <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border {{ $dev->status_aktif ? 'bg-emerald-50 border-emerald-200 text-emerald-600' : 'bg-rose-50 border-rose-200 text-rose-500' }}">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                                <rect x="9" y="9" width="6" height="6"></rect>
+                            </svg>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="text-[14.5px] font-extrabold leading-snug break-words {{ $isNewUnlabeled ? 'text-amber-700' : 'text-slate-900' }}">
+                                    {{ $dev->nama_lokasi }}
+                                </div>
+                                @if($dev->status_aktif)
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10.5px] font-extrabold shrink-0">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                        Aktif
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-600 text-[10.5px] font-bold shrink-0">
+                                        Nonaktif
+                                    </span>
+                                @endif
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#EFF4FF] text-[#0052FF] border border-[#0052FF]/20 font-mono text-[11px] font-bold break-all">
+                                    {{ $dev->device_id }}
+                                </span>
+                                @if($isNewUnlabeled)
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[10.5px] font-bold">
+                                        Beri Nama Lokasi
+                                    </span>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ps-fl-detail-box">
+                        <div class="flex items-center justify-between gap-2 text-[12px]">
+                            <span class="font-semibold text-slate-500">Area &amp; Sesi</span>
+                            <span class="font-bold text-slate-800">
+                                <span class="capitalize">{{ strtolower($dev->kategori_area) }}</span>
+                                <span class="text-slate-300 mx-1">&bull;</span>
+                                <span class="text-[#0052FF]">{{ $dev->total_sesi }} sesi</span>
+                            </span>
+                        </div>
+                        @if(!empty($dev->ip_address))
+                        <div class="flex items-center justify-between gap-2 text-[12px]">
+                            <span class="font-semibold text-slate-500">Alamat IP</span>
+                            <span class="font-mono font-bold text-slate-800">{{ $dev->ip_address }}</span>
+                        </div>
+                        @endif
+                        <div class="flex items-center justify-between gap-2 text-[12px]">
+                            <span class="font-semibold text-slate-500">Koneksi</span>
+                            <span class="font-semibold text-slate-700 text-right">
+                                {{ $lastSeenFormatted ? 'Terhubung ' . $lastSeenFormatted : 'Belum pernah mengirim sinyal' }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100">
+                        <button type="button"
+                                @click="openEditDeviceModal({{ $dev->id }}, @js($dev->device_id), @js($dev->nama_lokasi), @js($dev->kategori_area))"
+                                class="ps-fl-action-btn bg-[#EFF4FF] border border-[#BFDBFE] text-[#0052FF]">
+                            <span>Lokasi</span>
+                        </button>
+                        <form action="{{ route('pengaturan.sesi.device.toggle', $dev->id) }}" method="POST" class="m-0">
+                            @csrf
+                            @method('PATCH')
+                            <button type="submit"
+                                    class="ps-fl-action-btn {{ $dev->status_aktif ? 'bg-amber-50 border border-amber-200 text-amber-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-700' }}">
+                                <span>{{ $dev->status_aktif ? 'Matikan' : 'Aktifkan' }}</span>
+                            </button>
+                        </form>
+                        <form action="{{ route('pengaturan.sesi.device.destroy', $dev->id) }}" method="POST" class="m-0"
+                              onsubmit="return confirm('Hapus perangkat {{ $dev->device_id }}? Sesi yang terhubung ke alat ini akan otomatis dikembalikan ke Semua Perangkat (Global).');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit"
+                                    class="ps-fl-action-btn bg-rose-50 border border-rose-200 text-rose-600">
+                                <span>Hapus</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            @empty
+                <div class="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center">
+                    <div class="text-sm font-bold text-slate-900">Belum Ada Perangkat ESP32</div>
+                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                        Nyalakan ESP32 atau tap 1 kartu NFC agar serial hardware otomatis terdeteksi.
+                    </p>
+                </div>
+            @endforelse
+        </div>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- STICKY MOBILE BOTTOM ACTION BAR (FLUTTER FAB / BULK)    -->
+    <!-- ======================================================= -->
+    <div class="ps-mobile-bottom-bar" id="pengaturanSesiMobileBottomBar">
+        <template x-if="activeTab === 'sesi' && selectedSesiIds.length > 0">
+            <div class="flex items-center gap-2 w-full">
+                <button type="button"
+                        @click="selectedSesiIds = []"
+                        class="ps-fl-fab-secondary shrink-0">
+                    <span>Batal (<span x-text="selectedSesiIds.length"></span>)</span>
+                </button>
+                <button type="button"
+                        @click="showBulkDeleteModal = true"
+                        class="ps-fl-fab-danger">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    <span>Hapus Terpilih</span>
+                </button>
+            </div>
+        </template>
+
+        <template x-if="activeTab === 'sesi' && selectedSesiIds.length === 0">
+            <a href="{{ route('pengaturan.sesi.create') }}" class="ps-fl-fab-primary">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Tambah Sesi Baru</span>
+            </a>
+        </template>
+
+        <template x-if="activeTab === 'devices'">
+            <button type="button" @click="openCreateDeviceModal()" class="ps-fl-fab-primary">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+                </svg>
+                <span>Deteksi / Daftarkan ESP32</span>
+            </button>
+        </template>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- FLUTTER BOTTOM SHEET: FILTER JADWAL SESI (MOBILE)       -->
+    <!-- ======================================================= -->
+    <div x-show="showMobileSesiFilter" x-cloak class="ps-mobile-sheet-backdrop" @click="showMobileSesiFilter = false"></div>
+    <div x-show="showMobileSesiFilter" x-cloak class="ps-mobile-sheet" id="mobileSesiFilterSheet">
+        <div class="ps-fl-handle"></div>
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-extrabold text-slate-900">Filter Jadwal Sesi</h3>
+            <button type="button" @click="showMobileSesiFilter = false" class="text-2xl leading-none text-slate-400 px-1">&times;</button>
+        </div>
+
+        <div class="space-y-4">
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Kategori Sesi</div>
+                <div class="grid grid-cols-2 gap-2">
+                    <template x-for="kf in kategoriFilters" :key="'mob-kat-' + kf.value">
+                        <button type="button"
+                                @click="draftKategori = kf.value"
+                                class="ps-fl-opt-tile"
+                                :class="draftKategori === kf.value ? 'is-selected' : ''">
+                            <span x-text="kf.label"></span>
+                            <svg x-show="draftKategori === kf.value" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                        </button>
+                    </template>
+                </div>
+            </div>
+
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Target Peserta</div>
+                <div class="flex flex-col gap-2">
+                    @foreach([
+                        ['value' => 'all', 'label' => 'Semua Target'],
+                        ['value' => 'semua_santri', 'label' => 'Semua Santri'],
+                        ['value' => 'kamar_khusus', 'label' => 'Kamar Khusus'],
+                        ['value' => 'sekolah', 'label' => 'Siswa Sekolah'],
+                        ['value' => 'pegawai', 'label' => 'Guru & Pegawai'],
+                    ] as $tOpt)
+                    <button type="button"
+                            @click="draftTarget = '{{ $tOpt['value'] }}'"
+                            class="ps-fl-opt-tile"
+                            :class="draftTarget === '{{ $tOpt['value'] }}' ? 'is-selected' : ''">
+                        <span>{{ $tOpt['label'] }}</span>
+                        <svg x-show="draftTarget === '{{ $tOpt['value'] }}'" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                    </button>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-2">
+                <button type="button" @click="resetSesiFilters()" class="ps-fl-fab-secondary w-full">Reset</button>
+                <button type="button" @click="applySesiFilters()" class="ps-fl-fab-primary w-full">Terapkan Filter</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- FLUTTER BOTTOM SHEET: FILTER PERANGKAT ESP32 (MOBILE)   -->
+    <!-- ======================================================= -->
+    <div x-show="showMobileDeviceFilter" x-cloak class="ps-mobile-sheet-backdrop" @click="showMobileDeviceFilter = false"></div>
+    <div x-show="showMobileDeviceFilter" x-cloak class="ps-mobile-sheet" id="mobileDeviceFilterSheet">
+        <div class="ps-fl-handle"></div>
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-extrabold text-slate-900">Filter Perangkat ESP32</h3>
+            <button type="button" @click="showMobileDeviceFilter = false" class="text-2xl leading-none text-slate-400 px-1">&times;</button>
+        </div>
+
+        <div class="space-y-4">
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Status Perangkat</div>
+                <div class="flex flex-col gap-2">
+                    @foreach([
+                        ['value' => 'all', 'label' => 'Semua Status (' . $allDevices->count() . ')'],
+                        ['value' => 'aktif', 'label' => 'Aktif / Online (' . $devices->count() . ')'],
+                        ['value' => 'nonaktif', 'label' => 'Nonaktif (' . max(0, $allDevices->count() - $devices->count()) . ')'],
+                    ] as $stOpt)
+                    <button type="button"
+                            @click="draftDeviceStatus = '{{ $stOpt['value'] }}'"
+                            class="ps-fl-opt-tile"
+                            :class="draftDeviceStatus === '{{ $stOpt['value'] }}' ? 'is-selected' : ''">
+                        <span>{{ $stOpt['label'] }}</span>
+                        <svg x-show="draftDeviceStatus === '{{ $stOpt['value'] }}'" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                    </button>
+                    @endforeach
+                </div>
+            </div>
+
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Kategori Area</div>
+                <div class="flex flex-col gap-2">
+                    @foreach([
+                        ['value' => 'all', 'label' => 'Semua Area'],
+                        ['value' => 'pondok', 'label' => 'Pondok / Asrama'],
+                        ['value' => 'sekolah', 'label' => 'Sekolah Formal'],
+                    ] as $arOpt)
+                    <button type="button"
+                            @click="draftDeviceArea = '{{ $arOpt['value'] }}'"
+                            class="ps-fl-opt-tile"
+                            :class="draftDeviceArea === '{{ $arOpt['value'] }}' ? 'is-selected' : ''">
+                        <span>{{ $arOpt['label'] }}</span>
+                        <svg x-show="draftDeviceArea === '{{ $arOpt['value'] }}'" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                    </button>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-2">
+                <button type="button" @click="resetDeviceFilters()" class="ps-fl-fab-secondary w-full">Reset</button>
+                <button type="button" @click="applyDeviceFilters()" class="ps-fl-fab-primary w-full">Terapkan Filter</button>
+            </div>
+        </div>
+    </div>
+
 
 
     <!-- ======================================================= -->
     <!-- MODAL KONFIRMASI HAPUS SESI TUNGGAL (GAMBAR 5 STYLE)    -->
     <!-- ======================================================= -->
     <div x-show="deleteTarget.show" x-cloak
-         class="fixed inset-0 z-[200] flex items-center justify-center p-4"
+         class="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-0 sm:p-4"
          @keydown.escape.window="deleteTarget.show = false">
         <div x-show="deleteTarget.show" x-transition.opacity @click="deleteTarget.show = false" class="fixed inset-0 bg-gray-900/45 backdrop-blur-[2px]"></div>
 
         <div x-show="deleteTarget.show"
              x-transition
-             class="relative w-full max-w-[400px] bg-white border border-gray-200 rounded-2xl shadow-2xl p-6 text-center z-10">
+             class="relative w-full sm:max-w-[400px] bg-white border border-gray-200 rounded-t-[24px] sm:rounded-2xl shadow-2xl p-6 pb-8 sm:pb-6 text-center z-10">
+            <div class="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-4 sm:hidden"></div>
             <button type="button"
                     @click="deleteTarget.show = false"
                     class="absolute top-4 right-4 w-8 h-8 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 flex items-center justify-center transition"
@@ -979,11 +2076,11 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                 @method('DELETE')
                 <button type="button"
                         @click="deleteTarget.show = false"
-                        class="w-full py-2.5 px-4 rounded-lg bg-white hover:bg-gray-50 text-gray-800 text-sm font-semibold border border-gray-300 shadow-2xs transition">
+                        class="w-full py-2.5 px-4 rounded-xl sm:rounded-lg bg-white hover:bg-gray-50 text-gray-800 text-sm font-semibold border border-gray-300 shadow-2xs transition">
                     Batal
                 </button>
                 <button type="submit"
-                        class="w-full py-2.5 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition">
+                        class="w-full py-2.5 px-4 rounded-xl sm:rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition">
                     Hapus
                 </button>
             </form>
@@ -994,13 +2091,14 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
     <!-- MODAL KONFIRMASI HAPUS SESI TERPILIH / BULK (GAMBAR 5)  -->
     <!-- ======================================================= -->
     <div x-show="showBulkDeleteModal" x-cloak
-         class="fixed inset-0 z-[200] flex items-center justify-center p-4"
+         class="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-0 sm:p-4"
          @keydown.escape.window="showBulkDeleteModal = false">
         <div x-show="showBulkDeleteModal" x-transition.opacity @click="showBulkDeleteModal = false" class="fixed inset-0 bg-gray-900/45 backdrop-blur-[2px]"></div>
 
         <div x-show="showBulkDeleteModal"
              x-transition
-             class="relative w-full max-w-[400px] bg-white border border-gray-200 rounded-2xl shadow-2xl p-6 text-center z-10">
+             class="relative w-full sm:max-w-[400px] bg-white border border-gray-200 rounded-t-[24px] sm:rounded-2xl shadow-2xl p-6 pb-8 sm:pb-6 text-center z-10">
+            <div class="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-4 sm:hidden"></div>
             <button type="button"
                     @click="showBulkDeleteModal = false"
                     class="absolute top-4 right-4 w-8 h-8 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 flex items-center justify-center transition"
@@ -1025,11 +2123,11 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                 <input type="hidden" name="sesi_ids" :value="selectedSesiIds.join(',')">
                 <button type="button"
                         @click="showBulkDeleteModal = false"
-                        class="w-full py-2.5 px-4 rounded-lg bg-white hover:bg-gray-50 text-gray-800 text-sm font-semibold border border-gray-300 shadow-2xs transition">
+                        class="w-full py-2.5 px-4 rounded-xl sm:rounded-lg bg-white hover:bg-gray-50 text-gray-800 text-sm font-semibold border border-gray-300 shadow-2xs transition">
                     Batal
                 </button>
                 <button type="submit"
-                        class="w-full py-2.5 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition">
+                        class="w-full py-2.5 px-4 rounded-xl sm:rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition">
                     Hapus
                 </button>
             </form>
@@ -1040,14 +2138,15 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
     <!-- MODAL DETEKSI / DAFTARKAN / EDIT LOKASI ESP32           -->
     <!-- ======================================================= -->
     <div x-show="showDeviceModal" x-cloak
-         class="fixed inset-0 z-[200] flex items-center justify-center p-4"
+         class="fixed inset-0 z-[200] flex items-end sm:items-center justify-center p-0 sm:p-4"
          @keydown.escape.window="closeDeviceModal()">
         <div x-show="showDeviceModal" x-transition.opacity @click="closeDeviceModal()" class="fixed inset-0 bg-gray-900/45 backdrop-blur-[2px]"></div>
 
         <div x-show="showDeviceModal"
              x-transition
-             class="relative w-full max-w-lg bg-white border border-gray-200 rounded-2xl shadow-2xl overflow-hidden z-10">
-            <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between bg-white">
+             class="relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto bg-white border border-gray-200 rounded-t-[24px] sm:rounded-2xl shadow-2xl z-10">
+            <div class="w-10 h-1 rounded-full bg-slate-300 mx-auto mt-3 sm:hidden"></div>
+            <div class="px-5 sm:px-6 py-4 border-b border-gray-200 flex items-center justify-between bg-white">
                 <div>
                     <h3 class="text-base font-extrabold text-gray-950"
                         x-text="deviceModalMode === 'create' ? 'Deteksi / Daftarkan Serial ESP32' : 'Ubah Nama Lokasi Perangkat'"></h3>
@@ -1067,7 +2166,7 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                     <input type="hidden" name="_method" value="PUT">
                 </template>
 
-                <div class="p-6 space-y-4 bg-white">
+                <div class="p-5 sm:p-6 space-y-4 bg-white">
                     <!-- Radar Auto-Detect Serial Live (Electric Blue Theme) -->
                     <div x-show="deviceModalMode === 'create'"
                          class="p-3.5 rounded-xl border transition"
@@ -1114,7 +2213,7 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                                maxlength="50"
                                placeholder="Contoh: ESP32-A4CF1298B3E0"
                                :class="deviceModalMode === 'edit' ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : 'bg-white text-gray-900'"
-                               class="w-full px-3.5 py-2 rounded-lg border border-gray-300 focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/15 text-sm font-mono font-bold placeholder-gray-400 outline-none transition">
+                               class="w-full px-3.5 py-2.5 rounded-xl sm:rounded-lg border border-gray-300 focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/15 text-sm font-mono font-bold placeholder-gray-400 outline-none transition">
                     </div>
 
                     <div>
@@ -1127,30 +2226,48 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                                required
                                maxlength="100"
                                placeholder="Contoh: Pintu Kamar Reguler / Teras Masjid"
-                               class="w-full px-3.5 py-2 rounded-lg bg-white border border-gray-300 focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/15 text-sm text-gray-900 placeholder-gray-400 outline-none transition">
+                               class="w-full px-3.5 py-2.5 rounded-xl sm:rounded-lg bg-white border border-gray-300 focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/15 text-sm text-gray-900 placeholder-gray-400 outline-none transition">
                     </div>
 
                     <div>
                         <label class="block text-xs font-semibold text-gray-700 mb-1.5">Kategori Area</label>
                         <select name="kategori_area"
                                 x-model="deviceForm.kategori_area"
-                                class="w-full px-3.5 py-2 rounded-lg bg-white border border-gray-300 focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/15 text-sm text-gray-900 outline-none transition">
+                                class="hidden md:block w-full px-3.5 py-2 rounded-lg bg-white border border-gray-300 focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/15 text-sm text-gray-900 outline-none transition">
                             <option value="pondok">Pondok / Asrama</option>
                             <option value="sekolah">Sekolah (SMP / SMA)</option>
                             <option value="dapur">Dapur / Ruang Makan</option>
                             <option value="umum">Area Umum / Kantor</option>
                         </select>
+                        <div class="grid grid-cols-2 gap-2 md:hidden">
+                            @foreach([
+                                ['value' => 'pondok', 'label' => 'Pondok / Asrama'],
+                                ['value' => 'sekolah', 'label' => 'Sekolah (SMP/SMA)'],
+                                ['value' => 'dapur', 'label' => 'Dapur / Makan'],
+                                ['value' => 'umum', 'label' => 'Umum / Kantor'],
+                            ] as $areaOpt)
+                            <button type="button"
+                                    @click="deviceForm.kategori_area = '{{ $areaOpt['value'] }}'"
+                                    class="ps-fl-opt-tile text-xs"
+                                    :class="deviceForm.kategori_area === '{{ $areaOpt['value'] }}' ? 'is-selected' : ''">
+                                <span class="truncate">{{ $areaOpt['label'] }}</span>
+                                <svg x-show="deviceForm.kategori_area === '{{ $areaOpt['value'] }}'" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                </svg>
+                            </button>
+                            @endforeach
+                        </div>
                     </div>
                 </div>
 
-                <div class="px-6 py-4 border-t border-gray-200 bg-gray-50/70 flex items-center justify-end gap-2.5">
+                <div class="px-5 sm:px-6 py-4 pb-6 sm:pb-4 border-t border-gray-200 bg-gray-50/70 grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5">
                     <button type="button"
                             @click="closeDeviceModal()"
-                            class="px-4 py-2 rounded-lg bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold border border-gray-300 transition">
+                            class="px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold border border-gray-300 transition">
                         Batal
                     </button>
                     <button type="submit"
-                            class="px-5 py-2 rounded-lg bg-[#0052FF] hover:bg-[#0043D4] active:bg-[#0038B3] text-white text-sm font-semibold shadow-sm shadow-[#0052FF]/20 transition"
+                            class="px-5 py-2.5 sm:py-2 rounded-xl sm:rounded-lg bg-[#0052FF] hover:bg-[#0043D4] active:bg-[#0038B3] text-white text-sm font-semibold shadow-sm shadow-[#0052FF]/20 transition"
                             x-text="deviceModalMode === 'create' ? 'Simpan Perangkat' : 'Simpan Nama Lokasi'">
                     </button>
                 </div>
@@ -1180,6 +2297,8 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
             sesiPage: 1,
             showSesiFilterPopover: false,
             showSesiColPopover: false,
+            showMobileSesiFilter: false,
+            showMobileDeviceFilter: false,
             sesiCols: {
                 nama: true,
                 perangkat: true,
@@ -1268,6 +2387,15 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                 if (tab === 'devices' || tab === 'sesi') {
                     this.activeTab = tab;
                     window.dispatchEvent(new CustomEvent('nfc-sync-sidebar', { detail: { tab } }));
+                    try {
+                        const url = new URL(window.location.href);
+                        if (tab === 'devices') {
+                            url.searchParams.set('tab', 'devices');
+                        } else {
+                            url.searchParams.delete('tab');
+                        }
+                        window.history.replaceState({}, '', url.pathname + url.search);
+                    } catch(e) {}
                 }
             },
 
@@ -1303,6 +2431,7 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                 this.filterTarget = this.draftTarget;
                 this.sesiPage = 1;
                 this.showSesiFilterPopover = false;
+                this.showMobileSesiFilter = false;
             },
 
             resetSesiFilters() {
@@ -1312,6 +2441,7 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                 this.draftTarget = 'all';
                 this.sesiPage = 1;
                 this.showSesiFilterPopover = false;
+                this.showMobileSesiFilter = false;
             },
 
             filteredSesiIds() {
@@ -1329,7 +2459,9 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                             || (s.nama_sesi && s.nama_sesi.toLowerCase().includes(q))
                             || (s.nama_lokasi && s.nama_lokasi.toLowerCase().includes(q))
                             || (s.device_id_target && s.device_id_target.toLowerCase().includes(q))
-                            || (s.target_filter && s.target_filter.toLowerCase().includes(q));
+                            || (s.target_filter && s.target_filter.toLowerCase().includes(q))
+                            || (s.alloc_devices && s.alloc_devices.toLowerCase().includes(q))
+                            || (s.alloc_targets && s.alloc_targets.toLowerCase().includes(q));
                     })
                     .map(s => Number(s.id));
             },
@@ -1405,6 +2537,7 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                 this.deviceStatusFilter = this.draftDeviceStatus;
                 this.deviceAreaFilter = this.draftDeviceArea;
                 this.showDeviceFilterPopover = false;
+                this.showMobileDeviceFilter = false;
             },
 
             resetDeviceFilters() {
@@ -1413,6 +2546,7 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                 this.deviceStatusFilter = 'all';
                 this.deviceAreaFilter = 'all';
                 this.showDeviceFilterPopover = false;
+                this.showMobileDeviceFilter = false;
             },
 
             matchesDeviceFilter(id) {
