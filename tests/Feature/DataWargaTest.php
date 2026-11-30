@@ -68,6 +68,17 @@ class DataWargaTest extends TestCase
         $res->assertSee('Ustadz Ahmad Terdaftar');
         $res->assertSee('Matematika');
         $res->assertDontSee('Budi Akun Baru Belum Terdaftar');
+        $res->assertSee('guruMobileFlutterView');
+        $res->assertSee('fl-dw-hero');
+        $res->assertSee('fl-dw-card');
+        $res->assertSee('guruMobileBottomBar');
+
+        // Pastikan blok mobile Flutter muncul setelah .table-card agar tidak di-dock oleh app.js
+        $guruHtml = $res->getContent();
+        $this->assertGreaterThan(
+            strpos($guruHtml, 'table-card dw-desktop-only'),
+            strpos($guruHtml, 'id="guruMobileFlutterView"')
+        );
     }
 
     public function test_menu_lulus_and_mutasi_flows(): void
@@ -118,16 +129,42 @@ class DataWargaTest extends TestCase
             'tujuan_mutasi' => 'MAN 2 Kota Madiun',
         ]);
 
-        // Pastikan halaman Lulus dan Mutasi menampilkan masing-masing siswa
-        $this->actingAs($this->yayasan)->get(route('data-warga.lulus'))
+        // Pastikan halaman Lulus dan Mutasi menampilkan masing-masing siswa beserta tampilan mobile Flutter
+        $lulusRes = $this->actingAs($this->yayasan)->get(route('data-warga.lulus'))
             ->assertStatus(200)
             ->assertSee('Santri Lulus Pondok')
-            ->assertSee('Pondok & Sekolah');
+            ->assertSee('Pondok & Sekolah')
+            ->assertSee('lulusMobileFlutterView')
+            ->assertSee('fl-dw-stat-grid-3')
+            ->assertSee('fl-dw-card')
+            ->assertSee('lulusMobileBottomBar')
+            ->assertSee('dw-flutter-modal')
+            ->assertSee('modalEditLulus' . $siswa1->id);
 
-        $this->actingAs($this->yayasan)->get(route('data-warga.mutasi'))
+        $lulusHtml = $lulusRes->getContent();
+        $lulusTablePos  = strpos($lulusHtml, 'table-card dw-desktop-only');
+        $lulusMobilePos = strpos($lulusHtml, 'id="lulusMobileFlutterView"');
+        $lulusModalPos  = strpos($lulusHtml, 'id="modalEditLulus' . $siswa1->id . '"');
+        $this->assertGreaterThan($lulusTablePos, $lulusMobilePos);
+        $this->assertGreaterThan($lulusMobilePos, $lulusModalPos);
+
+        $mutasiRes = $this->actingAs($this->yayasan)->get(route('data-warga.mutasi'))
             ->assertStatus(200)
             ->assertSee('Santri Pindah Mutasi')
-            ->assertSee('MAN 2 Kota Madiun');
+            ->assertSee('MAN 2 Kota Madiun')
+            ->assertSee('mutasiMobileFlutterView')
+            ->assertSee('fl-dw-hero is-amber')
+            ->assertSee('fl-dw-card')
+            ->assertSee('mutasiMobileBottomBar')
+            ->assertSee('dw-flutter-modal')
+            ->assertSee('modalEditMutasi' . $siswa2->id);
+
+        $mutasiHtml = $mutasiRes->getContent();
+        $mutasiTablePos  = strpos($mutasiHtml, 'table-card dw-desktop-only');
+        $mutasiMobilePos = strpos($mutasiHtml, 'id="mutasiMobileFlutterView"');
+        $mutasiModalPos  = strpos($mutasiHtml, 'id="modalEditMutasi' . $siswa2->id . '"');
+        $this->assertGreaterThan($mutasiTablePos, $mutasiMobilePos);
+        $this->assertGreaterThan($mutasiMobilePos, $mutasiModalPos);
 
         // Pastikan siswa lulus dan mutasi tidak tampil di daftar Siswa aktif
         $this->actingAs($this->yayasan)->get(route('siswa'))
