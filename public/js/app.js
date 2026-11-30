@@ -548,7 +548,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // ==========================================
   function hoistModalsFromTable(table) {
     if (!table || !table.tBodies || !table.tBodies.length) return;
-    var modals = table.tBodies[0].querySelectorAll('.app-modal, [role="dialog"]');
+    var modals = table.tBodies[0].querySelectorAll('.app-modal, .clean-modal-backdrop, .pk-modal-backdrop, [role="dialog"]');
     Array.from(modals).forEach(function (mdl) {
       mdl.classList.add('fl-auto-bottom-modal');
       document.body.appendChild(mdl);
@@ -558,10 +558,9 @@ document.addEventListener('DOMContentLoaded', function () {
   function shouldAutoFlutterTable(table, card) {
     if (!table || !card || !table.tHead || !table.tHead.rows.length || !table.tBodies.length) return false;
     if (table.closest('form')) return false;
-    if (table.closest('.app-modal, .pk-modal-backdrop, [role="dialog"]')) return false;
+    if (table.closest('.app-modal, .clean-modal-backdrop, .pk-modal-backdrop, [role="dialog"]')) return false;
     if (table.hasAttribute('data-no-flutter-mobile') || card.hasAttribute('data-no-flutter-mobile')) return false;
     if (table.classList.contains('no-flutter-mobile') || card.classList.contains('no-flutter-mobile')) return false;
-    if (table.classList.contains('permission-table')) return false;
     if (
       card.classList.contains('dw-desktop-only') ||
       card.classList.contains('soal-desktop-only') ||
@@ -576,7 +575,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (table.tHead.rows.length > 1) return false;
     var allThs = Array.from(table.tHead.rows[0].cells);
     var realThs = allThs.filter(function (th) { return !th.classList.contains('fi-ta-th-check'); });
-    if (realThs.length < 2 || realThs.length > 10) return false;
+    if (realThs.length < 2 || realThs.length > 14) return false;
     for (var i = 0; i < realThs.length; i++) {
       if ((realThs[i].colSpan || 1) > 1 || realThs[i].classList.contains('th-date-group')) {
         return false;
@@ -680,19 +679,27 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var noCol = headers.find(function (h) { return h.isNo; });
     var candidateContentCols = headers.filter(function (h) { return !h.isCheck && !h.isNo && !h.isAction; });
+
+    // Prioritas 3-tahap: utamakan Nama/Judul/Materi/Pengguna dulu, baru entitas lain, dan Kode/Serial terakhir
     var titleCol = candidateContentCols.find(function (h) {
-      return /nama|judul|mapel|mata pelajaran|materi|kegiatan|santri|siswa|guru|ustadz|buku|ujian|kelas|kamar|peran|template|kode|serial/i.test(h.label);
+      return /nama|judul|mapel|mata pelajaran|materi|kegiatan|santri|santriwati|siswa|pengguna|guru|ustadz|buku|ujian|perizinan|pelanggaran|agenda|acara/i.test(h.label);
+    }) || candidateContentCols.find(function (h) {
+      return /kelas|kamar|peran|jabatan|template|lembaga|hari|jam|tanggal/i.test(h.label);
+    }) || candidateContentCols.find(function (h) {
+      return !/^(kode|serial|id)$/i.test(h.label);
     }) || candidateContentCols[0] || null;
 
-    var badgeCol = candidateContentCols.find(function (h) {
-      return h !== titleCol && /status|jenjang|kategori|tipe|peran|kode|peringkat|hasil/i.test(h.label);
-    }) || null;
+    // Promosikan maksimal 2 kolom pendek bertipe kode/status/kategori/jenjang ke strip badge di header kartu
+    var badgeCols = candidateContentCols.filter(function (h) {
+      return h !== titleCol && /kode|serial|status|jenjang|kategori|tipe|peran|hasil|asrama/i.test(h.label);
+    }).slice(0, 2);
 
     var existingList = card.querySelector(':scope > .fl-auto-card-list');
     if (existingList) existingList.remove();
 
     var listEl = document.createElement('div');
     listEl.className = 'fl-auto-card-list';
+    var cardPairs = [];
 
     function renderSingleCard(tr, metaItem) {
       var cardEl = document.createElement('div');
@@ -703,6 +710,7 @@ document.addEventListener('DOMContentLoaded', function () {
       headEl.className = 'fl-auto-card-head';
 
       var cardCb = null;
+      var nativeCb = !metaItem ? tr.querySelector('td.fi-ta-td-check input[type="checkbox"], td:first-child input.fi-ta-checkbox') : null;
       if (metaItem && metaItem.cb) {
         cardCb = document.createElement('input');
         cardCb.type = 'checkbox';
@@ -712,6 +720,22 @@ document.addEventListener('DOMContentLoaded', function () {
         cardCb.addEventListener('change', function () {
           metaItem.selected = cardCb.checked;
           if (typeof onSelectChange === 'function') onSelectChange();
+        });
+        headEl.appendChild(cardCb);
+      } else if (nativeCb) {
+        cardCb = document.createElement('input');
+        cardCb.type = 'checkbox';
+        cardCb.className = 'fi-ta-checkbox fl-auto-cb';
+        cardCb.checked = !!nativeCb.checked;
+        cardCb.setAttribute('aria-label', 'Pilih item');
+        cardCb.addEventListener('change', function () {
+          nativeCb.checked = cardCb.checked;
+          cardEl.classList.toggle('is-selected', cardCb.checked);
+          nativeCb.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        nativeCb.addEventListener('change', function () {
+          cardCb.checked = nativeCb.checked;
+          cardEl.classList.toggle('is-selected', nativeCb.checked);
         });
         headEl.appendChild(cardCb);
       }
@@ -751,17 +775,28 @@ document.addEventListener('DOMContentLoaded', function () {
       }
       headInfo.appendChild(titleRow);
 
-      if (badgeCol && tr.cells[badgeCol.idx]) {
-        var bTd = tr.cells[badgeCol.idx];
-        var bTxt = (bTd.textContent || '').replace(/\s+/g, ' ').trim();
-        if (bTxt && bTxt !== '-' && bTxt !== '—') {
-          var badgeRow = document.createElement('div');
-          badgeRow.className = 'fl-auto-badge-row';
+      if (badgeCols.length > 0) {
+        var badgeRow = document.createElement('div');
+        badgeRow.className = 'fl-auto-badge-row';
+        var hasAnyBadge = false;
+        badgeCols.forEach(function (bc) {
+          var bTd = tr.cells[bc.idx];
+          if (!bTd) return;
+          var bTxt = (bTd.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!bTxt || bTxt === '-' || bTxt === '—') return;
           var bClone = bTd.cloneNode(true);
           proxyUnboundButtons(bClone, bTd);
-          while (bClone.firstChild) badgeRow.appendChild(bClone.firstChild);
-          headInfo.appendChild(badgeRow);
-        }
+          if (!bClone.querySelector('span, code, a, button')) {
+            var pill = document.createElement('span');
+            pill.className = 'fl-auto-no-pill';
+            pill.textContent = bTxt;
+            badgeRow.appendChild(pill);
+          } else {
+            while (bClone.firstChild) badgeRow.appendChild(bClone.firstChild);
+          }
+          hasAnyBadge = true;
+        });
+        if (hasAnyBadge) headInfo.appendChild(badgeRow);
       }
 
       headEl.appendChild(headInfo);
@@ -773,7 +808,7 @@ document.addEventListener('DOMContentLoaded', function () {
       var detailCount = 0;
 
       candidateContentCols.forEach(function (h) {
-        if (h === titleCol || h === badgeCol) return;
+        if (h === titleCol || badgeCols.indexOf(h) !== -1) return;
         var td = tr.cells[h.idx];
         if (!td) return;
         var valText = (td.textContent || '').replace(/\s+/g, ' ').trim();
@@ -853,7 +888,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     rows.forEach(function (tr, i) {
       var mItem = rowMetaOpt ? rowMetaOpt[i] : null;
-      listEl.appendChild(renderSingleCard(tr, mItem));
+      var cardNode = renderSingleCard(tr, mItem);
+      if (tr.style.display === 'none' || tr.hidden || tr.classList.contains('hidden')) {
+        cardNode.style.display = 'none';
+      }
+      listEl.appendChild(cardNode);
+      cardPairs.push({ tr: tr, card: cardNode });
     });
 
     // Empty state card
@@ -862,9 +902,13 @@ document.addEventListener('DOMContentLoaded', function () {
     var origEmptyCell = tbody.querySelector('td[colspan], td.cell-empty');
     var emptyMsg = origEmptyCell ? (origEmptyCell.textContent || '').replace(/\s+/g, ' ').trim() : 'Belum ada data untuk ditampilkan.';
     emptyEl.textContent = emptyMsg || 'Tidak ada data yang cocok.';
-    emptyEl.style.display = rows.length === 0 ? '' : 'none';
+    var initialVisibleCount = cardPairs.filter(function (p) { return p.card.style.display !== 'none'; }).length;
+    emptyEl.style.display = initialVisibleCount === 0 ? '' : 'none';
     listEl.appendChild(emptyEl);
 
+    if (tableWrap) {
+      tableWrap.classList.add('fl-auto-table-wrap');
+    }
     if (tableWrap && tableWrap.parentElement === card) {
       tableWrap.insertAdjacentElement('afterend', listEl);
     } else {
@@ -872,34 +916,56 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     card.classList.add('has-fl-auto-cards');
 
+    function syncStandaloneVisibility() {
+      var visibleCnt = 0;
+      cardPairs.forEach(function (p) {
+        var hidden = p.tr.style.display === 'none' || p.tr.hidden || p.tr.classList.contains('hidden');
+        p.card.style.display = hidden ? 'none' : '';
+        if (!hidden) visibleCnt++;
+      });
+      emptyEl.style.display = visibleCnt === 0 ? '' : 'none';
+    }
+
     return {
       listEl: listEl,
-      emptyEl: emptyEl
+      emptyEl: emptyEl,
+      syncStandaloneVisibility: syncStandaloneVisibility
     };
   }
 
   function initStandaloneFlutterMobileTables() {
-    var candidates = document.querySelectorAll('.table-card:not(.fi-ta-enhanced) table, .form-section-card:not(.fi-ta-enhanced) table.modern-table');
+    var candidates = document.querySelectorAll('.table-card:not(.fi-ta-enhanced) table, .fi-ta-ctn:not(.fi-ta-enhanced) table, .form-section-card:not(.fi-ta-enhanced) table');
     candidates.forEach(function (table) {
-      var card = table.closest('.table-card, .form-section-card');
+      var card = table.closest('.table-card, .fi-ta-ctn, .form-section-card');
       if (!card || card.classList.contains('fi-ta-enhanced') || card.dataset.flAutoBound === '1') return;
       if (!shouldAutoFlutterTable(table, card)) return;
 
-      var tableWrap = table.closest('.table-wrapper') || table.parentElement;
-      buildAutoFlutterCardsForTable(table, card, tableWrap, null, null);
+      var tableWrap = table.closest('.table-wrapper, .fi-ta-table-wrap, .table-container') || table.parentElement;
+      var handle = buildAutoFlutterCardsForTable(table, card, tableWrap, null, null);
       card.dataset.flAutoBound = '1';
 
-      // Pantau perubahan tbody dinamis (AJAX) agar kartu mobile ikut ter-update
+      // Pantau perubahan baris (AJAX / filter / pagination custom) agar kartu mobile selalu sinkron
       var tbody = table.tBodies[0];
       if (tbody && typeof MutationObserver !== 'undefined') {
-        var timer = null;
-        var obs = new MutationObserver(function () {
-          if (timer) clearTimeout(timer);
-          timer = setTimeout(function () {
-            buildAutoFlutterCardsForTable(table, card, tableWrap, null, null);
-          }, 60);
+        var rebuildTimer = null;
+        var visTimer = null;
+        var obs = new MutationObserver(function (mutations) {
+          var needsRebuild = mutations.some(function (mut) { return mut.type === 'childList'; });
+          if (needsRebuild) {
+            if (rebuildTimer) clearTimeout(rebuildTimer);
+            rebuildTimer = setTimeout(function () {
+              handle = buildAutoFlutterCardsForTable(table, card, tableWrap, null, null);
+            }, 60);
+          } else {
+            if (visTimer) clearTimeout(visTimer);
+            visTimer = setTimeout(function () {
+              if (handle && typeof handle.syncStandaloneVisibility === 'function') {
+                handle.syncStandaloneVisibility();
+              }
+            }, 20);
+          }
         });
-        obs.observe(tbody, { childList: true });
+        obs.observe(tbody, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
       }
     });
   }

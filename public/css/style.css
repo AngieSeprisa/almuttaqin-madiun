@@ -6055,15 +6055,15 @@ html.dark-mode .clean-input-control:focus {
   /* ========================================================
      UNIVERSAL MOBILE CARDS SYSTEM (MATCHING SCREENSHOT)
      ======================================================== */
-  .table-card:has(+ .mobile-card-list),
-  .table-card:has(~ .mobile-card-list),
-  .form-section-card:has(+ .mobile-card-list),
-  .form-section-card:has(~ .mobile-card-list),
-  .pk-table-card:has(+ .mobile-card-list),
-  .pk-table-card:has(~ .mobile-card-list),
-  .mapel-table-responsive:has(+ .mobile-card-list),
-  .table-responsive:has(+ .mobile-card-list),
-  .table-container:has(+ .mobile-card-list) {
+  .table-card:not(.has-fl-auto-cards):has(+ .mobile-card-list),
+  .table-card:not(.has-fl-auto-cards):has(~ .mobile-card-list),
+  .form-section-card:not(.has-fl-auto-cards):has(+ .mobile-card-list),
+  .form-section-card:not(.has-fl-auto-cards):has(~ .mobile-card-list),
+  .pk-table-card:not(.has-fl-auto-cards):has(+ .mobile-card-list),
+  .pk-table-card:not(.has-fl-auto-cards):has(~ .mobile-card-list),
+  .mapel-table-responsive:not(.has-fl-auto-cards):has(+ .mobile-card-list),
+  .table-responsive:not(.has-fl-auto-cards):has(+ .mobile-card-list),
+  .table-container:not(.has-fl-auto-cards):has(+ .mobile-card-list) {
     display: none !important;
   }
 
@@ -7913,9 +7913,9 @@ html.dark-mode .fi-confirm-btn-cancel {
     display: none !important;
   }
 
-  /* For tables WITHOUT a dedicated mobile list, display real desktop table with smooth horizontal scroll */
-  body .table-card.fi-ta-enhanced:not(.has-mobile-list):not(:has(.mobile-siswa-list)) > .table-wrapper:not(.table-wrapper-siswa-desktop),
-  .fi-ta-ctn:not(.has-mobile-list):not(:has(.mobile-siswa-list)) > .fi-ta-table-wrap:not(.table-wrapper-siswa-desktop) {
+  /* For tables WITHOUT a dedicated mobile list or Auto-Flutter cards, display real desktop table with smooth horizontal scroll */
+  body .table-card.fi-ta-enhanced:not(.has-mobile-list):not(.has-fl-auto-cards):not(:has(.mobile-siswa-list)) > .table-wrapper:not(.table-wrapper-siswa-desktop),
+  .fi-ta-ctn:not(.has-mobile-list):not(.has-fl-auto-cards):not(:has(.mobile-siswa-list)) > .fi-ta-table-wrap:not(.table-wrapper-siswa-desktop) {
     display: block !important;
     width: 100% !important;
     overflow-x: auto !important;
@@ -9631,26 +9631,42 @@ html.dark-mode .fi-select-group-label {
 }
 
 @media (max-width: 768px) {
-  /* 1. Sembunyikan tabel desktop & tampilkan daftar kartu Flutter saat .has-fl-auto-cards aktif */
-  body .table-card.has-fl-auto-cards > .table-wrapper,
-  body .table-card.fi-ta-enhanced.has-fl-auto-cards > .table-wrapper,
-  body .table-card.fi-ta-enhanced.has-fl-auto-cards > .fi-ta-table-wrap,
-  body .fi-ta-ctn.has-fl-auto-cards > .fi-ta-table-wrap,
-  body .form-section-card.has-fl-auto-cards > .table-wrapper {
+  /* 1. Pastikan kontainer Auto-Flutter tampil, dan sembunyikan SEMUA tabel desktop di dalamnya */
+  html body .table-card.has-fl-auto-cards,
+  html body .fi-ta-ctn.has-fl-auto-cards,
+  html body .form-section-card.has-fl-auto-cards {
+    display: block !important;
+  }
+
+  html body .has-fl-auto-cards .fl-auto-table-wrap,
+  html body .table-card.has-fl-auto-cards > .table-wrapper,
+  html body .table-card.fi-ta-enhanced.has-fl-auto-cards > .table-wrapper,
+  html body .table-card.fi-ta-enhanced.has-fl-auto-cards > .fi-ta-table-wrap,
+  html body .table-card.fi-ta-enhanced.has-fl-auto-cards > .fl-auto-table-wrap,
+  html body .fi-ta-ctn.has-fl-auto-cards > .fi-ta-table-wrap,
+  html body .fi-ta-ctn.has-fl-auto-cards > .table-wrapper,
+  html body .fi-ta-ctn.has-fl-auto-cards > .fl-auto-table-wrap,
+  html body .form-section-card.has-fl-auto-cards > .table-wrapper,
+  html body .form-section-card.has-fl-auto-cards > .table-container,
+  html body .form-section-card.has-fl-auto-cards > .fl-auto-table-wrap {
     display: none !important;
   }
 
-  body .table-card.has-fl-auto-cards,
-  body .table-card.fi-ta-enhanced.has-fl-auto-cards,
-  body .fi-ta-ctn.has-fl-auto-cards {
+  html body .table-card.has-fl-auto-cards,
+  html body .table-card.fi-ta-enhanced.has-fl-auto-cards {
     border-radius: 18px !important;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
   }
 
-  body .table-card.fi-ta-enhanced.has-fl-auto-cards > .fi-ta-header-toolbar,
-  body .fi-ta-ctn.has-fl-auto-cards > .fi-ta-header-toolbar {
+  html body .fi-ta-ctn.has-fl-auto-cards:not(.table-card) > .fl-auto-card-list,
+  html body .form-section-card.has-fl-auto-cards > .fl-auto-card-list {
+    padding: 10px 12px 14px;
+  }
+
+  html body .table-card.fi-ta-enhanced.has-fl-auto-cards > .fi-ta-header-toolbar,
+  html body .fi-ta-ctn.has-fl-auto-cards > .fi-ta-header-toolbar {
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
     border-radius: 16px;
@@ -9664,11 +9680,11 @@ html.dark-mode .fi-select-group-label {
     border-color: #334155;
   }
 
-  body .has-fl-auto-cards .fi-ta-col-wrap {
+  html body .has-fl-auto-cards .fi-ta-col-wrap {
     display: none !important;
   }
 
-  body .has-fl-auto-cards > .fi-ta-footer {
+  html body .has-fl-auto-cards > .fi-ta-footer {
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
     border-radius: 16px;
@@ -9680,7 +9696,7 @@ html.dark-mode .fi-select-group-label {
     border-color: #334155;
   }
 
-  body .has-fl-auto-cards > .fl-auto-card-list {
+  html body .has-fl-auto-cards > .fl-auto-card-list {
     display: flex !important;
     flex-direction: column;
     gap: 10px;
@@ -9887,7 +9903,9 @@ html.dark-mode .fi-select-group-label {
     height: 14px !important;
     flex-shrink: 0;
   }
-  .fl-auto-act-lbl {
+  .fl-auto-act-lbl,
+  .fl-auto-card-actions .pk-act-label {
+    display: inline !important;
     font-size: 12px;
     font-weight: 700;
     line-height: 1;
@@ -9933,11 +9951,13 @@ html.dark-mode .fi-select-group-label {
   }
 
   /* 6. Modal Hoisted Otomatis Tampil Sebagai Flutter Bottom Sheet di Mobile */
-  .app-modal.fl-auto-bottom-modal {
+  .app-modal.fl-auto-bottom-modal,
+  .clean-modal-backdrop.fl-auto-bottom-modal {
     align-items: flex-end !important;
     padding: 0 !important;
   }
-  .app-modal.fl-auto-bottom-modal .modal-dialog {
+  .app-modal.fl-auto-bottom-modal .modal-dialog,
+  .clean-modal-backdrop.fl-auto-bottom-modal > div {
     max-width: 100% !important;
     width: 100% !important;
     margin: 0 !important;
