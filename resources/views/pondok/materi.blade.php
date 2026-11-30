@@ -5,17 +5,6 @@
 @section('header-actions')
 @if(!auth()->check() || auth()->user()->canDo('materi_pondok', 'create'))
 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-    <form action="{{ route('pondok.materi.muat-standar') }}" method="POST" style="margin:0;">
-        @csrf
-        <button type="submit" class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:6px;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
-            <span>Muat Materi Standar</span>
-        </button>
-    </form>
     <button type="button" class="btn btn-primary" data-modal-target="modalTambahMateri" style="display:inline-flex; align-items:center; gap:6px;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
             <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -281,7 +270,7 @@
                         <td colspan="7" style="text-align:center; padding:44px 16px; color:var(--text-secondary);">
                             <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
                                 <span style="font-size:14px; font-weight:600;">Belum ada daftar materi pondok</span>
-                                <span style="font-size:12.5px;">Tambahkan materi Al-Qur'an atau Al-Hadist, atau muat daftar kitab standar.</span>
+                                <span style="font-size:12.5px;">Tambahkan materi Al-Qur'an atau Al-Hadist melalui tombol di bawah ini.</span>
                                 @if(!auth()->check() || auth()->user()->canDo('materi_pondok', 'create'))
                                 <div style="display:flex; gap:8px; margin-top:4px;">
                                     <button type="button" class="btn btn-sm btn-primary" data-modal-target="modalTambahMateri">

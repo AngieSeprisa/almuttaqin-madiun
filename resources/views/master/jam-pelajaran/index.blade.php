@@ -5,16 +5,6 @@
 @section('header-actions')
 <div class="mstr-header-actions">
     @if(!auth()->check() || auth()->user()->canDo('master_jam', 'create'))
-    <form action="{{ route('master.jam-pelajaran.muat-standar') }}" method="POST" class="d-inline" onsubmit="return confirm('Muat jadwal jam KBM standar (Senin-Jumat lengkap dengan jam 1-8, Upacara, Istirahat, dan Isoma)?');">
-        @csrf
-        <button type="submit" class="btn btn-secondary mstr-btn-action" title="Muat template standar Senin-Jumat">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
-                <path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16"></path>
-            </svg>
-            <span class="btn-text">Muat Jam Standar</span>
-        </button>
-    </form>
-
     <button type="button" class="btn btn-primary mstr-btn-action" onclick="bukaModalTambahSlot()" title="Tambah Slot Jam Pelajaran">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
             <path d="M12 5v14M5 12h14"></path>
@@ -702,7 +692,7 @@
                                     <polyline points="12 6 12 12 16 14"></polyline>
                                 </svg>
                                 <span style="font-size:15px; font-weight:600; color:var(--text-secondary);">Belum ada slot jam untuk hari ini</span>
-                                <span style="font-size:13px;">Gunakan tombol "Muat Jam Standar" untuk mengisi slot jam secara instan atau "Tambah Slot" manual.</span>
+                                <span style="font-size:13px;">Gunakan tombol "Tambah Slot" untuk menambahkan slot jam pelajaran.</span>
                             </div>
                         </td>
                     </tr>

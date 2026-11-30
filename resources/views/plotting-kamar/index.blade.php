@@ -4,25 +4,7 @@
 
 @section('header-actions')
 <div class="pk-header-actions-wrap">
-    {{-- Tombol Muat Standar --}}
     @if(!auth()->check() || auth()->user()->canDo('plotting_kamar', 'create'))
-    <form action="{{ route('plotting-kamar.muat-standar') }}" method="POST" class="d-inline" id="formMuatStandarKamar">
-        @csrf
-        <button type="button" class="pk-btn-secondary" title="Muat daftar kamar standar pondok pesantren"
-                onclick="openFiConfirm({
-                    variant: 'primary',
-                    title: 'Muat Kamar Standar Pondok',
-                    desc: 'Sistem akan memeriksa dan menambahkan daftar kamar standar (Reguler, Abu Bakar, Umar, Utsman, Ali, Khadijah, Aisyah, Fathimah) jika belum ada.',
-                    confirmText: 'Muat Standar',
-                    onConfirm: function() { document.getElementById('formMuatStandarKamar').submit(); }
-                })">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pk-btn-icon">
-                <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
-            </svg>
-            <span>Muat Standar</span>
-        </button>
-    </form>
-
     {{-- Tombol Buat Kamar Baru --}}
     <button type="button" class="pk-btn-add-kelas" onclick="openTambahKamarModal()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="pk-btn-icon">

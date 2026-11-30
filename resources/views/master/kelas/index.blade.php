@@ -4,18 +4,6 @@
 
 @section('header-actions')
 <div class="mstr-header-actions">
-    @if($isYayasan || auth()->user()?->canDo('master_kelas', 'create'))
-    <form action="{{ route('master.kelas.muat-standar') }}" method="POST" class="d-inline" onsubmit="return confirm('Muat ruang kelas standar untuk lembaga aktif?');">
-        @csrf
-        <button type="submit" class="btn btn-secondary mstr-btn-action" title="Muat otomatis kelas standar">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
-                <path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16"></path>
-            </svg>
-            <span class="btn-text">Muat Standar</span>
-        </button>
-    </form>
-    @endif
-
     <button type="button" class="btn btn-primary mstr-btn-action" onclick="bukaModalTambahKelas()" title="Tambah Ruang Kelas">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
             <path d="M12 5v14M5 12h14"></path>
@@ -598,7 +586,7 @@
                                     <polyline points="9 22 9 12 15 12 15 22"></polyline>
                                 </svg>
                                 <span style="font-size:15px; font-weight:600; color:var(--text-secondary);">Belum ada data ruang kelas</span>
-                                <span style="font-size:13px;">Klik tombol "Tambah Kelas" atau "Muat Standar" untuk mengisi ruang kelas secara otomatis.</span>
+                                <span style="font-size:13px;">Klik tombol "Tambah Kelas" untuk menambahkan ruang kelas baru.</span>
                             </div>
                         </td>
                     </tr>
