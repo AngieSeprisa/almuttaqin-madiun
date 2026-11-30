@@ -99,13 +99,13 @@
             bottom: 18.5mm;
         }
 
-        /* KOP RESMI MASING-MASING LEMBAGA (diberi inset 9mm agar aman dari kotak hitam sudut atas) */
+        /* KOP RESMI MASING-MASING LEMBAGA (diberi inset agar logo tidak terlalu minggir & aman dari kotak sudut) */
         .ljk-kop {
             display: flex;
             align-items: center;
-            gap: 3mm;
+            gap: 3.5mm;
             margin: 0 9mm;
-            padding-bottom: 1.5mm;
+            padding: 0 9.5mm 1.5mm;
         }
         .ljk-kop-logo-wrap {
             width: 21mm;
@@ -124,7 +124,7 @@
             display: block;
         }
         .ljk-kop-spacer {
-            width: 14mm;
+            width: 21mm;
             flex-shrink: 0;
         }
         .ljk-kop-text {

@@ -87,7 +87,7 @@
             display: flex;
             align-items: center;
             gap: 3.5mm;
-            padding-bottom: 2mm;
+            padding: 0 8mm 2mm;
         }
         .kop-logo {
             width: 21mm;
@@ -95,7 +95,7 @@
             object-fit: contain;
             flex-shrink: 0;
         }
-        .kop-spacer { width: 14mm; flex-shrink: 0; }
+        .kop-spacer { width: 21mm; flex-shrink: 0; }
         .kop-text { flex: 1; text-align: center; }
         .kop-yayasan { font-size: 8pt; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #1e293b; }
         .kop-nama { font-size: 12pt; font-weight: 900; letter-spacing: 0.03em; text-transform: uppercase; color: #000000; line-height: 1.18; margin-top: 0.5mm; }
