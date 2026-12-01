@@ -469,7 +469,7 @@
                 SOAL NOMOR 1 DARI {{ count($soals) }}
             </div>
 
-            <div class="q-text" id="questionText">
+            <div class="q-text" id="questionText" dir="auto">
                 Memuat pertanyaan...
             </div>
 
@@ -703,7 +703,7 @@
 
                 let html = '';
                 opsiList.forEach(item => {
-                    const textHtml = item.text !== '' ? `<div>${formatRichText(item.text)}</div>` : '';
+                    const textHtml = item.text !== '' ? `<div dir="auto">${formatRichText(item.text)}</div>` : '';
                     const imgHtml = item.img
                         ? `<div class="opt-img-wrap" onclick="openImageZoom('${escapeHtml(item.img)}')" title="Klik untuk memperbesar gambar"><img src="${escapeHtml(item.img)}" alt="Gambar Opsi ${item.letter}"></div>`
                         : '';

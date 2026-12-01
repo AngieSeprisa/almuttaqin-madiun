@@ -3073,4 +3073,180 @@ class UjianOmrTest extends TestCase
         $korRes->assertSee('koreksiFilterKelas', false);
         $korRes->assertSee('koreksiFilterMapel', false);
     }
+
+    public function test_upload_word_bahasa_arab_pilihan_ganda_huruf_hijaiyah_abjad_inline_tabel_dan_kunci_arab(): void
+    {
+        $ujian = Ujian::create([
+            'kode_ujian'    => 'UJN-ARAB-01',
+            'nama_ujian'    => 'PAS Bahasa Arab',
+            'mapel_id'      => $this->mapel->id,
+            'kelas_id'      => $this->kelas->id,
+            'guru_id'       => $this->admin->id,
+            'jumlah_soal'   => 1,
+            'jumlah_opsi'   => 4,
+            'bobot_benar'   => 1.0,
+            'tanggal_ujian' => now()->toDateString(),
+            'status'        => 'aktif',
+        ]);
+
+        // Buat file .docx sintetis berisi 6 skenario nyata soal Bahasa Arab (termasuk RLM \u200F, 4/5 opsi Abjad,
+        // urutan Hijaiyah أ ب ت ث ج, inline 2-kolom, tabel opsi, angka Arab-Indic, dan auto-numbering arabicAbjad)
+        $docxPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'test_arab_' . uniqid() . '.docx';
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($docxPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE));
+
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+    <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+    <Default Extension="xml" ContentType="application/xml"/>
+    <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+    <Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>
+</Types>');
+        $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>');
+
+        $zip->addFromString('word/numbering.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+    <w:abstractNum w:abstractNumId="1">
+        <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="arabicAbjad"/></w:lvl>
+    </w:abstractNum>
+    <w:num w:numId="10"><w:abstractNumId w:val="1"/></w:num>
+</w:numbering>');
+
+        $rlm = "\u{200F}";
+        $docXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+    <w:body>
+        <!-- Soal 1: Persis kasus screenshot user (أ. ب. ج. د. dengan karakter RLM tersembunyi + Kunci: B) -->
+        <w:p><w:r><w:t>1. مَنْ أَوَّلُ مَنْ وَضَعَ التَّقْوِيمَ الهِجْرِيَّ؟</w:t></w:r></w:p>
+        <w:p><w:r><w:t>' . $rlm . 'أ. أَبُو بَكْرٍ الصِّدِّيقُ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>' . $rlm . 'ب. عُمَرُ بْنُ الخَطَّابِ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>' . $rlm . 'ج. عُثْمَانُ بْنُ عَفَّانَ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>' . $rlm . 'د. عَلِيُّ بْنُ أَبِي طَالِبٍ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Kunci: B</w:t></w:r></w:p>
+
+        <!-- Soal 2: Nomor Arab-Indic + 5 opsi Abjad (هـ.) + Kunci huruf Arab -->
+        <w:p><w:r><w:t>٢. مَا مَعْنَى كَلِمَةِ المَدْرَسَةُ؟</w:t></w:r></w:p>
+        <w:p><w:r><w:t>(أ) Rumah</w:t></w:r></w:p>
+        <w:p><w:r><w:t>(ب) Masjid</w:t></w:r></w:p>
+        <w:p><w:r><w:t>(ج) Pasar</w:t></w:r></w:p>
+        <w:p><w:r><w:t>(د) Kantor</w:t></w:r></w:p>
+        <w:p><w:r><w:t>(هـ) Sekolah</w:t></w:r></w:p>
+        <w:p><w:r><w:t>الإجابة: هـ</w:t></w:r></w:p>
+
+        <!-- Soal 3: Opsi inline 2 kolom per baris + Kunci bahasa Arab -->
+        <w:p><w:r><w:t>3. أَيْنَ القَلَمُ؟</w:t></w:r></w:p>
+        <w:p><w:r><w:t>أ. عَلَى المَكْتَبِ   ب. فِي الحَقِيبَةِ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>ج. تَحْتَ الكُرْسِيِّ   د. أَمَامَ البَابِ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Kunci: ج</w:t></w:r></w:p>
+
+        <!-- Soal 4: Urutan huruf Hijaiyah (أ ب ت ث ج) + Kunci ث (= D) -->
+        <w:p><w:r><w:t>4. اِخْتَرْ الجَوَابَ الصَّحِيحَ!</w:t></w:r></w:p>
+        <w:p><w:r><w:t>أ. كِتَابٌ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>ب. قَلَمٌ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>ت. دَفْتَرٌ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>ث. مِسْطَرَةٌ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>ج. مِمْسَحَةٌ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Kunci: ث</w:t></w:r></w:p>
+
+        <!-- Soal 5: Auto-numbering Microsoft Word format arabicAbjad -->
+        <w:p><w:r><w:t>5. مَنْ رَسُولُنَا؟</w:t></w:r></w:p>
+        <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="10"/></w:numPr></w:pPr><w:r><w:t>مُحَمَّدٌ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ</w:t></w:r></w:p>
+        <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="10"/></w:numPr></w:pPr><w:r><w:t>إِبْرَاهِيمُ عَلَيْهِ السَّلَامُ</w:t></w:r></w:p>
+        <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="10"/></w:numPr></w:pPr><w:r><w:t>مُوسَى عَلَيْهِ السَّلَامُ</w:t></w:r></w:p>
+        <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="10"/></w:numPr></w:pPr><w:r><w:t>عِيسَى عَلَيْهِ السَّلَامُ</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Kunci: أ</w:t></w:r></w:p>
+
+        <!-- Soal 6: Opsi Arab dalam tabel 2 kolom -->
+        <w:p><w:r><w:t>6. كَمْ عَدَدُ أَرْكَانِ الإِسْلَامِ؟</w:t></w:r></w:p>
+        <w:tbl>
+            <w:tr>
+                <w:tc><w:p><w:r><w:t>أ. ثَلَاثَةٌ</w:t></w:r></w:p></w:tc>
+                <w:tc><w:p><w:r><w:t>ب. أَرْبَعَةٌ</w:t></w:r></w:p></w:tc>
+            </w:tr>
+            <w:tr>
+                <w:tc><w:p><w:r><w:t>ج. خَمْسَةٌ</w:t></w:r></w:p></w:tc>
+                <w:tc><w:p><w:r><w:t>د. سِتَّةٌ</w:t></w:r></w:p></w:tc>
+            </w:tr>
+        </w:tbl>
+        <w:p><w:r><w:t>الجواب: ج</w:t></w:r></w:p>
+    </w:body>
+</w:document>';
+
+        $zip->addFromString('word/document.xml', $docXml);
+        $zip->close();
+
+        $uploadedDocx = new UploadedFile(
+            $docxPath,
+            'soal_bahasa_arab.docx',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            null,
+            true
+        );
+
+        $res = $this->actingAs($this->admin)->post(route('ujian.upload-word', $ujian->id), [
+            'file_word'      => $uploadedDocx,
+            'timer_per_soal' => 90,
+        ]);
+        @unlink($docxPath);
+
+        $res->assertRedirect();
+        $res->assertSessionHas('success');
+
+        $ujian->refresh();
+        $this->assertSame(6, $ujian->jumlah_soal);
+        $this->assertSame(5, $ujian->jumlah_opsi);
+
+        $soals = $ujian->soalsPg()->get()->keyBy('nomor_soal');
+
+        // Soal 1: persis seperti screenshot user — opsi terpisah dari pertanyaan!
+        $this->assertSame('مَنْ أَوَّلُ مَنْ وَضَعَ التَّقْوِيمَ الهِجْرِيَّ؟', $soals[1]->pertanyaan);
+        $this->assertSame('أَبُو بَكْرٍ الصِّدِّيقُ', $soals[1]->opsi_a);
+        $this->assertSame('عُمَرُ بْنُ الخَطَّابِ', $soals[1]->opsi_b);
+        $this->assertSame('عُثْمَانُ بْنُ عَفَّانَ', $soals[1]->opsi_c);
+        $this->assertSame('عَلِيُّ بْنُ أَبِي طَالِبٍ', $soals[1]->opsi_d);
+        $this->assertSame('B', $soals[1]->kunci_jawaban);
+
+        // Soal 2: nomor Arab-Indic + 5 opsi (هـ -> E) + kunci Arab الإجابة: هـ
+        $this->assertSame('مَا مَعْنَى كَلِمَةِ المَدْرَسَةُ؟', $soals[2]->pertanyaan);
+        $this->assertSame('Rumah', $soals[2]->opsi_a);
+        $this->assertSame('Sekolah', $soals[2]->opsi_e);
+        $this->assertSame('E', $soals[2]->kunci_jawaban);
+
+        // Soal 3: inline 2 kolom per baris + kunci ج -> C
+        $this->assertSame('عَلَى المَكْتَبِ', $soals[3]->opsi_a);
+        $this->assertSame('فِي الحَقِيبَةِ', $soals[3]->opsi_b);
+        $this->assertSame('تَحْتَ الكُرْسِيِّ', $soals[3]->opsi_c);
+        $this->assertSame('أَمَامَ البَابِ', $soals[3]->opsi_d);
+        $this->assertSame('C', $soals[3]->kunci_jawaban);
+
+        // Soal 4: urutan Hijaiyah أ ب ت ث ج -> A B C D E + kunci ث -> D
+        $this->assertSame('كِتَابٌ', $soals[4]->opsi_a);
+        $this->assertSame('قَلَمٌ', $soals[4]->opsi_b);
+        $this->assertSame('دَفْتَرٌ', $soals[4]->opsi_c);
+        $this->assertSame('مِسْطَرَةٌ', $soals[4]->opsi_d);
+        $this->assertSame('مِمْسَحَةٌ', $soals[4]->opsi_e);
+        $this->assertSame('D', $soals[4]->kunci_jawaban);
+
+        // Soal 5: auto-numbering Word arabicAbjad + kunci أ -> A
+        $this->assertSame('مُحَمَّدٌ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ', $soals[5]->opsi_a);
+        $this->assertSame('عِيسَى عَلَيْهِ السَّلَامُ', $soals[5]->opsi_d);
+        $this->assertSame('A', $soals[5]->kunci_jawaban);
+
+        // Soal 6: opsi Arab di dalam tabel 2 kolom + الجواب: ج -> C
+        $this->assertSame('ثَلَاثَةٌ', $soals[6]->opsi_a);
+        $this->assertSame('أَرْبَعَةٌ', $soals[6]->opsi_b);
+        $this->assertSame('خَمْسَةٌ', $soals[6]->opsi_c);
+        $this->assertSame('سِتَّةٌ', $soals[6]->opsi_d);
+        $this->assertSame('C', $soals[6]->kunci_jawaban);
+
+        // Verifikasi halaman Kelola Butir Soal merender dir="auto" dan opsi A-D secara terpisah
+        $butirRes = $this->actingAs($this->admin)->get(route('ujian.butir-soal', $ujian->id));
+        $butirRes->assertStatus(200);
+        $butirRes->assertSee('dir="auto"', false);
+        $butirRes->assertSee('أَبُو بَكْرٍ الصِّدِّيقُ');
+        $butirRes->assertSee('عُمَرُ بْنُ الخَطَّابِ');
+    }
 }

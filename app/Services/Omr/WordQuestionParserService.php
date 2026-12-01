@@ -15,6 +15,8 @@ class WordQuestionParserService
     private const NS_MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 
     private const IMAGE_TOKEN_REGEX = '/\[\[DOCX_IMG:([A-Za-z0-9_\-\.]+)\]\]/';
+    // Pola huruf opsi Arab / Hijaiyah (Abjadiyah: أ ب ج د هـ/ه/و & Hijaiyah: أ ب ت ث ج)
+    private const ARABIC_OPT_CLASS = '(?:ه\x{0640}+|[أإآاٱبجدهھتثو][\x{064B}-\x{0652}]?)';
 
     /**
      * Parse file Word (.docx) dan ekstrak butir soal PG & Essay, rumus matematika (OMML -> LaTeX),
@@ -407,18 +409,190 @@ class WordQuestionParserService
     }
 
     /**
+     * Cek apakah format list Word adalah format opsi pilihan ganda (Latin maupun Arab Abjad/Hijaiyah)
+     */
+    private function isOptionListFmt(string $fmt): bool
+    {
+        return in_array($fmt, ['upperLetter', 'lowerLetter', 'arabicAbjad', 'arabicAlpha', 'arabic1', 'arabic2'], true);
+    }
+
+    /**
+     * Cek apakah format list Word adalah format penomoran angka soal (decimal / Arab-Indic)
+     */
+    private function isNumericListFmt(string $fmt): bool
+    {
+        return in_array($fmt, ['decimal', 'decimalZero', 'hindiNumbers', 'arabicIndic'], true);
+    }
+
+    /**
      * Format angka/huruf untuk item daftar otomatis Word (<w:numPr>)
      */
     private function formatListMarker(string $fmt, int $val): string
     {
+        if ($this->isNumericListFmt($fmt)) {
+            return $val . '. ';
+        }
+
         return match ($fmt) {
-            'decimal'     => $val . '. ',
-            'upperLetter' => ($val >= 1 && $val <= 26) ? (chr(64 + $val) . '. ') : '',
+            'upperLetter',
+            'arabicAbjad',
+            'arabicAlpha',
+            'arabic1',
+            'arabic2'     => ($val >= 1 && $val <= 26) ? (chr(64 + $val) . '. ') : '',
             'lowerLetter' => ($val >= 1 && $val <= 26) ? (chr(96 + $val) . '. ') : '',
             'upperRoman',
             'lowerRoman'  => $this->toRoman($val) . '. ',
             default       => '',
         };
+    }
+
+    /**
+     * Bersihkan satu baris teks dari whitespace berlebih dan karakter kontrol BiDi tak terlihat
+     * (LRM/RLM/ALM/isolates yang kerap disisipkan Microsoft Word di sekitar huruf Arab) tanpa menghapus harakat.
+     */
+    private function cleanParagraphLine(string $rawLine): string
+    {
+        $clean = preg_replace('/[\x{200B}\x{200E}\x{200F}\x{061C}\x{202A}-\x{202E}\x{2066}-\x{2069}\x{FEFF}]+/u', '', $rawLine);
+        $clean = preg_replace('/[\s\x{00A0}]+/u', ' ', (string) $clean);
+        return $this->mergeAdjacentScripts(trim((string) $clean));
+    }
+
+    /**
+     * Konversi digit Arab-Indic (٠-٩ / ۰-۹) ke digit ASCII (0-9) untuk keperluan pencocokan nomor soal.
+     */
+    private function convertArabicIndicDigits(string $text): string
+    {
+        return strtr($text, [
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        ]);
+    }
+
+    /**
+     * Petakan huruf opsi Latin (A-E) atau Arab/Hijaiyah (أ ب ج د هـ/ه atau أ ب ت ث ج) ke huruf standar A-E.
+     *
+     * @return array{letter: string, is_hijaiyah_order: bool}|null
+     */
+    private function normalizeOptionLetter(string $raw, array $existingOpsi = [], bool $usesHijaiyahOrder = false): ?array
+    {
+        $clean = trim($raw);
+        if ($clean === '') {
+            return null;
+        }
+
+        if (preg_match('/^[A-Ea-e]$/', $clean)) {
+            return ['letter' => strtoupper($clean), 'is_hijaiyah_order' => false];
+        }
+
+        // Hapus harakat & tatweel untuk normalisasi huruf dasar (mis. هـ -> ه)
+        $base = preg_replace('/[\x{0640}\x{064B}-\x{065F}\x{0670}]+/u', '', $clean) ?? $clean;
+
+        return match ($base) {
+            'أ', 'إ', 'آ', 'ا', 'ٱ' => ['letter' => 'A', 'is_hijaiyah_order' => false],
+            'ب'                     => ['letter' => 'B', 'is_hijaiyah_order' => false],
+            'ت'                     => ['letter' => 'C', 'is_hijaiyah_order' => true],
+            'ث'                     => ['letter' => 'D', 'is_hijaiyah_order' => true],
+            'ج'                     => ['letter' => $usesHijaiyahOrder ? 'E' : 'C', 'is_hijaiyah_order' => $usesHijaiyahOrder],
+            'د'                     => ['letter' => 'D', 'is_hijaiyah_order' => false],
+            'ه', 'ھ', 'ة'           => ['letter' => 'E', 'is_hijaiyah_order' => false],
+            'و'                     => (isset($existingOpsi['D']) || count($existingOpsi) >= 4)
+                ? ['letter' => 'E', 'is_hijaiyah_order' => false]
+                : null,
+            default                 => null,
+        };
+    }
+
+    /**
+     * Deteksi baris opsi pilihan ganda tunggal baik huruf Latin (A-E) maupun Arab/Hijaiyah (أ. ب. ج. د. هـ. / (أ) / dll.)
+     *
+     * @return array{letter: string, teks: string, is_hijaiyah_order: bool}|null
+     */
+    private function matchSingleOptionLine(string $line, array $existingOpsi = [], bool $usesHijaiyahOrder = false): ?array
+    {
+        $line = trim($line);
+        if ($line === '' || str_starts_with($line, '$') || str_starts_with($line, '|') || str_starts_with($line, '[[DOCX_IMG:')) {
+            return null;
+        }
+
+        // 1. Format Latin: "A. teks", "a) teks", "(A) teks", "[B] teks", "C: teks", "D - teks"
+        if (preg_match('/^(?:[\(\[]\s*([A-Ea-e])\s*[\)\]]\s*[\.\:\-\x{2013}\x{2014}]?|([A-Ea-e])[\.\)\:\-\x{2013}\x{2014}])\s*(.*)$/iu', $line, $om)) {
+            $rawLetter = $om[1] !== '' ? $om[1] : $om[2];
+            $mapped = $this->normalizeOptionLetter($rawLetter, $existingOpsi, $usesHijaiyahOrder);
+            if ($mapped !== null) {
+                return [
+                    'letter'            => $mapped['letter'],
+                    'teks'              => trim($om[3]),
+                    'is_hijaiyah_order' => false,
+                ];
+            }
+        }
+
+        // 2. Format Arab / Hijaiyah:
+        //    - "(أ) teks", "[ب] teks"
+        //    - "أ. teks", "ب. teks", "ج) teks", "د - teks", "هـ. teks", "أ : teks"
+        //    - "أ( teks" (kurung RTL terbalik dengan spasi setelahnya)
+        //    - ".أ teks" (titik sebelum huruf akibat pengetikan RTL)
+        $ar = self::ARABIC_OPT_CLASS;
+        $rawArabic = null;
+        $rest = '';
+
+        if (preg_match('/^[\(\[]\s*(' . $ar . ')\s*[\)\]]\s*[\.\:\-\x{2013}\x{2014}،]?\s*(.*)$/u', $line, $am)) {
+            $rawArabic = $am[1];
+            $rest = $am[2];
+        } elseif (preg_match('/^(' . $ar . ')\s*([\.\)\:\-\x{2013}\x{2014}\/])\s*(.*)$/u', $line, $am)) {
+            $rawArabic = $am[1];
+            $rest = $am[3];
+        } elseif (preg_match('/^(' . $ar . ')\(\s+(.*)$/u', $line, $am)) {
+            $rawArabic = $am[1];
+            $rest = $am[2];
+        } elseif (preg_match('/^\.\s*(' . $ar . ')\s+(\S.*)$/u', $line, $am)) {
+            $rawArabic = $am[1];
+            $rest = $am[2];
+        }
+
+        if ($rawArabic !== null) {
+            $mapped = $this->normalizeOptionLetter($rawArabic, $existingOpsi, $usesHijaiyahOrder);
+            if ($mapped !== null) {
+                return [
+                    'letter'            => $mapped['letter'],
+                    'teks'              => trim($rest),
+                    'is_hijaiyah_order' => $mapped['is_hijaiyah_order'],
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Deteksi baris Kunci Jawaban PG (mendukung label Indonesia/Inggris/Arab dan huruf Latin A-E maupun Arab أ ب ج د هـ)
+     */
+    private function matchPgKunciLine(string $line, bool $usesHijaiyahOrder = false, array $existingOpsi = []): ?string
+    {
+        $line = trim($line);
+        if ($line === '') {
+            return null;
+        }
+
+        $ar = self::ARABIC_OPT_CLASS;
+        $labelPattern = '(?:kunci\s*jawaban|jawaban\s*benar|kunci|jawaban|ans|key|مفتاح\s*(?:الإجابة|الاجابة)|(?:الإجابة|الاجابة)\s*الصحيحة|(?:الإجابة|الاجابة)|الجواب\s*الصحيح|الجواب)';
+
+        // 1. Kunci huruf Latin (A-E)
+        if (preg_match('/^' . $labelPattern . '\s*[:=\-]?\s*[\(\[]?\s*([A-Ea-e])\s*[\)\]]?(?:\b|\.|$)/iu', $line, $km)) {
+            return strtoupper($km[1]);
+        }
+
+        // 2. Kunci huruf Arab / Hijaiyah (أ ب ج د هـ / ت ث)
+        if (preg_match('/^' . $labelPattern . '\s*[:=\-]?\s*[\(\[]?\s*(' . $ar . ')\s*[\)\]]?(?:\s*[\.\)\-]?|\s|$)/iu', $line, $km)) {
+            $mapped = $this->normalizeOptionLetter($km[1], $existingOpsi, $usesHijaiyahOrder);
+            if ($mapped !== null) {
+                return $mapped['letter'];
+            }
+        }
+
+        return null;
     }
 
     private function toRoman(int $number): string
@@ -475,7 +649,7 @@ class WordQuestionParserService
                     if (preg_match_all('/<t\b[^>]*>(.*?)<\/t>/is', $seg, $tMatches)) {
                         $text = implode('', $tMatches[1]);
                         $text = html_entity_decode($text, ENT_QUOTES | ENT_XML1, 'UTF-8');
-                        $text = trim((string) preg_replace('/[\s\x{00A0}\x{200B}\x{FEFF}]+/u', ' ', $text));
+                        $text = $this->cleanParagraphLine($text);
                         if ($text !== '') {
                             $paragraphs[] = $text;
                         }
@@ -554,11 +728,10 @@ class WordQuestionParserService
         $lines = [''];
         $this->collectParagraphLines($pNode, $lines, $imageRelMap);
 
-        // Bersihkan whitespace (termasuk NBSP \u00A0 & zero-width space) dan gabungkan superscript/subscript berurutan
+        // Bersihkan whitespace (termasuk NBSP \u00A0, zero-width & BiDi control chars) dan gabungkan superscript/subscript berurutan
         $cleanLines = [];
         foreach ($lines as $rawLine) {
-            $clean = preg_replace('/[\s\x{00A0}\x{200B}\x{FEFF}]+/u', ' ', $rawLine);
-            $clean = $this->mergeAdjacentScripts(trim((string) $clean));
+            $clean = $this->cleanParagraphLine($rawLine);
             if ($clean !== '') {
                 $cleanLines[] = $clean;
             }
@@ -577,7 +750,7 @@ class WordQuestionParserService
                     'start' => 1,
                 ];
 
-                if ($def['fmt'] === 'decimal') {
+                if ($this->isNumericListFmt($def['fmt'])) {
                     $val = $this->advanceListCounter($listCounters, $numDefs, $numId, $ilvl, $def);
                     $paragraphs[] = $val . '.';
                 }
@@ -598,8 +771,8 @@ class WordQuestionParserService
 
             $firstLine = $cleanLines[0];
             $alreadyHasPrefix =
-                ($def['fmt'] === 'decimal' && $this->matchQuestionNumberLine($firstLine) !== null) ||
-                (in_array($def['fmt'], ['upperLetter', 'lowerLetter'], true) && preg_match('/^\(?[A-Ea-e][\.\)]\s*/', $firstLine)) ||
+                ($this->isNumericListFmt($def['fmt']) && $this->matchQuestionNumberLine($firstLine) !== null) ||
+                ($this->isOptionListFmt($def['fmt']) && $this->matchSingleOptionLine($firstLine) !== null) ||
                 (in_array($def['fmt'], ['upperRoman', 'lowerRoman'], true) && preg_match('/^[IVX]+[\.\)]\s+/i', $firstLine));
 
             if (!$alreadyHasPrefix) {
@@ -614,16 +787,16 @@ class WordQuestionParserService
         foreach ($cleanLines as $cl) {
             $paragraphs[] = $cl;
             // Jika baris Kunci Jawaban atau pemisah bagian [ESSAY]/[PILIHAN GANDA] muncul (termasuk via Shift+Enter),
-            // reset counter daftar huruf (opsi A-E / sub-soal a-b) agar soal berikutnya selalu mulai dari a.
+            // reset counter daftar huruf (opsi A-E / Arab / sub-soal a-b) agar soal berikutnya selalu mulai dari A/a.
             if (
-                preg_match('/^(?:kunci\s*jawaban|jawaban\s*benar|kunci|jawaban|ans|key)\s*[:=\-]?\s*\(?[A-Ea-e]\)?(?:\b|\.)/i', $cl) ||
+                $this->matchPgKunciLine($cl) !== null ||
                 $this->isEssaySectionHeader($cl) ||
                 $this->isPgSectionHeader($cl)
             ) {
                 foreach ($listCounters as $otherNumId => $lvls) {
                     foreach ($lvls as $otherLvl => $v) {
                         $otherFmt = $numDefs[$otherNumId][$otherLvl]['fmt'] ?? ($otherLvl > 0 ? 'lowerLetter' : 'decimal');
-                        if (in_array($otherFmt, ['upperLetter', 'lowerLetter'], true)) {
+                        if ($this->isOptionListFmt($otherFmt)) {
                             unset($listCounters[$otherNumId][$otherLvl]);
                         }
                     }
@@ -684,12 +857,12 @@ class WordQuestionParserService
             }
         }
 
-        // Jika sebuah item bernomor decimal baru muncul, reset semua daftar huruf (opsi A-E / sub-soal a-b) yang terpisah
-        if ($def['fmt'] === 'decimal') {
+        // Jika sebuah item bernomor decimal/Arab-Indic baru muncul, reset semua daftar huruf (opsi A-E / Arab / sub-soal a-b)
+        if ($this->isNumericListFmt($def['fmt'])) {
             foreach ($listCounters as $otherNumId => $lvls) {
                 foreach ($lvls as $otherLvl => $v) {
                     $otherFmt = $numDefs[$otherNumId][$otherLvl]['fmt'] ?? ($otherLvl > 0 ? 'lowerLetter' : 'decimal');
-                    if (in_array($otherFmt, ['upperLetter', 'lowerLetter'], true)) {
+                    if ($this->isOptionListFmt($otherFmt)) {
                         unset($listCounters[$otherNumId][$otherLvl]);
                     }
                 }
@@ -722,8 +895,7 @@ class WordQuestionParserService
                     $pLines = [''];
                     $this->collectParagraphLines($cellP, $pLines, $imageRelMap);
                     foreach ($pLines as $rl) {
-                        $clean = preg_replace('/[\s\x{00A0}\x{200B}\x{FEFF}]+/u', ' ', $rl);
-                        $clean = $this->mergeAdjacentScripts(trim((string) $clean));
+                        $clean = $this->cleanParagraphLine($rl);
                         if ($clean !== '') {
                             $cellParts[] = $clean;
                         }
@@ -750,19 +922,52 @@ class WordQuestionParserService
             return [];
         }
 
-        // Cek apakah tabel dipakai sebagai layout pembungkus soal/opsi (misal kolom 1 = "1."/"A.", kolom 2 = teks, atau berisi Kunci)
+        // Cek apakah tabel dipakai sebagai layout pembungkus soal/opsi (Latin maupun Arab/Hijaiyah) atau berisi Kunci
         $containsKunci = false;
         $layoutMarkerRows = 0;
+        $optionCellsCount = 0;
+        $nonEmptyCellsCount = 0;
+        $ar = self::ARABIC_OPT_CLASS;
+
         foreach ($rows as $r) {
             $firstCol = trim($r[0] ?? '');
-            if ($maxCols === 2 && preg_match('/^(?:(?:no|soal)\.?\s*)?\d{1,3}[\.\)]$|^\(?[A-Ea-e][\.\)]$/i', $firstCol)) {
+            $firstColAscii = $this->convertArabicIndicDigits($firstCol);
+            $isFirstColMarker = (bool) preg_match('/^(?:(?:no|soal)\.?\s*)?\d{1,3}[\.\)]$|^\(?[A-Ea-e][\.\)]$/i', $firstColAscii)
+                || (bool) preg_match('/^(?:[\(\[]\s*' . $ar . '\s*[\)\]]|' . $ar . '\s*[\.\)\:\-\x{2013}\x{2014}])$/u', $firstCol);
+
+            if ($maxCols === 2 && $isFirstColMarker) {
                 $layoutMarkerRows++;
             }
+
             foreach ($r as $cell) {
-                if (preg_match('/\b(?:kunci\s*jawaban|jawaban\s*benar)\s*[:=\-]/i', $cell)) {
+                $cellTrim = trim((string) $cell);
+                if ($cellTrim !== '') {
+                    $nonEmptyCellsCount++;
+                    if ($this->matchSingleOptionLine($cellTrim) !== null) {
+                        $optionCellsCount++;
+                    }
+                }
+                if (
+                    preg_match('/\b(?:kunci\s*jawaban|jawaban\s*benar)\s*[:=\-]/i', $cellTrim) ||
+                    $this->matchPgKunciLine($cellTrim) !== null
+                ) {
                     $containsKunci = true;
                 }
             }
+        }
+
+        // Tabel multi-kolom yang setiap selnya adalah 1 pilihan jawaban (misal | أ. ... | ب. ... | / | ج. ... | د. ... |)
+        if ($optionCellsCount >= 2 && $nonEmptyCellsCount >= 2 && $optionCellsCount >= ceil($nonEmptyCellsCount * 0.6)) {
+            $cellLines = [];
+            foreach ($rows as $r) {
+                foreach ($r as $cell) {
+                    $c = trim((string) $cell);
+                    if ($c !== '') {
+                        $cellLines[] = $c;
+                    }
+                }
+            }
+            return $cellLines;
         }
 
         if ($containsKunci || ($maxCols === 2 && count($rows) >= 2 && $layoutMarkerRows >= ceil(count($rows) * 0.6))) {
@@ -1381,16 +1586,17 @@ class WordQuestionParserService
 
         $makeNewSoal = function (string $mode, int $nomor, string $teks = '', bool $autoOpened = false): array {
             return [
-                'tipe_soal'       => $mode,
-                'nomor'           => $nomor,
-                'pertanyaan'      => $teks,
-                'opsi'            => [],
-                'kunci'           => $mode === 'pg' ? 'A' : null,
-                'has_kunci'       => false,
-                'skor_maks'       => null,
-                'pedoman_jawaban' => null,
-                'timer_detik'     => null,
-                '_auto_opened'    => $autoOpened,
+                'tipe_soal'           => $mode,
+                'nomor'               => $nomor,
+                'pertanyaan'          => $teks,
+                'opsi'                => [],
+                'kunci'               => $mode === 'pg' ? 'A' : null,
+                'has_kunci'           => false,
+                'skor_maks'           => null,
+                'pedoman_jawaban'     => null,
+                'timer_detik'         => null,
+                '_auto_opened'        => $autoOpened,
+                '_uses_hijaiyah_order'=> false,
             ];
         };
 
@@ -1435,11 +1641,16 @@ class WordQuestionParserService
                 continue;
             }
 
-            // 2. Cek baris KUNCI JAWABAN / PEDOMAN
+            // 2. Cek baris KUNCI JAWABAN / PEDOMAN (mendukung kunci Latin A-E maupun huruf Arab/Hijaiyah أ ب ج د هـ)
             if ($currentMode === 'pg') {
-                if (preg_match('/^(?:kunci\s*jawaban|jawaban\s*benar|kunci|jawaban|ans|key)\s*[:=\-]?\s*\(?([A-Ea-e])\)?(?:\b|\.)/i', $line, $km)) {
+                $kunciLetter = $this->matchPgKunciLine(
+                    $line,
+                    (bool) ($currentSoal['_uses_hijaiyah_order'] ?? false),
+                    $currentSoal['opsi'] ?? []
+                );
+                if ($kunciLetter !== null) {
                     if ($currentSoal !== null) {
-                        $currentSoal['kunci'] = strtoupper($km[1]);
+                        $currentSoal['kunci'] = $kunciLetter;
                         $currentSoal['has_kunci'] = true;
                         $currentSoal['_auto_opened'] = false;
                     }
@@ -1533,19 +1744,33 @@ class WordQuestionParserService
                 continue;
             }
 
-            // Mode PG: cek opsi ganda dalam satu baris (misal: "A. Merah B. Kuning C. Hijau D. Biru")
-            $multiOptions = $this->extractInlineOptions($line);
-            if (!empty($multiOptions)) {
-                foreach ($multiOptions as $opt => $optText) {
+            // Mode PG: cek opsi ganda dalam satu baris (Latin maupun Arab/Hijaiyah, mis. "أ. ... ب. ... ج. ... د. ..." atau 2 opsi/baris)
+            $multiOptions = $this->extractInlineOptions(
+                $line,
+                $currentSoal['opsi'],
+                (bool) ($currentSoal['_uses_hijaiyah_order'] ?? false)
+            );
+            if (!empty($multiOptions['options'])) {
+                if (!empty($multiOptions['uses_hijaiyah_order'])) {
+                    $currentSoal['_uses_hijaiyah_order'] = true;
+                }
+                foreach ($multiOptions['options'] as $opt => $optText) {
                     $currentSoal['opsi'][$opt] = $optText;
                 }
                 continue;
             }
 
-            // Mode PG: cek baris opsi tunggal (misal: "A. Jakarta" atau "a. 25" atau "A) $x^2$" atau "A. [[DOCX_IMG:rId5]]")
-            if (!str_starts_with($line, '$') && preg_match('/^\(?([A-Ea-e])[\.\)\:\-]\s*(.*)$/i', $line, $om)) {
-                $huruf = strtoupper($om[1]);
-                $currentSoal['opsi'][$huruf] = trim($om[2]);
+            // Mode PG: cek baris opsi tunggal (Latin A-E maupun Arab/Hijaiyah أ. ب. ج. د. هـ. / (أ) / ت. ث.)
+            $singleOpt = $this->matchSingleOptionLine(
+                $line,
+                $currentSoal['opsi'],
+                (bool) ($currentSoal['_uses_hijaiyah_order'] ?? false)
+            );
+            if ($singleOpt !== null) {
+                if ($singleOpt['is_hijaiyah_order']) {
+                    $currentSoal['_uses_hijaiyah_order'] = true;
+                }
+                $currentSoal['opsi'][$singleOpt['letter']] = $singleOpt['teks'];
                 continue;
             }
 
@@ -1601,7 +1826,7 @@ class WordQuestionParserService
     }
 
     /**
-     * Deteksi apakah baris diawali nomor soal (1., 2), No. 3, Soal 4:, 13.)
+     * Deteksi apakah baris diawali nomor soal (1., 2), ١., No. 3, Soal 4:, 13.)
      * sambil menghindari false positive dari ekspresi matematika (2:3, 1:50, 18-(-11), 3.676).
      *
      * @return array{nomor: int, teks: string}|null
@@ -1613,8 +1838,15 @@ class WordQuestionParserService
             return null;
         }
 
+        // Normalisasi hanya digit Arab-Indic di awal baris agar teks soal Arab di dalamnya tetap asli
+        $lineNormalizedLead = preg_replace_callback(
+            '/^((?:(?:no|soal)\.?\s*)?)([٠-٩۰-۹]{1,3})/iu',
+            fn ($m) => $m[1] . $this->convertArabicIndicDigits($m[2]),
+            $line
+        ) ?? $line;
+
         // Format eksplisit: "No. 1.", "No 1:", "Soal 1 - ..."
-        if (preg_match('/^(?:no|soal)\.?\s*(\d{1,3})\s*([\.\)\:\-])?\s*(.*)$/iu', $line, $m)) {
+        if (preg_match('/^(?:no|soal)\.?\s*(\d{1,3})\s*([\.\)\:\-])?\s*(.*)$/iu', $lineNormalizedLead, $m)) {
             $nomor = (int) $m[1];
             if ($nomor >= 1 && $nomor <= 200) {
                 return ['nomor' => $nomor, 'teks' => trim($m[3] ?? '')];
@@ -1622,8 +1854,8 @@ class WordQuestionParserService
             return null;
         }
 
-        // Format standar angka + titik atau tutup kurung: "1.", "1. Teks", "1) Teks", "4. (-100) + 50 =", "13."
-        if (preg_match('/^(\d{1,3})([\.\)])(?:\s+(.*)|$|(?=\D)(.*))$/iu', $line, $m)) {
+        // Format standar angka + titik atau tutup kurung: "1.", "1. Teks", "1) Teks", "١. مَنْ...", "4. (-100) + 50 =", "13."
+        if (preg_match('/^(\d{1,3})([\.\)])(?:\s+(.*)|$|(?=\D)(.*))$/iu', $lineNormalizedLead, $m)) {
             $nomor = (int) $m[1];
             $teks = trim(($m[3] ?? '') !== '' ? $m[3] : ($m[4] ?? ''));
             if ($nomor >= 1 && $nomor <= 200) {
@@ -1632,8 +1864,8 @@ class WordQuestionParserService
             return null;
         }
 
-        // Format angka + ":" atau "-" hanya diterima bila diikuti spasi + teks kalimat alfabet (bukan rasio 1:50 / operasi 18 - (-11))
-        if (preg_match('/^(\d{1,3})([\:\-])\s+([A-Za-z][A-Za-z].*)$/u', $line, $m)) {
+        // Format angka + ":" atau "-" hanya diterima bila diikuti spasi + teks kalimat huruf (Latin/Arab, bukan rasio 1:50 / operasi 18 - (-11))
+        if (preg_match('/^(\d{1,3})([\:\-\x{2013}\x{2014}])\s+([\p{L}][\p{L}\x{064B}-\x{065F}].*)$/u', $lineNormalizedLead, $m)) {
             $nomor = (int) $m[1];
             if ($nomor >= 1 && $nomor <= 200) {
                 return ['nomor' => $nomor, 'teks' => trim($m[3])];
@@ -1747,40 +1979,86 @@ class WordQuestionParserService
     }
 
     /**
-     * Ekstrak beberapa opsi pilihan jika berada dalam 1 baris (aman terhadap rumus LaTeX $...$ dan baris tabel)
+     * Ekstrak beberapa opsi pilihan jika berada dalam 1 baris (Latin maupun Arab/Hijaiyah, 2 opsi/baris maupun 4-5 opsi/baris)
+     * aman terhadap rumus LaTeX $...$ dan baris tabel.
+     *
+     * @return array{options: array<string, string>, uses_hijaiyah_order: bool}
      */
-    private function extractInlineOptions(string $line): array
+    private function extractInlineOptions(string $line, array $existingOpsi = [], bool $usesHijaiyahOrder = false): array
     {
         if (str_starts_with($line, '|') || str_starts_with($line, '[[DOCX_IMG:')) {
-            return [];
+            return ['options' => [], 'uses_hijaiyah_order' => $usesHijaiyahOrder];
         }
 
         // Mask sementara blok $...$ agar isi rumus tidak pernah salah dipecah sebagai opsi inline
-        $masked = $line;
+        $masked = trim($line);
         $placeholders = [];
-        if (str_contains($line, '$')) {
+        if (str_contains($masked, '$')) {
             $masked = preg_replace_callback('/\$[^$]+\$/', function ($m) use (&$placeholders) {
                 $key = '@@MATH_' . count($placeholders) . '@@';
                 $placeholders[$key] = $m[0];
                 return $key;
-            }, $line) ?? $line;
+            }, $masked) ?? $masked;
         }
 
-        $options = [];
-        $pattern = '/(?<=\s|^)([A-Ea-e])[\.\)]\s*(.*?)(?=(?:\s+[A-Ea-e][\.\)]|$))/i';
-        if (preg_match_all($pattern, $masked, $matches, PREG_SET_ORDER)) {
-            if (count($matches) >= 2 && strtoupper(trim($matches[0][1])) === 'A') {
-                foreach ($matches as $m) {
-                    $huruf = strtoupper(trim($m[1]));
-                    $text = trim($m[2]);
-                    if (!empty($placeholders)) {
-                        $text = strtr($text, $placeholders);
+        $restore = fn (string $txt): string => !empty($placeholders) ? strtr($txt, $placeholders) : $txt;
+
+        // 1. Pola inline Latin: "A. Merah B. Kuning C. Hijau D. Biru" atau 2 kolom "A. ... B. ..." lalu "C. ... D. ..."
+        $latinPattern = '/(?:(?<=\s)|^)(?:[\(\[]\s*([A-Ea-e])\s*[\)\]]|([A-Ea-e])[\.\)])\s*(.*?)(?=(?:\s+(?:[\(\[]\s*[A-Ea-e]\s*[\)\]]|[A-Ea-e][\.\)])|$))/iu';
+        if (preg_match_all($latinPattern, $masked, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+            if (count($matches) >= 2 && $matches[0][0][1] === 0) {
+                $firstRaw = $matches[0][1][0] !== '' ? $matches[0][1][0] : $matches[0][2][0];
+                $firstLetter = strtoupper(trim($firstRaw));
+                if ($firstLetter === 'A' || isset($existingOpsi['A'])) {
+                    $options = [];
+                    foreach ($matches as $m) {
+                        $rawL = $m[1][0] !== '' ? $m[1][0] : $m[2][0];
+                        $huruf = strtoupper(trim($rawL));
+                        $options[$huruf] = trim($restore($m[3][0]));
                     }
-                    $options[$huruf] = $text;
+                    if (count($options) >= 2) {
+                        return ['options' => $options, 'uses_hijaiyah_order' => $usesHijaiyahOrder];
+                    }
                 }
             }
         }
-        return $options;
+
+        // 2. Pola inline Arab / Hijaiyah: "أ. ... ب. ... ج. ... د. ..." atau "(أ) ... (ب) ..." atau 2 opsi/baris
+        $ar = self::ARABIC_OPT_CLASS;
+        $arMarker = '(?:[\(\[]\s*' . $ar . '\s*[\)\]]|' . $ar . '\s*[\.\)\-\x{2013}\x{2014}])';
+        $arPattern = '/(?:(?<=\s)|^)(?:[\(\[]\s*(' . $ar . ')\s*[\)\]]|(' . $ar . ')\s*[\.\)\-\x{2013}\x{2014}])\s*(.*?)(?=(?:\s+' . $arMarker . '|$))/u';
+
+        if (preg_match_all($arPattern, $masked, $aMatches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+            if (count($aMatches) >= 2 && $aMatches[0][0][1] === 0) {
+                $hijaiyahDetected = $usesHijaiyahOrder;
+                $simOpsi = $existingOpsi;
+                $options = [];
+                $firstLetter = null;
+
+                foreach ($aMatches as $m) {
+                    $rawAr = $m[1][0] !== '' ? $m[1][0] : $m[2][0];
+                    $mapped = $this->normalizeOptionLetter($rawAr, $simOpsi, $hijaiyahDetected);
+                    if ($mapped === null) {
+                        $options = [];
+                        break;
+                    }
+                    if ($mapped['is_hijaiyah_order']) {
+                        $hijaiyahDetected = true;
+                    }
+                    if ($firstLetter === null) {
+                        $firstLetter = $mapped['letter'];
+                    }
+                    $options[$mapped['letter']] = trim($restore($m[3][0]));
+                    $simOpsi[$mapped['letter']] = $options[$mapped['letter']];
+                }
+
+                if (count($options) >= 2 && ($firstLetter === 'A' || isset($existingOpsi['A']))) {
+                    return ['options' => $options, 'uses_hijaiyah_order' => $hijaiyahDetected];
+                }
+            }
+        }
+
+        return ['options' => [], 'uses_hijaiyah_order' => $usesHijaiyahOrder];
     }
 
     /**

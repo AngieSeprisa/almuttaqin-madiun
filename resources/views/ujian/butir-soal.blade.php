@@ -362,7 +362,7 @@
             </div>
 
             @if(trim((string) $s->pertanyaan) !== '')
-                <div class="butir-q-text">{!! $s->pertanyaan_html !!}</div>
+                <div class="butir-q-text" dir="auto">{!! $s->pertanyaan_html !!}</div>
             @endif
 
             @if(!empty($qImgs))
@@ -387,7 +387,7 @@
                             <span class="butir-opt-letter">{{ $letter }}</span>
                             <div style="min-width:0; flex:1;">
                                 @if($oText !== '')
-                                    <div style="white-space:pre-line;">{{ $oText }}</div>
+                                    <div style="white-space:pre-line;" dir="auto">{{ $oText }}</div>
                                 @endif
                                 @if($oImg)
                                     <div class="butir-opt-img" onclick="openImgZoom('{{ $oImg }}')">
@@ -457,7 +457,7 @@
             </div>
 
             @if(trim((string) $s->pertanyaan) !== '')
-                <div class="butir-q-text">{!! $s->pertanyaan_html !!}</div>
+                <div class="butir-q-text" dir="auto">{!! $s->pertanyaan_html !!}</div>
             @endif
 
             @if(!empty($qImgs))
