@@ -2061,11 +2061,39 @@ class UjianController extends Controller
     }
 
     /**
-     * Helper internal untuk membangun data halaman Koreksi LJK (filter Kelas, Mapel, kunci, & lookup ujian)
+     * Hitung jumlah hasil ujian peserta hadir (mengecualikan siswa sakit/izin/alpa) untuk sekumpulan ujian sekaligus.
+     *
+     * @param \Illuminate\Support\Collection<int, Ujian> $ujians
+     * @return array<int, int>
      */
-    private function buildKoreksiViewData(Request $request, ?Ujian $forcedUjian = null): array
+    private function getPesertaHasilsCountMap($ujians): array
     {
-        $scoped = $this->scopedFormal();
+        $ids = $ujians->pluck('id')->map(fn ($id) => (int) $id)->filter()->values()->all();
+        if (empty($ids)) {
+            return [];
+        }
+
+        return DB::table('ujian_hasil as uh')
+            ->whereIn('uh.ujian_id', $ids)
+            ->whereNotExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('ujian_daftar_hadirs as dh')
+                    ->whereColumn('dh.ujian_id', 'uh.ujian_id')
+                    ->whereColumn('dh.siswa_id', 'uh.siswa_id')
+                    ->whereIn('dh.status', ['sakit', 'izin', 'alpa']);
+            })
+            ->select('uh.ujian_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('uh.ujian_id')
+            ->pluck('total', 'uh.ujian_id')
+            ->map(fn ($v) => (int) $v)
+            ->all();
+    }
+
+    /**
+     * Ambil daftar seluruh ujian pada room/lembaga aktif dalam urutan rapi (Tingkat -> Kelas -> Mapel -> Nama Ujian)
+     */
+    private function getSortedUjiansForPicker(?Lembaga $scoped)
+    {
         $allUjians = Ujian::with(['mapel', 'kelas.lembaga', 'guru'])
             ->withCount('hasils')
             ->forLembaga($scoped)
@@ -2080,6 +2108,22 @@ class UjianController extends Controller
                 return "{$tingkat}_{$urutan}_{$kelasNama}_{$mapelNama}_{$ujianNama}";
             })
             ->values();
+
+        $pesertaCountMap = $this->getPesertaHasilsCountMap($allUjians);
+        foreach ($allUjians as $u) {
+            $u->peserta_hasils_count = $pesertaCountMap[$u->id] ?? 0;
+        }
+
+        return $allUjians;
+    }
+
+    /**
+     * Helper internal untuk membangun data halaman Koreksi LJK (filter Kelas, Mapel, kunci, & lookup ujian)
+     */
+    private function buildKoreksiViewData(Request $request, ?Ujian $forcedUjian = null): array
+    {
+        $scoped = $this->scopedFormal();
+        $allUjians = $this->getSortedUjiansForPicker($scoped);
 
         $filterKelasId = $request->filled('filter_kelas_id') ? (int) $request->input('filter_kelas_id') : null;
         $filterMapelId = $request->filled('filter_mapel_id') ? (int) $request->input('filter_mapel_id') : null;
@@ -2156,6 +2200,7 @@ class UjianController extends Controller
 
         return [
             'ujians'                => $filteredUjians,
+            'allUjians'             => $allUjians,
             'allUjiansCount'        => $allUjians->count(),
             'ujian'                 => $ujian,
             'siswasKelas'           => $siswasKelas,
@@ -2600,35 +2645,63 @@ class UjianController extends Controller
     public function nilaiIndex(Request $request)
     {
         $scoped = $this->scopedFormal();
-        $ujians = Ujian::with(['mapel', 'kelas', 'guru'])
-            ->withCount('hasils')
-            ->forLembaga($scoped)
-            ->latest('tanggal_ujian')
-            ->get();
+        $allUjians = $this->getSortedUjiansForPicker($scoped);
 
-        $selectedUjianId = $request->input('ujian_id') ?: ($ujians->first()?->id ?? null);
-        $ujian = $selectedUjianId ? $ujians->firstWhere('id', (int) $selectedUjianId) : null;
-
-        if (!$ujian && $ujians->isNotEmpty()) {
-            $ujian = $ujians->first();
+        if ($allUjians->isEmpty()) {
+            return view('ujian.hasil-empty', ['ujians' => $allUjians]);
         }
+
+        $filterKelasId = $request->filled('filter_kelas_id') ? (int) $request->input('filter_kelas_id') : null;
+        $filterMapelId = $request->filled('filter_mapel_id') ? (int) $request->input('filter_mapel_id') : null;
+
+        $filteredUjians = $allUjians->filter(function (Ujian $u) use ($filterKelasId, $filterMapelId) {
+            if ($filterKelasId && (int) $u->kelas_id !== $filterKelasId) {
+                return false;
+            }
+            if ($filterMapelId && (int) $u->mapel_id !== $filterMapelId) {
+                return false;
+            }
+            return true;
+        })->values();
+
+        $selectedUjianId = $request->input('ujian_id');
+        $ujian = $selectedUjianId ? $allUjians->firstWhere('id', (int) $selectedUjianId) : null;
 
         if (!$ujian) {
-            return view('ujian.hasil-empty', compact('ujians'));
+            $pool = $filteredUjians->isNotEmpty() ? $filteredUjians : $allUjians;
+            // Prioritaskan ujian yang sudah memiliki nilai peserta agar admin langsung melihat data yang ada
+            $ujian = $pool->first(fn (Ujian $u) => (int) ($u->peserta_hasils_count ?? 0) > 0) ?: $pool->first();
         }
 
-        return $this->hasil($ujian);
+        return $this->hasil($request, $ujian, $allUjians);
     }
 
     /**
      * Dashboard Rekap Nilai Ujian Tertentu
      */
-    public function hasil(Ujian $ujian)
+    public function hasil(Request $request, Ujian $ujian, $preloadedUjians = null)
     {
         $this->ensureUjianInRoom($ujian);
         $scoped = $this->scopedFormal();
-        $ujians = Ujian::with(['mapel', 'kelas', 'guru'])->withCount('hasils')->forLembaga($scoped)->latest('tanggal_ujian')->get();
-        $ujian->load(['mapel', 'kelas', 'guru', 'kuncis', 'daftarHadirs']);
+        $allUjians = $preloadedUjians ?: $this->getSortedUjiansForPicker($scoped);
+
+        $filterKelasId = $request->filled('filter_kelas_id') ? (int) $request->input('filter_kelas_id') : null;
+        $filterMapelId = $request->filled('filter_mapel_id') ? (int) $request->input('filter_mapel_id') : null;
+
+        $kelasOptions = $allUjians->map(fn ($u) => $u->kelas)
+            ->filter()
+            ->unique('id')
+            ->values();
+        $mapelOptions = $allUjians->map(fn ($u) => $u->mapel)
+            ->filter()
+            ->unique('id')
+            ->sortBy(fn ($m) => strtolower((string) $m->mata_pelajaran))
+            ->values();
+
+        $ujians = $allUjians;
+        $allUjiansCount = $allUjians->count();
+
+        $ujian->load(['mapel', 'kelas.lembaga', 'guru', 'kuncis', 'daftarHadirs']);
 
         $tidakHadirList = UjianDaftarHadir::with('siswa')
             ->where('ujian_id', $ujian->id)
@@ -2645,6 +2718,8 @@ class UjianController extends Controller
             ->orderBy('siswas.nama_lengkap')
             ->select('ujian_hasil.*')
             ->get();
+
+        $ujian->peserta_hasils_count = $pesertaHasils->count();
 
         $hasils = $pesertaHasils;
         $kuncis = $ujian->kuncis->pluck('kunci_jawaban', 'nomor_soal')->all();
@@ -2677,7 +2752,23 @@ class UjianController extends Controller
             $siswaList = $fallback->orderBy('nama_lengkap')->take(100)->get(['id', 'nama_lengkap']);
         }
 
-        return view('ujian.hasil', compact('ujians', 'ujian', 'hasils', 'pesertaHasils', 'tidakHadirList', 'kuncis', 'statistik', 'analisis', 'siswaList'));
+        return view('ujian.hasil', compact(
+            'ujians',
+            'allUjians',
+            'allUjiansCount',
+            'kelasOptions',
+            'mapelOptions',
+            'filterKelasId',
+            'filterMapelId',
+            'ujian',
+            'hasils',
+            'pesertaHasils',
+            'tidakHadirList',
+            'kuncis',
+            'statistik',
+            'analisis',
+            'siswaList'
+        ));
     }
 
     /**

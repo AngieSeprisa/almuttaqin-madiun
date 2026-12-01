@@ -3004,4 +3004,73 @@ class UjianOmrTest extends TestCase
             'siswa_id' => $this->siswa->id,
         ]);
     }
+
+    public function test_dropdown_pilih_ujian_modern_di_halaman_nilai_dan_koreksi_memprioritaskan_ujian_bernilai(): void
+    {
+        $lembaga = \App\Models\Lembaga::where('kode', 'smp')->first() ?: \App\Models\Lembaga::first();
+        $mapelPkn = MataPelajaran::create([
+            'lembaga_id'     => $lembaga->id,
+            'kode'           => 'PPKN-PICK',
+            'mata_pelajaran' => 'Pendidikan Pancasila',
+        ]);
+
+        // Ujian 1 (belum ada nilai, urutan alfabetis lebih dulu)
+        $ujianKosong = Ujian::create([
+            'kode_ujian'    => 'UJN-PICK-KOSONG',
+            'nama_ujian'    => 'PENILAIAN AKHIR SEMESTER GANJIL',
+            'mapel_id'      => $mapelPkn->id,
+            'kelas_id'      => $this->kelas->id,
+            'guru_id'       => $this->admin->id,
+            'jumlah_soal'   => 25,
+            'jumlah_opsi'   => 4,
+            'bobot_benar'   => 1.0,
+            'tanggal_ujian' => now()->toDateString(),
+            'status'        => 'aktif',
+        ]);
+
+        // Ujian 2 (sudah ada nilai peserta)
+        $ujianBernilai = Ujian::create([
+            'kode_ujian'    => 'UJN-PICK-NILAI',
+            'nama_ujian'    => 'PENILAIAN AKHIR SEMESTER GANJIL',
+            'mapel_id'      => $this->mapel->id,
+            'kelas_id'      => $this->kelas->id,
+            'guru_id'       => $this->admin->id,
+            'jumlah_soal'   => 20,
+            'jumlah_opsi'   => 4,
+            'bobot_benar'   => 1.0,
+            'tanggal_ujian' => now()->toDateString(),
+            'status'        => 'aktif',
+        ]);
+
+        UjianHasil::create([
+            'ujian_id'      => $ujianBernilai->id,
+            'siswa_id'      => $this->siswa->id,
+            'jawaban_siswa' => [1 => 'A'],
+            'jumlah_benar'  => 18,
+            'jumlah_salah'  => 2,
+            'jumlah_kosong' => 0,
+            'nilai_pg'      => 90,
+            'nilai_akhir'   => 90,
+            'status_scan'   => 'valid',
+            'waktu_scan'    => now(),
+        ]);
+
+        // 1. Buka /ujian/nilai tanpa ujian_id -> otomatis pilih ujian yang sudah bernilai & tampilkan rich exam picker
+        $nilaiRes = $this->actingAs($this->admin)->get(route('ujian.nilai'));
+        $nilaiRes->assertStatus(200);
+        $nilaiRes->assertSee('nilaiExamPickerTrigger', false);
+        $nilaiRes->assertSee('nilaiFilterKelas', false);
+        $nilaiRes->assertSee('nilaiFilterMapel', false);
+        $nilaiRes->assertSee('Sudah Ada Nilai');
+        $nilaiRes->assertSee('1 Sudah Ada Nilai');
+        $nilaiRes->assertSee('1 Siswa');
+        $nilaiRes->assertSee($this->mapel->mata_pelajaran);
+
+        // 2. Buka /ujian/koreksi -> juga menampilkan rich exam picker dengan ID filter yang kompatibel
+        $korRes = $this->actingAs($this->admin)->get(route('ujian.koreksi', ['ujian_id' => $ujianKosong->id]));
+        $korRes->assertStatus(200);
+        $korRes->assertSee('koreksiExamPickerTrigger', false);
+        $korRes->assertSee('koreksiFilterKelas', false);
+        $korRes->assertSee('koreksiFilterMapel', false);
+    }
 }

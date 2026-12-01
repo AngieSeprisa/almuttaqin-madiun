@@ -261,22 +261,22 @@
         </div>
     @endif
 
-    @if(isset($ujians) && $ujians->count() > 1)
-    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:12px 18px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
-        <div style="display:flex; align-items:center; gap:10px;">
-            <label for="selectUjianHasil" style="font-size:13px; font-weight:700; color:#334155; margin:0;">Pilih Ujian:</label>
-            <select id="selectUjianHasil" class="form-control" style="font-size:13px; padding:6px 12px; border-radius:8px; border:1px solid #cbd5e1; min-width:280px;" onchange="window.location.href='{{ route('ujian.nilai') }}?ujian_id=' + this.value">
-                @foreach($ujians as $u)
-                    <option value="{{ $u->id }}" {{ $ujian->id == $u->id ? 'selected' : '' }}>
-                        {{ $u->nama_ujian }} ({{ $u->kelas?->nama_kelas ?? '-' }} - {{ $u->mapel?->mata_pelajaran ?? '-' }})
-                    </option>
-                @endforeach
-            </select>
-        </div>
-        <div style="font-size:12px; color:#64748b;">
-            Menampilkan data untuk ujian <strong>{{ $ujian->nama_ujian }}</strong>
-        </div>
-    </div>
+    @if(isset($ujians) && $ujians->count() > 0)
+        @include('ujian.partials._exam-picker', [
+            'pickerId'      => 'nilaiExamPicker',
+            'actionRoute'   => route('ujian.nilai'),
+            'badgeText'     => 'Pilih Ujian',
+            'titleText'     => 'Pilih Kelas & Mata Pelajaran Ujian',
+            'subtitleText'  => 'Saring per kelas/mapel, cari cepat, atau tampilkan ujian yang sudah memiliki nilai.',
+            'kelasSelectId' => 'nilaiFilterKelas',
+            'mapelSelectId' => 'nilaiFilterMapel',
+            'allUjians'     => $allUjians ?? $ujians,
+            'ujian'         => $ujian,
+            'kelasOptions'  => $kelasOptions ?? collect(),
+            'mapelOptions'  => $mapelOptions ?? collect(),
+            'filterKelasId' => $filterKelasId ?? null,
+            'filterMapelId' => $filterMapelId ?? null,
+        ])
     @endif
 
     {{-- Info Card Ujian --}}

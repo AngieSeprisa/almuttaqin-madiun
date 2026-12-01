@@ -537,73 +537,21 @@
 
     {{-- LANGKAH 1: PILIH KELAS, MATA PELAJARAN & UJIAN --}}
     @if(($allUjiansCount ?? ($ujians?->count() ?? 0)) > 0)
-    <div class="koreksi-step-card">
-        <div class="koreksi-step-head">
-            <div class="koreksi-step-title">
-                <span class="koreksi-step-badge">Langkah 1</span>
-                <div>
-                    <div style="font-size:14.5px; font-weight:800; color:#0f172a;">Pilih Kelas &amp; Mata Pelajaran yang Akan Dikoreksi</div>
-                    <div style="font-size:12px; color:#64748b;">Pastikan kelas dan mata pelajaran sesuai dengan tumpukan lembar LJK yang akan Anda unggah.</div>
-                </div>
-            </div>
-            <div style="display:flex; align-items:center; gap:10px;">
-                @if(!empty($filterKelasId) || !empty($filterMapelId))
-                    <a href="{{ route('ujian.koreksi') }}" style="font-size:12px; font-weight:700; color:#dc2626; text-decoration:none;">Reset Filter</a>
-                @endif
-                <span style="font-size:12px; color:#64748b;">Menampilkan <strong>{{ $ujians->count() }}</strong> dari {{ $allUjiansCount ?? $ujians->count() }} ujian</span>
-            </div>
-        </div>
-
-        <form method="GET" action="{{ route('ujian.koreksi') }}" id="koreksiFilterForm">
-            <div class="koreksi-filter-grid">
-                <div>
-                    <label for="koreksiFilterKelas" class="koreksi-field-lbl">Filter Kelas</label>
-                    <select name="filter_kelas_id" id="koreksiFilterKelas" class="koreksi-select no-fi-select" onchange="onKoreksiFilterChanged()">
-                        <option value="">Semua Kelas</option>
-                        @foreach(($kelasOptions ?? collect()) as $kOpt)
-                            <option value="{{ $kOpt->id }}" {{ (int) ($filterKelasId ?? 0) === (int) $kOpt->id ? 'selected' : '' }}>
-                                Kelas {{ $kOpt->nama_kelas }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label for="koreksiFilterMapel" class="koreksi-field-lbl">Filter Mata Pelajaran</label>
-                    <select name="filter_mapel_id" id="koreksiFilterMapel" class="koreksi-select no-fi-select" onchange="onKoreksiFilterChanged()">
-                        <option value="">Semua Mapel</option>
-                        @foreach(($mapelOptions ?? collect()) as $mOpt)
-                            <option value="{{ $mOpt->id }}" {{ (int) ($filterMapelId ?? 0) === (int) $mOpt->id ? 'selected' : '' }}>
-                                {{ $mOpt->mata_pelajaran }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label for="selectUjian" class="koreksi-field-lbl">Pilih Ujian Aktif</label>
-                    <select name="ujian_id" id="selectUjian" class="koreksi-select no-fi-select" style="font-weight:700; border-color:#93c5fd; background:#f8fbff;" onchange="if(this.value) this.form.submit();">
-                        @forelse($groupedUjians as $groupLabel => $groupItems)
-                            <optgroup label="{{ $groupLabel }}">
-                                @foreach($groupItems as $u)
-                                    @php
-                                        $mLabel = $u->mapel?->mata_pelajaran ?? 'Mapel -';
-                                        $kLabel = $u->kelas?->nama_kelas ?? '-';
-                                        $sLabel = $u->ringkasan_soal . ($u->hasPg() ? " ({$u->jumlah_opsi} Opsi)" : '');
-                                    @endphp
-                                    <option value="{{ $u->id }}" {{ ($ujian && $ujian->id == $u->id) ? 'selected' : '' }}>
-                                        {{ $mLabel }} — {{ $u->nama_ujian }} [Kelas {{ $kLabel }} • {{ $sLabel }}]
-                                    </option>
-                                @endforeach
-                            </optgroup>
-                        @empty
-                            <option value="">Tidak ada ujian yang cocok dengan filter</option>
-                        @endforelse
-                    </select>
-                </div>
-            </div>
-        </form>
-    </div>
+        @include('ujian.partials._exam-picker', [
+            'pickerId'      => 'koreksiExamPicker',
+            'actionRoute'   => route('ujian.koreksi'),
+            'badgeText'     => 'Langkah 1',
+            'titleText'     => 'Pilih Kelas & Mata Pelajaran yang Akan Dikoreksi',
+            'subtitleText'  => 'Pastikan kelas dan mata pelajaran sesuai dengan tumpukan lembar LJK yang akan Anda unggah.',
+            'kelasSelectId' => 'koreksiFilterKelas',
+            'mapelSelectId' => 'koreksiFilterMapel',
+            'allUjians'     => $allUjians ?? $ujians,
+            'ujian'         => $ujian,
+            'kelasOptions'  => $kelasOptions ?? collect(),
+            'mapelOptions'  => $mapelOptions ?? collect(),
+            'filterKelasId' => $filterKelasId ?? null,
+            'filterMapelId' => $filterMapelId ?? null,
+        ])
     @endif
 
     @if(!$ujian)
