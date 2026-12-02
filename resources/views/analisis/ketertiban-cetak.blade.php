@@ -354,7 +354,12 @@
                         @endif
                         @if(!empty($components['sholat']))
                             <td class="tc">{{ $row['kamar'] }}</td>
-                            <td class="tc {{ $clsP($row['poin_sholat']) }}">{{ $fmtP($row['poin_sholat']) }}</td>
+                            <td class="tc {{ $clsP($row['poin_sholat']) }}">
+                                {{ $fmtP($row['poin_sholat']) }}
+                                @if(!empty($row['avg_sholat_offset_label']))
+                                    <div style="font-size:6.8pt; color:#475569; font-weight:600;">{{ $row['avg_sholat_offset_label'] }}</div>
+                                @endif
+                            </td>
                         @endif
                         @if(!empty($components['sekolah']))
                             <td class="tc {{ $clsP($row['poin_sekolah']) }}">{{ $fmtP($row['poin_sekolah']) }}</td>
@@ -379,7 +384,7 @@
 
         <div class="legend-note">
             Keterangan: H = Hadir tepat waktu (+1), T = Terlambat (0), I = Izin / Sakit / Haid / Sambang (0), A = Alpha / Tidak absen tanpa keterangan (-1).
-            Urutan tie-breaker klasemen: Total Poin tertinggi → Alpha paling sedikit → Hadir paling banyak → Abjad nama.
+            Urutan tie-breaker klasemen: Total Poin tertinggi → Alpha paling sedikit → Hadir paling banyak → Rata-rata kedatangan sholat paling awal → Terlambat paling sedikit → Abjad nama.
         </div>
 
         <div class="sign-grid">

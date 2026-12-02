@@ -100,6 +100,7 @@ class AnalisisKetertibanController extends Controller
         if (!empty($components['sholat'])) {
             $headers[] = 'Kamar';
             $headers[] = 'Poin Sholat';
+            $headers[] = 'Rata-Rata Datang Sholat';
         }
         if (!empty($components['sekolah'])) {
             $headers[] = 'Poin Sekolah';
@@ -163,6 +164,7 @@ class AnalisisKetertibanController extends Controller
             if (!empty($components['sholat'])) {
                 $values[] = $item['kamar'];
                 $values[] = $item['poin_sholat'];
+                $values[] = $item['avg_sholat_offset_label'] ?: '-';
             }
             if (!empty($components['sekolah'])) {
                 $values[] = $item['poin_sekolah'];

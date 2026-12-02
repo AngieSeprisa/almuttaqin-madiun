@@ -515,13 +515,16 @@ class AnalisisKetertibanService
                 'total_terlambat'    => $row['total_terlambat'],
                 'total_izin'         => $row['total_izin'],
                 'total_alpa'         => $row['total_alpa'],
-                'total_sesi'         => $row['total_sesi'],
-                'tingkat_ketertiban' => $row['tingkat_ketertiban'],
-                'predikat'           => $row['predikat'],
-                'predikat_badge'     => $row['predikat_badge'],
-                'sholat'             => $row['sholat'],
-                'sekolah'            => $row['sekolah'],
-                'pengajian'          => $row['pengajian'],
+                'total_sesi'              => $row['total_sesi'],
+                'tingkat_ketertiban'      => $row['tingkat_ketertiban'],
+                'avg_sholat_offset_sec'   => $row['avg_sholat_offset_sec'],
+                'avg_sholat_offset_label' => $row['avg_sholat_offset_label'],
+                'avg_sholat_offset_title' => $row['avg_sholat_offset_title'],
+                'predikat'                => $row['predikat'],
+                'predikat_badge'          => $row['predikat_badge'],
+                'sholat'                  => $row['sholat'],
+                'sekolah'                 => $row['sekolah'],
+                'pengajian'               => $row['pengajian'],
             ] : null,
             'riwayat'         => $riwayat,
         ];
@@ -749,9 +752,21 @@ class AnalisisKetertibanService
         $rows = [];
 
         foreach ($students as $siswa) {
-            $sholatStat    = ['h' => 0, 't' => 0, 'i' => 0, 'a' => 0, 'poin' => 0, 'sesi' => 0];
+            $sholatStat    = [
+                'h'                => 0,
+                't'                => 0,
+                'i'                => 0,
+                'a'                => 0,
+                'poin'             => 0,
+                'sesi'             => 0,
+                'avg_offset_sec'   => null,
+                'avg_offset_label' => null,
+                'avg_offset_title' => null,
+            ];
             $sekolahStat   = ['h' => 0, 't' => 0, 'i' => 0, 'a' => 0, 'poin' => 0, 'sesi' => 0];
             $pengajianStat = ['h' => 0, 't' => 0, 'i' => 0, 'a' => 0, 'poin' => 0, 'sesi' => 0];
+            $sholatOffsetSumSec = 0.0;
+            $sholatOffsetCount  = 0;
             $riwayat = [];
 
             // A. Evaluasi Sholat (maks 5 slot/hari)
@@ -786,15 +801,29 @@ class AnalisisKetertibanService
                                 $rKet    = $stK === 'haid' ? 'Udzur syar\'i (Haid)' : 'Izin resmi (' . ucfirst($stK) . ')';
                             } else {
                                 $isLate = ($stK === 'terlambat');
-                                if (!$isLate && $tap->sesi && !empty($tap->sesi->jam_mulai) && $tap->waktu_tap) {
+                                $jamMulaiRef = ($tap->sesi && !empty($tap->sesi->jam_mulai))
+                                    ? (string) $tap->sesi->jam_mulai
+                                    : ($slotMeta['jam_mulai'] ?? null);
+                                $jamMulaiDt = null;
+                                if ($jamMulaiRef && $tap->waktu_tap) {
                                     try {
-                                        $jamMulaiDt = Carbon::parse($dStr . ' ' . $tap->sesi->jam_mulai);
-                                        $toleransi = (int) ($tap->sesi->toleransi_menit ?? 15);
-                                        if ($tap->waktu_tap->gt($jamMulaiDt->copy()->addMinutes($toleransi))) {
-                                            $isLate = true;
+                                        $jamMulaiDt = Carbon::parse($dStr . ' ' . $jamMulaiRef);
+                                        if (!$isLate && $tap->sesi && !empty($tap->sesi->jam_mulai)) {
+                                            $toleransi = (int) ($tap->sesi->toleransi_menit ?? 15);
+                                            if ($tap->waktu_tap->gt($jamMulaiDt->copy()->addMinutes($toleransi))) {
+                                                $isLate = true;
+                                            }
                                         }
                                     } catch (\Throwable $e) {
+                                        $jamMulaiDt = null;
                                     }
+                                }
+
+                                // Hitung selisih waktu kedatangan (hanya tap RFID asli, bukan input manual pengurus)
+                                if ($jamMulaiDt && $tap->waktu_tap && $tap->device_id !== 'manual_admin') {
+                                    $offsetSec = (float) $jamMulaiDt->diffInSeconds($tap->waktu_tap, false);
+                                    $sholatOffsetSumSec += $offsetSec;
+                                    $sholatOffsetCount++;
                                 }
 
                                 if ($isLate) {
@@ -964,6 +993,14 @@ class AnalisisKetertibanService
                 }
             }
 
+            $avgSholatOffsetSec = $sholatOffsetCount > 0
+                ? round($sholatOffsetSumSec / $sholatOffsetCount, 1)
+                : null;
+            [$avgSholatOffsetLabel, $avgSholatOffsetTitle] = self::formatSholatOffset($avgSholatOffsetSec);
+            $sholatStat['avg_offset_sec']   = $avgSholatOffsetSec;
+            $sholatStat['avg_offset_label'] = $avgSholatOffsetLabel;
+            $sholatStat['avg_offset_title'] = $avgSholatOffsetTitle;
+
             $totalHadir     = $sholatStat['h'] + $sekolahStat['h'] + $pengajianStat['h'];
             $totalTerlambat = $sholatStat['t'] + $sekolahStat['t'] + $pengajianStat['t'];
             $totalIzin      = $sholatStat['i'] + $sekolahStat['i'] + $pengajianStat['i'];
@@ -975,30 +1012,33 @@ class AnalisisKetertibanService
             [$predikat, $predikatBadge] = $this->determinePredikat($totalSesi, $totalPoin, $totalAlpa, $tingkatPersen);
 
             $row = [
-                'siswa_id'           => $siswa->id,
-                'nisn'               => $siswa->pendaftaran?->nisn ?: ($siswa->nisn ?: '-'),
-                'nama_lengkap'       => $siswa->nama_lengkap,
-                'nama_bersih'        => RekapPondokController::cleanStudentName($siswa->nama_lengkap),
-                'jenjang'            => $siswa->jenjang ?: ($siswa->pendaftaran?->jenjang ?: 'Reguler'),
-                'kelas'              => $siswa->kelas ?: '-',
-                'kamar'              => $siswa->kamar ?: '-',
-                'gender'             => RekapPondokController::normalizeGender($siswa) ?: '-',
-                'poin_sholat'        => $sholatStat['poin'],
-                'poin_sekolah'       => $sekolahStat['poin'],
-                'poin_pengajian'     => $pengajianStat['poin'],
-                'total_poin'         => $totalPoin,
-                'total_hadir'        => $totalHadir,
-                'total_terlambat'    => $totalTerlambat,
-                'total_izin'         => $totalIzin,
-                'total_alpa'         => $totalAlpa,
-                'total_sesi'         => $totalSesi,
-                'tingkat_ketertiban' => $tingkatPersen,
-                'predikat'           => $predikat,
-                'predikat_badge'     => $predikatBadge,
-                'sholat'             => $sholatStat,
-                'sekolah'            => $sekolahStat,
-                'pengajian'          => $pengajianStat,
-                'peringkat'          => 0,
+                'siswa_id'                => $siswa->id,
+                'nisn'                    => $siswa->pendaftaran?->nisn ?: ($siswa->nisn ?: '-'),
+                'nama_lengkap'            => $siswa->nama_lengkap,
+                'nama_bersih'             => RekapPondokController::cleanStudentName($siswa->nama_lengkap),
+                'jenjang'                 => $siswa->jenjang ?: ($siswa->pendaftaran?->jenjang ?: 'Reguler'),
+                'kelas'                   => $siswa->kelas ?: '-',
+                'kamar'                   => $siswa->kamar ?: '-',
+                'gender'                  => RekapPondokController::normalizeGender($siswa) ?: '-',
+                'poin_sholat'             => $sholatStat['poin'],
+                'poin_sekolah'            => $sekolahStat['poin'],
+                'poin_pengajian'          => $pengajianStat['poin'],
+                'total_poin'              => $totalPoin,
+                'total_hadir'             => $totalHadir,
+                'total_terlambat'         => $totalTerlambat,
+                'total_izin'              => $totalIzin,
+                'total_alpa'              => $totalAlpa,
+                'total_sesi'              => $totalSesi,
+                'tingkat_ketertiban'      => $tingkatPersen,
+                'avg_sholat_offset_sec'   => $avgSholatOffsetSec,
+                'avg_sholat_offset_label' => $avgSholatOffsetLabel,
+                'avg_sholat_offset_title' => $avgSholatOffsetTitle,
+                'predikat'                => $predikat,
+                'predikat_badge'          => $predikatBadge,
+                'sholat'                  => $sholatStat,
+                'sekolah'                 => $sekolahStat,
+                'pengajian'               => $pengajianStat,
+                'peringkat'               => 0,
             ];
 
             if ($includeRiwayat) {
@@ -1019,11 +1059,51 @@ class AnalisisKetertibanService
     }
 
     /**
+     * Format rata-rata selisih waktu kedatangan sholat terhadap jam_mulai sesi.
+     * Negatif = datang lebih awal dari jadwal; positif = setelah jam mulai.
+     *
+     * @return array{0: ?string, 1: ?string} [labelSingkat, tooltipLengkap]
+     */
+    public static function formatSholatOffset(?float $avgSec): array
+    {
+        if ($avgSec === null) {
+            return [null, null];
+        }
+
+        $rounded = (int) round($avgSec);
+        $absSec  = abs($rounded);
+
+        if ($absSec < 30) {
+            return ['Tepat', 'Rata-rata tap tepat pada jam mulai sholat'];
+        }
+
+        $mins = intdiv($absSec, 60);
+        $secs = $absSec % 60;
+        $sign = $rounded < 0 ? '-' : '+';
+
+        if ($mins > 0) {
+            $short = $sign . (int) round($absSec / 60) . ' mnt';
+            $detailDur = $secs > 0 ? "{$mins} mnt {$secs} dtk" : "{$mins} menit";
+        } else {
+            $short = $sign . $secs . ' dtk';
+            $detailDur = "{$secs} detik";
+        }
+
+        $title = $rounded < 0
+            ? "Rata-rata datang {$detailDur} lebih awal dari jam mulai sholat"
+            : "Rata-rata tap {$detailDur} setelah jam mulai sholat";
+
+        return [$short, $title];
+    }
+
+    /**
      * Comparator klasemen sesuai aturan tie-breaker:
      * 1. Total Poin tertinggi
      * 2. Jumlah Alpha (-1) paling sedikit
      * 3. Jumlah Hadir (+1) paling banyak
-     * 4. Urutan abjad nama
+     * 4. Rata-rata kedatangan sholat paling awal (selisih waktu_tap - jam_mulai paling kecil)
+     * 5. Jumlah Terlambat (0) paling sedikit
+     * 6. Urutan abjad nama
      */
     public static function compareKlasemenRows(array $a, array $b): int
     {
@@ -1035,6 +1115,22 @@ class AnalisisKetertibanService
         }
         if ($b['total_hadir'] !== $a['total_hadir']) {
             return $b['total_hadir'] <=> $a['total_hadir'];
+        }
+
+        $offA = $a['avg_sholat_offset_sec'] ?? null;
+        $offB = $b['avg_sholat_offset_sec'] ?? null;
+        if ($offA !== null && $offB !== null && $offA !== $offB) {
+            return $offA <=> $offB; // Lebih kecil (lebih awal) lebih tinggi
+        }
+        if ($offA !== null && $offB === null) {
+            return -1;
+        }
+        if ($offA === null && $offB !== null) {
+            return 1;
+        }
+
+        if ($a['total_terlambat'] !== $b['total_terlambat']) {
+            return $a['total_terlambat'] <=> $b['total_terlambat'];
         }
 
         return strcasecmp((string) $a['nama_bersih'], (string) $b['nama_bersih']);

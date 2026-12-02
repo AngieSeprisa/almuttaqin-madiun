@@ -427,7 +427,7 @@
             <div>
                 <h2 class="kt-section-title">Klasemen Ketertiban Siswa — {{ $shortTabLabel($activeTab['label']) }}</h2>
                 <p class="kt-section-sub">
-                    Urutan: Total Poin tertinggi → Alpha paling sedikit → Hadir terbanyak. Klik baris siswa untuk detail riwayat.
+                    Urutan: Total Poin tertinggi → Alpha paling sedikit → Hadir terbanyak{{ !empty($components['sholat']) ? ' → Kedatangan sholat paling awal' : '' }} → Telat paling sedikit. Klik baris siswa untuk detail riwayat.
                 </p>
             </div>
             <span class="kt-count-badge">{{ count($rows) }} Siswa</span>
@@ -494,6 +494,12 @@
                                 <td style="text-align:center;">
                                     <div class="kt-comp-poin {{ $poinClass($row['poin_sholat']) }}">{{ $formatPoin($row['poin_sholat']) }}</div>
                                     <div class="kt-comp-sub">H:{{ $row['sholat']['h'] }} · A:{{ $row['sholat']['a'] }}</div>
+                                    @if(!empty($row['avg_sholat_offset_label']))
+                                        <div class="kt-arrival-chip {{ ($row['avg_sholat_offset_sec'] ?? 0) <= 0 ? 'is-early' : 'is-after' }}"
+                                             title="{{ $row['avg_sholat_offset_title'] }}">
+                                            {{ $row['avg_sholat_offset_label'] }}
+                                        </div>
+                                    @endif
                                 </td>
                                 @endif
 
@@ -591,7 +597,12 @@
 
                     <div class="kt-m-chips">
                         @if(!empty($components['sholat']))
-                            <span class="kt-m-comp">Sholat <strong class="{{ $poinClass($row['poin_sholat']) }}">{{ $formatPoin($row['poin_sholat']) }}</strong></span>
+                            <span class="kt-m-comp" title="{{ $row['avg_sholat_offset_title'] ?? '' }}">
+                                Sholat <strong class="{{ $poinClass($row['poin_sholat']) }}">{{ $formatPoin($row['poin_sholat']) }}</strong>
+                                @if(!empty($row['avg_sholat_offset_label']))
+                                    <span class="kt-m-arr">({{ $row['avg_sholat_offset_label'] }})</span>
+                                @endif
+                            </span>
                         @endif
                         @if(!empty($components['sekolah']))
                             <span class="kt-m-comp">Sekolah <strong class="{{ $poinClass($row['poin_sekolah']) }}">{{ $formatPoin($row['poin_sekolah']) }}</strong></span>
@@ -1313,6 +1324,20 @@
 
 .kt-comp-poin { font-size: 14px; font-weight: 800; }
 .kt-comp-sub { font-size: 10.5px; color: var(--text-secondary, #64748b); margin-top: 1px; }
+.kt-arrival-chip {
+    display: inline-block;
+    margin-top: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+.kt-arrival-chip.is-early { background: rgba(16, 185, 129, 0.12); color: #047857; }
+.kt-arrival-chip.is-after { background: rgba(100, 116, 139, 0.12); color: #475569; }
+.dark-mode .kt-arrival-chip.is-early { color: #34d399; }
+.dark-mode .kt-arrival-chip.is-after { color: #cbd5e1; }
+.kt-m-arr { font-size: 10.5px; color: var(--text-secondary, #64748b); margin-left: 2px; }
 
 .kt-total-pill {
     display: inline-block;
@@ -1746,11 +1771,15 @@
             </div>
         `;
         if (comp.sholat && sum.sholat) {
+            const arrMeta = sum.sholat.avg_offset_label
+                ? `<div class="kt-modal-stat-meta" title="${escapeHtml(sum.sholat.avg_offset_title || '')}">Kedatangan: <strong>${escapeHtml(sum.sholat.avg_offset_label)}</strong></div>`
+                : '';
             cardsHtml += `
                 <div class="kt-modal-stat-card">
                     <div class="kt-modal-stat-label">Sholat</div>
                     <div class="kt-modal-stat-val ${poinCls(sum.sholat.poin)}">${fmtPoin(sum.sholat.poin)}</div>
                     <div class="kt-modal-stat-meta">H:${sum.sholat.h} · T:${sum.sholat.t} · I:${sum.sholat.i} · A:${sum.sholat.a}</div>
+                    ${arrMeta}
                 </div>
             `;
         }

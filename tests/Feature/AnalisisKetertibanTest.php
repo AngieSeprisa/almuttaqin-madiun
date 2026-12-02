@@ -599,4 +599,77 @@ class AnalisisKetertibanTest extends TestCase
         $pdfRes->assertSee('KLASEMEN ANALISIS KETERTIBAN SISWA');
         $pdfRes->assertSee('Farhan SMP');
     }
+
+    public function test_tie_breaker_kedatangan_sholat_paling_awal_dan_abaikan_manual_admin(): void
+    {
+        $now = Carbon::create(2026, 12, 10, 15, 0, 0);
+        Carbon::setTestNow($now);
+
+        $sesiSubuh = MasterSesi::create([
+            'kode_sesi'       => 'SUBUH_TIE',
+            'nama_sesi'       => 'Sholat Subuh',
+            'jam_mulai'       => '04:15:00',
+            'jam_selesai'     => '05:30:00',
+            'toleransi_menit' => 15,
+            'kategori'        => 'sholat',
+        ]);
+
+        // Sengaja beri nama abjad terbalik: "Zainal" harus tetap #1 karena tap lebih awal dari "Ahmad" & "Budi"
+        $sAhmad  = Siswa::create(['nama_lengkap' => 'Ahmad Datang Agak Siang', 'jenjang' => 'Reguler', 'kamar' => 'Kamar 1', 'status' => 'aktif']);
+        $sBudi   = Siswa::create(['nama_lengkap' => 'Budi Manual Admin', 'jenjang' => 'Reguler', 'kamar' => 'Kamar 1', 'status' => 'aktif']);
+        $sZainal = Siswa::create(['nama_lengkap' => 'Zainal Datang Awal', 'jenjang' => 'Reguler', 'kamar' => 'Kamar 1', 'status' => 'aktif']);
+
+        // Ketiganya sama-sama Hadir (+1), Alpha 0, Hadir 1
+        // Zainal tap 04:12:00 (-3 menit = -180 detik dari jam_mulai 04:15:00)
+        Presensi::create([
+            'device_id'        => 'tap_masjid',
+            'sesi_id'          => $sesiSubuh->id,
+            'tipe_entitas'     => 'santri',
+            'entitas_id'       => $sZainal->id,
+            'rfid_uid'         => 'UID-Z',
+            'waktu_tap'        => '2026-12-08 04:12:00',
+            'status_kehadiran' => 'tepat_waktu',
+        ]);
+        // Ahmad tap 04:22:00 (+7 menit = +420 detik dari jam_mulai 04:15:00)
+        Presensi::create([
+            'device_id'        => 'tap_masjid',
+            'sesi_id'          => $sesiSubuh->id,
+            'tipe_entitas'     => 'santri',
+            'entitas_id'       => $sAhmad->id,
+            'rfid_uid'         => 'UID-A',
+            'waktu_tap'        => '2026-12-08 04:22:00',
+            'status_kehadiran' => 'tepat_waktu',
+        ]);
+        // Budi dicatat manual_admin pukul 04:00:00 -> TIDAK boleh dihitung sebagai tap RFID asli
+        Presensi::create([
+            'device_id'        => 'manual_admin',
+            'sesi_id'          => $sesiSubuh->id,
+            'tipe_entitas'     => 'santri',
+            'entitas_id'       => $sBudi->id,
+            'rfid_uid'         => 'UID-B',
+            'waktu_tap'        => '2026-12-08 04:00:00',
+            'status_kehadiran' => 'tepat_waktu',
+        ]);
+
+        $service = app(AnalisisKetertibanService::class);
+        $data = $service->buildKlasemen([
+            'jenjang'    => 'reguler',
+            'periode'    => 'kustom',
+            'start_date' => '2026-12-08',
+            'end_date'   => '2026-12-08',
+        ], $this->yayasan, 'yayasan', $now);
+
+        // Urutan wajib: #1 Zainal (-180s), #2 Ahmad (+420s), #3 Budi (manual_admin -> null)
+        $this->assertSame(
+            [$sZainal->id, $sAhmad->id, $sBudi->id],
+            array_column($data['rows'], 'siswa_id')
+        );
+        $this->assertSame(-180.0, $data['rows'][0]['avg_sholat_offset_sec']);
+        $this->assertSame('-3 mnt', $data['rows'][0]['avg_sholat_offset_label']);
+        $this->assertSame(420.0, $data['rows'][1]['avg_sholat_offset_sec']);
+        $this->assertSame('+7 mnt', $data['rows'][1]['avg_sholat_offset_label']);
+        $this->assertNull($data['rows'][2]['avg_sholat_offset_sec']);
+
+        Carbon::setTestNow();
+    }
 }
