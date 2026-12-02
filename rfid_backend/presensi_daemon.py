@@ -1633,6 +1633,13 @@ def on_message(client, userdata, msg):
 
     except Exception as ex:
         logging.error(f"Error memproses pesan MQTT: {ex}", exc_info=True)
+        # Reset koneksi DB handler agar error MySQL / Unread result tidak memblokir tap berikutnya
+        if userdata is not None and userdata.get("db"):
+            try:
+                userdata["db"].close()
+            except Exception:
+                pass
+            userdata["db"] = None
 
 
 # ================= RUNNER =================
