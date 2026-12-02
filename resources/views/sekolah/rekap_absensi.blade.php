@@ -149,7 +149,8 @@
         </div>
 
         @php
-            $totalAbsen = $totalSemuaHadir + $totalSemuaSakit + $totalSemuaIzin + $totalSemuaAlpa;
+            $totalSemuaTerlambatVal = $totalSemuaTerlambat ?? 0;
+            $totalAbsen = $totalSemuaHadir + $totalSemuaTerlambatVal + $totalSemuaSakit + $totalSemuaIzin + $totalSemuaAlpa;
             $persenHadir = $totalAbsen > 0 ? round($totalSemuaHadir / $totalAbsen * 100) : 0;
             $donutR = 42;
             $donutC = 2 * M_PI * $donutR;
@@ -169,6 +170,7 @@
                 </div>
                 <div class="donut-legend">
                     <span class="stat-pill-tag tag-h">H: {{ $totalSemuaHadir }}</span>
+                    <span class="stat-pill-tag tag-t">T: {{ $totalSemuaTerlambatVal }}</span>
                     <span class="stat-pill-tag tag-s">S: {{ $totalSemuaSakit }}</span>
                     <span class="stat-pill-tag tag-i">I: {{ $totalSemuaIzin }}</span>
                     <span class="stat-pill-tag tag-a">A: {{ $totalSemuaAlpa }}</span>
@@ -237,6 +239,8 @@
                                 <td class="td-matrix-cell">
                                     @if($st === 'hadir')
                                         <span class="absen-pill pill-h" title="Hadir - {{ $jurnal->mata_pelajaran }}">H</span>
+                                    @elseif($st === 'terlambat')
+                                        <span class="absen-pill pill-t" title="Terlambat - {{ $jurnal->mata_pelajaran }}">T</span>
                                     @elseif($st === 'sakit')
                                         <span class="absen-pill pill-s" title="Sakit - {{ $jurnal->mata_pelajaran }}">S</span>
                                     @elseif($st === 'izin')
@@ -565,6 +569,7 @@
     border-radius: 8px;
 }
 .stat-pill-tag.tag-h { background: rgba(16, 185, 129, 0.12); color: #059669; }
+.stat-pill-tag.tag-t { background: rgba(249, 115, 22, 0.12); color: #EA580C; }
 .stat-pill-tag.tag-s { background: rgba(245, 158, 11, 0.12); color: #D97706; }
 .stat-pill-tag.tag-i { background: rgba(37, 99, 235, 0.12); color: #2563EB; }
 .stat-pill-tag.tag-a { background: rgba(239, 68, 68, 0.12); color: #EF4444; }
@@ -948,6 +953,16 @@
     background: rgba(16, 185, 129, 0.15);
     border-color: rgba(16, 185, 129, 0.45);
     color: #34D399;
+}
+.pill-t {
+    background: rgba(249, 115, 22, 0.08);
+    border: 1px solid rgba(249, 115, 22, 0.35);
+    color: #EA580C;
+}
+.dark-mode .pill-t {
+    background: rgba(249, 115, 22, 0.15);
+    border-color: rgba(249, 115, 22, 0.45);
+    color: #FB923C;
 }
 .pill-s {
     background: rgba(245, 158, 11, 0.08);
@@ -1973,6 +1988,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     let badgeStatus = '<span style="color:#94A3B8;">-</span>';
                     if (item.status === 'hadir') {
                         badgeStatus = '<span class="absen-pill pill-h" style="width:24px; height:24px; font-size:10.5px;">H</span>';
+                    } else if (item.status === 'terlambat') {
+                        badgeStatus = '<span class="absen-pill pill-t" style="width:24px; height:24px; font-size:10.5px;">T</span>';
                     } else if (item.status === 'sakit') {
                         badgeStatus = '<span class="absen-pill pill-s" style="width:24px; height:24px; font-size:10.5px;">S</span>';
                     } else if (item.status === 'izin') {

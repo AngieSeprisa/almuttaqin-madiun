@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 
+use App\Http\Controllers\AnalisisKetertibanController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\ClassroomController;
@@ -350,6 +351,16 @@ Route::middleware('auth')->group(function () {
             ->middleware('permission:rekap_guru,view')
             ->name('cetak');
     });
+
+    // Menu Analisis -> Ketertiban Siswa
+    Route::prefix('analisis/ketertiban')->name('analisis.ketertiban.')
+        ->middleware('permission:analisis_ketertiban,view')
+        ->group(function () {
+            Route::get('/', [AnalisisKetertibanController::class, 'index'])->name('index');
+            Route::get('/siswa/{siswa}', [AnalisisKetertibanController::class, 'detail'])->whereNumber('siswa')->name('detail');
+            Route::get('/export-excel', [AnalisisKetertibanController::class, 'exportExcel'])->name('export-excel');
+            Route::get('/cetak', [AnalisisKetertibanController::class, 'cetakPdf'])->name('cetak');
+        });
 
     // Menu Sekolah (Jurnal, Rekap Jurnal, Rekap Absensi, Ekstrakurikuler)
     Route::prefix('sekolah')->name('sekolah.')->group(function () {

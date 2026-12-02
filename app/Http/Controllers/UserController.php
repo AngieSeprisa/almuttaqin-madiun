@@ -72,6 +72,9 @@ class UserController extends Controller
                 'rekap_guru'      => 'Guru',
                 'rekap_ekskul'    => 'Ekstrakurikuler',
             ],
+            'Analisis' => [
+                'analisis_ketertiban' => 'Ketertiban Siswa',
+            ],
             'Data Master' => [
                 'master_jam'          => 'Jam Pelajaran',
                 'master_lembaga'      => 'Lembaga',

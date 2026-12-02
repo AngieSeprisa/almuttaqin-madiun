@@ -870,6 +870,7 @@
             @php
                 $meta = \App\Http\Controllers\SekolahController::formatJurnalCardMeta($item, $timeSlots ?? null);
                 $absensiSummary = 'H: ' . $item->total_hadir . '/' . $item->total_siswa
+                    . (($item->total_terlambat ?? 0) > 0 ? ' • T: ' . $item->total_terlambat : '')
                     . ($item->total_sakit > 0 ? ' • S: ' . $item->total_sakit : '')
                     . ($item->total_izin > 0 ? ' • I: ' . $item->total_izin : '')
                     . ($item->total_alpa > 0 ? ' • A: ' . $item->total_alpa : '');
@@ -1170,8 +1171,9 @@
             <div>
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
                     <span style="font-size:12px; font-weight:700; color:var(--text-secondary);">Daftar Kehadiran Siswa ({{ $item->total_siswa }} Siswa)</span>
-                    <div style="display:flex; gap:6px;">
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
                         <span style="font-size:11px; font-weight:700; padding:2px 6px; border-radius:8px; background:rgba(16, 185, 129, 0.15); color:#059669;">H: {{ $item->total_hadir }}</span>
+                        <span style="font-size:11px; font-weight:700; padding:2px 6px; border-radius:8px; background:rgba(249, 115, 22, 0.15); color:#EA580C;">T: {{ $item->total_terlambat ?? 0 }}</span>
                         <span style="font-size:11px; font-weight:700; padding:2px 6px; border-radius:8px; background:rgba(245, 158, 11, 0.15); color:#D97706;">S: {{ $item->total_sakit }}</span>
                         <span style="font-size:11px; font-weight:700; padding:2px 6px; border-radius:8px; background:rgba(37, 99, 235, 0.15); color:#2563EB;">I: {{ $item->total_izin }}</span>
                         <span style="font-size:11px; font-weight:700; padding:2px 6px; border-radius:8px; background:rgba(239, 68, 68, 0.15); color:#DC2626;">A: {{ $item->total_alpa }}</span>
@@ -1196,11 +1198,12 @@
                                 <td style="text-align:center;">
                                     @php
                                         $badgeColor = match($abs->status) {
-                                            'hadir' => 'background:rgba(16, 185, 129, 0.15); color:#059669;',
-                                            'sakit' => 'background:rgba(245, 158, 11, 0.15); color:#D97706;',
-                                            'izin'  => 'background:rgba(37, 99, 235, 0.15); color:#2563EB;',
-                                            'alpa'  => 'background:rgba(239, 68, 68, 0.15); color:#DC2626;',
-                                            default => 'background:rgba(16, 185, 129, 0.15); color:#059669;',
+                                            'hadir'     => 'background:rgba(16, 185, 129, 0.15); color:#059669;',
+                                            'terlambat' => 'background:rgba(249, 115, 22, 0.15); color:#EA580C;',
+                                            'sakit'     => 'background:rgba(245, 158, 11, 0.15); color:#D97706;',
+                                            'izin'      => 'background:rgba(37, 99, 235, 0.15); color:#2563EB;',
+                                            'alpa'      => 'background:rgba(239, 68, 68, 0.15); color:#DC2626;',
+                                            default     => 'background:rgba(16, 185, 129, 0.15); color:#059669;',
                                         };
                                     @endphp
                                     <span style="padding:2px 8px; border-radius:12px; font-weight:700; font-size:11px; {{ $badgeColor }}">

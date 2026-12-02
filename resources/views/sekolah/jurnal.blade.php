@@ -215,6 +215,9 @@
                     <span style="font-size:12px; font-weight:700; padding:4px 10px; border-radius:12px; background:rgba(16, 185, 129, 0.15); color:#059669;">
                         Hadir: <span id="count_hadir">0</span>
                     </span>
+                    <span style="font-size:12px; font-weight:700; padding:4px 10px; border-radius:12px; background:rgba(249, 115, 22, 0.15); color:#EA580C;">
+                        Terlambat: <span id="count_terlambat">0</span>
+                    </span>
                     <span style="font-size:12px; font-weight:700; padding:4px 10px; border-radius:12px; background:rgba(245, 158, 11, 0.15); color:#D97706;">
                         Sakit: <span id="count_sakit">0</span>
                     </span>
@@ -279,9 +282,10 @@
 {{-- DATA SISWA PER KELAS & LOGIKA INTERAKTIF --}}
 <script>
     const dataSiswasByKelas = @json($siswasByKelas);
-    const statusCycle = ['hadir', 'sakit', 'izin', 'alpa'];
+    const statusCycle = ['hadir', 'terlambat', 'sakit', 'izin', 'alpa'];
     const statusLabels = {
         'hadir': 'Hadir',
+        'terlambat': 'Terlambat',
         'sakit': 'Sakit',
         'izin': 'Izin',
         'alpa': 'Alpa'
@@ -477,16 +481,19 @@
 
     // 4. Update Ringkasan Stat Counter
     function updateStatCounters() {
-        let hadir = 0, sakit = 0, izin = 0, alpa = 0;
+        let hadir = 0, terlambat = 0, sakit = 0, izin = 0, alpa = 0;
         document.querySelectorAll('.input-status-val').forEach(input => {
             const val = input.value.toLowerCase();
             if (val === 'hadir') hadir++;
+            else if (val === 'terlambat') terlambat++;
             else if (val === 'sakit') sakit++;
             else if (val === 'izin') izin++;
             else if (val === 'alpa') alpa++;
         });
 
         document.getElementById('count_hadir').textContent = hadir;
+        const terlambatEl = document.getElementById('count_terlambat');
+        if (terlambatEl) terlambatEl.textContent = terlambat;
         document.getElementById('count_sakit').textContent = sakit;
         document.getElementById('count_izin').textContent = izin;
         document.getElementById('count_alpa').textContent = alpa;

@@ -207,6 +207,7 @@ class User extends Authenticatable
             'pelanggaran'        => ['pelanggaran_input', 'pelanggaran_rekap'],
             'rekap_absensi'      => ['rekap_sholat', 'rekap_pengajian', 'rekap_sekolah', 'rekap_guru', 'rekap_ekskul'],
             'rekap_pondok'       => ['rekap_sholat', 'rekap_pengajian'],
+            'analisis'           => ['analisis_ketertiban'],
             'data_master'        => ['master_jam', 'master_lembaga', 'master_import_siswa'],
             'pengaturan_absensi' => ['pengaturan_sesi', 'monitor_rfid'],
             'pengaturan_sekolah' => ['pengaturan_sesi', 'monitor_rfid', 'guru_sekolah', 'plotting_mapel', 'plotting_kelas', 'plotting_ekskul'],
@@ -251,6 +252,7 @@ class User extends Authenticatable
             'rekap_sekolah'            => 'sekolah',
             'rekap_guru'               => 'rekap_absensi',
             'rekap_ekskul'             => 'rekap_absensi',
+            'analisis_ketertiban'      => 'analisis',
             'master_jam'               => 'data_master',
             'master_lembaga'           => 'data_master',
             'master_import_siswa'      => 'data_master',
@@ -324,7 +326,7 @@ class User extends Authenticatable
             'daftar_buku', 'pinjam_buku',
             'pelanggaran_input', 'pelanggaran_rekap',
             'guru_warga', 'lulus_warga', 'mutasi_warga', 'nfc',
-            'rekap_sholat', 'rekap_pengajian', 'rekap_sekolah', 'rekap_guru',
+            'rekap_sholat', 'rekap_pengajian', 'rekap_sekolah', 'rekap_guru', 'analisis_ketertiban',
             'pengaturan_sesi', 'monitor_rfid', 'plotting_pengajian', 'guru_pondok',
             'guru_sekolah', 'plotting_mapel', 'plotting_kelas', 'plotting_ekskul',
             'master_jam', 'master_lembaga', 'master_import_siswa', 'perizinan_haid',
@@ -338,7 +340,8 @@ class User extends Authenticatable
             'sekolah', 'sekolah_jurnal', 'sekolah_rekap_jurnal', 'jadwal_pelajaran', 'jadwal_saya', 'ujian',
             'ujian_soal', 'ujian_ljk', 'ujian_sesi', 'ujian_berita_acara', 'ujian_koreksi', 'ujian_nilai',
             'ekskul', 'jurnal_ekskul', 'plotting_ekskul', 'rekap_ekskul', 'rekap_sekolah',
-            'pelanggaran', 'pelanggaran_input', 'pelanggaran_rekap'
+            'pelanggaran', 'pelanggaran_input', 'pelanggaran_rekap',
+            'analisis', 'analisis_ketertiban'
         ], true)) {
             return true;
         }
@@ -348,7 +351,8 @@ class User extends Authenticatable
             'pengaturan_pondok', 'plotting_kamar', 'plotting_pengajian', 'plotting_kelas_pengajian', 'guru_pondok',
             'rekap_pondok', 'rekap_sholat', 'rekap_pengajian', 'rekap_absensi', 'rekap_guru',
             'perizinan', 'perizinan_haid', 'perizinan_sambang', 'perizinan_sakit',
-            'pelanggaran', 'pelanggaran_input', 'pelanggaran_rekap'
+            'pelanggaran', 'pelanggaran_input', 'pelanggaran_rekap',
+            'analisis', 'analisis_ketertiban'
         ], true)) {
             return true;
         }
@@ -358,7 +362,8 @@ class User extends Authenticatable
             'perpustakaan', 'daftar_buku', 'pinjam_buku',
             'rekap_pondok', 'rekap_sholat', 'rekap_pengajian', 'rekap_absensi', 'rekap_guru',
             'perizinan', 'perizinan_haid', 'perizinan_sambang', 'perizinan_sakit',
-            'pelanggaran', 'pelanggaran_input', 'pelanggaran_rekap'
+            'pelanggaran', 'pelanggaran_input', 'pelanggaran_rekap',
+            'analisis', 'analisis_ketertiban'
         ], true)) {
             return true;
         }
@@ -372,7 +377,8 @@ class User extends Authenticatable
             'jadwal_pelajaran', 'jadwal_saya',
             'data_master', 'master_kelas', 'master_jam', 'master_lembaga', 'master_import_siswa',
             'perizinan', 'perizinan_haid',
-            'pelanggaran', 'pelanggaran_input', 'pelanggaran_rekap'
+            'pelanggaran', 'pelanggaran_input', 'pelanggaran_rekap',
+            'analisis', 'analisis_ketertiban'
         ], true)) {
             return true;
         }

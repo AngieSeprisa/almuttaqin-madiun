@@ -377,7 +377,7 @@ class SekolahController extends Controller
             'materi'          => 'required|string',
             'catatan'         => 'nullable|string',
             'absensi'         => 'required|array',
-            'absensi.*.status' => 'required|in:hadir,sakit,izin,alpa',
+            'absensi.*.status' => 'required|in:hadir,terlambat,sakit,izin,alpa',
         ], [
             'kelas.required'          => 'Silakan pilih kelas terlebih dahulu.',
             'guru_id.required'       => 'Silakan pilih guru pengajar.',
@@ -412,20 +412,22 @@ class SekolahController extends Controller
         }
 
         // Hitung rekap absensi
-        $totalHadir = 0;
-        $totalSakit = 0;
-        $totalIzin  = 0;
-        $totalAlpa  = 0;
+        $totalHadir     = 0;
+        $totalTerlambat = 0;
+        $totalSakit     = 0;
+        $totalIzin      = 0;
+        $totalAlpa      = 0;
         $absensiData = $request->input('absensi', []);
 
         foreach ($absensiData as $item) {
             $st = $item['status'] ?? 'hadir';
             match ($st) {
-                'hadir' => $totalHadir++,
-                'sakit' => $totalSakit++,
-                'izin'  => $totalIzin++,
-                'alpa'  => $totalAlpa++,
-                default => $totalHadir++,
+                'hadir'     => $totalHadir++,
+                'terlambat' => $totalTerlambat++,
+                'sakit'     => $totalSakit++,
+                'izin'      => $totalIzin++,
+                'alpa'      => $totalAlpa++,
+                default     => $totalHadir++,
             };
         }
 
@@ -448,6 +450,7 @@ class SekolahController extends Controller
                 'catatan'         => $validated['catatan'] ?? null,
                 'total_siswa'     => $totalSiswa,
                 'total_hadir'     => $totalHadir,
+                'total_terlambat' => $totalTerlambat,
                 'total_sakit'     => $totalSakit,
                 'total_izin'      => $totalIzin,
                 'total_alpa'      => $totalAlpa,
@@ -677,7 +680,7 @@ class SekolahController extends Controller
 
         $totalSiswa = (int) ($item->total_siswa ?? 0);
         $totalHadir = (int) ($item->total_hadir ?? 0);
-        $totalAbsen = (int) ($item->total_sakit ?? 0) + (int) ($item->total_izin ?? 0) + (int) ($item->total_alpa ?? 0);
+        $totalAbsen = (int) ($item->total_terlambat ?? 0) + (int) ($item->total_sakit ?? 0) + (int) ($item->total_izin ?? 0) + (int) ($item->total_alpa ?? 0);
         $isHadirLengkap = $totalSiswa > 0 && $totalHadir >= $totalSiswa && $totalAbsen === 0;
 
         return [
@@ -1017,10 +1020,11 @@ class SekolahController extends Controller
 
         // Susun rekap per siswa
         $rekapSiswa = [];
-        $totalSemuaHadir = 0;
-        $totalSemuaSakit = 0;
-        $totalSemuaIzin  = 0;
-        $totalSemuaAlpa  = 0;
+        $totalSemuaHadir     = 0;
+        $totalSemuaTerlambat = 0;
+        $totalSemuaSakit     = 0;
+        $totalSemuaIzin      = 0;
+        $totalSemuaAlpa      = 0;
 
         foreach ($siswas as $siswa) {
             $hadir     = 0;
@@ -1039,6 +1043,8 @@ class SekolahController extends Controller
 
                 if ($status === 'hadir') {
                     $hadir++;
+                } elseif ($status === 'terlambat') {
+                    $terlambat++;
                 } elseif ($status === 'sakit') {
                     $sakit++;
                 } elseif ($status === 'izin') {
@@ -1065,10 +1071,11 @@ class SekolahController extends Controller
 
             $persen = $totalPertemuan > 0 ? round(($hadir / $totalPertemuan) * 100, 1) : 0;
 
-            $totalSemuaHadir += $hadir;
-            $totalSemuaSakit += $sakit;
-            $totalSemuaIzin  += $izin;
-            $totalSemuaAlpa  += $alpa;
+            $totalSemuaHadir     += $hadir;
+            $totalSemuaTerlambat += $terlambat;
+            $totalSemuaSakit     += $sakit;
+            $totalSemuaIzin      += $izin;
+            $totalSemuaAlpa      += $alpa;
 
             $nisn = $siswa->pendaftaran?->nisn ?? $siswa->nisn ?? '-';
 
@@ -1095,6 +1102,7 @@ class SekolahController extends Controller
             'tanggalGroups',
             'rekapSiswa',
             'totalSemuaHadir',
+            'totalSemuaTerlambat',
             'totalSemuaSakit',
             'totalSemuaIzin',
             'totalSemuaAlpa',

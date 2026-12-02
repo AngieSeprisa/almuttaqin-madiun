@@ -6372,6 +6372,11 @@ html.dark-mode .clean-input-control:focus {
   color: #059669;
   border-color: rgba(16, 185, 129, 0.35);
 }
+.btn-att-toggle.att-terlambat {
+  background-color: rgba(249, 115, 22, 0.12);
+  color: #EA580C;
+  border-color: rgba(249, 115, 22, 0.35);
+}
 .btn-att-toggle.att-sakit {
   background-color: rgba(245, 158, 11, 0.12);
   color: #D97706;
@@ -6391,6 +6396,11 @@ html.dark-mode .btn-att-toggle.att-hadir {
   background-color: rgba(16, 185, 129, 0.2);
   color: #34D399;
   border-color: rgba(16, 185, 129, 0.4);
+}
+html.dark-mode .btn-att-toggle.att-terlambat {
+  background-color: rgba(249, 115, 22, 0.2);
+  color: #FB923C;
+  border-color: rgba(249, 115, 22, 0.4);
 }
 html.dark-mode .btn-att-toggle.att-sakit {
   background-color: rgba(245, 158, 11, 0.2);

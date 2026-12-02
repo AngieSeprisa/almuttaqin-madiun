@@ -124,6 +124,14 @@ class QuickSearchController extends Controller
                 'permission' => 'rekap_sekolah',
             ],
             [
+                'title' => 'Analisis Ketertiban Siswa',
+                'description' => 'Klasemen poin ketertiban siswa dari absensi sholat, sekolah & pengajian',
+                'url' => route('analisis.ketertiban.index'),
+                'icon' => 'menu',
+                'keywords' => 'analisis ketertiban klasemen poin ranking disiplin siswa santri sholat pengajian sekolah',
+                'permission' => 'analisis_ketertiban',
+            ],
+            [
                 'title' => 'Rekap Absensi Guru',
                 'description' => 'Laporan presensi kedatangan guru',
                 'url' => route('rekap-absensi.guru'),

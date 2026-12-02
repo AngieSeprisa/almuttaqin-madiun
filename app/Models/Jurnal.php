@@ -25,18 +25,20 @@ class Jurnal extends Model
         'catatan',
         'total_siswa',
         'total_hadir',
+        'total_terlambat',
         'total_sakit',
         'total_izin',
         'total_alpa',
     ];
 
     protected $casts = [
-        'tanggal'     => 'date',
-        'total_siswa' => 'integer',
-        'total_hadir' => 'integer',
-        'total_sakit' => 'integer',
-        'total_izin'  => 'integer',
-        'total_alpa'  => 'integer',
+        'tanggal'         => 'date',
+        'total_siswa'     => 'integer',
+        'total_hadir'     => 'integer',
+        'total_terlambat' => 'integer',
+        'total_sakit'     => 'integer',
+        'total_izin'      => 'integer',
+        'total_alpa'      => 'integer',
     ];
 
     public function lembaga()

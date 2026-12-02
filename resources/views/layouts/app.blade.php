@@ -610,6 +610,41 @@
                 </div>
                 @endif
 
+                {{-- Menu Analisis --}}
+                @php
+                    $canAnalisisKetertiban = !$authUser || $authUser->canDo('analisis_ketertiban', 'view');
+                    $showAnalisisGroup     = $canAnalisisKetertiban;
+                    $isAnalisisActive      = request()->routeIs('analisis.*');
+                @endphp
+                @if($showAnalisisGroup)
+                <div class="nav-group {{ $isAnalisisActive ? 'open' : '' }}" id="navGroupAnalisis">
+                    <button type="button" class="nav-item nav-item-has-sub {{ $isAnalisisActive ? 'active' : '' }}" id="toggleAnalisis" title="Analisis">
+                        <span class="nav-item-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="20" x2="18" y2="10"></line>
+                                <line x1="12" y1="20" x2="12" y2="4"></line>
+                                <line x1="6" y1="20" x2="6" y2="14"></line>
+                                <path d="M2 20h20"></path>
+                            </svg>
+                        </span>
+                        <span class="nav-item-text">Analisis</span>
+                        <span class="nav-item-arrow">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </span>
+                    </button>
+                    <div class="sidebar-subnav">
+                        @if($canAnalisisKetertiban)
+                        <a href="{{ route('analisis.ketertiban.index') }}" class="subnav-item {{ request()->routeIs('analisis.ketertiban.*') ? 'active' : '' }}" title="Ketertiban Siswa">
+                            <span class="subnav-dot"></span>
+                            <span class="subnav-text">Ketertiban Siswa</span>
+                        </a>
+                        @endif
+                    </div>
+                </div>
+                @endif
+
                 {{-- Menu Data Master --}}
                 @php
                     $canMasterJam     = !$authUser || $authUser->canDo('master_jam', 'view');
