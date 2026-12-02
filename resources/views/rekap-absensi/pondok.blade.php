@@ -129,38 +129,192 @@
         gap: 14px;
         align-items: end;
     }
+    .rp-filter-row2 {
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+        gap: 14px;
+        margin-top: 14px;
+        align-items: end;
+    }
+    .rp-filter-lock-box {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 40px;
+        padding: 9px 12px;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 10px;
+        font-size: 12px;
+        line-height: 1.45;
+        color: #64748b;
+        box-sizing: border-box;
+        width: 100%;
+    }
+    .rp-filter-lock-box svg {
+        flex-shrink: 0;
+        color: #94a3b8;
+    }
+    .rp-filter-actions-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid #f1f5f9;
+        flex-wrap: wrap;
+    }
+    .rp-filter-close-btn {
+        background: transparent;
+        border: none;
+        color: #64748b;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 6px 10px;
+        border-radius: 8px;
+        transition: color 0.15s ease, background-color 0.15s ease;
+    }
+    .rp-filter-close-btn:hover {
+        color: #0f172a;
+        background: #f1f5f9;
+    }
+    .rp-filter-reopen-btn {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        align-self: flex-start;
+        padding: 9px 16px;
+        border-radius: 12px;
+        border: 1px solid #dbeafe;
+        background: #ffffff;
+        color: #2563eb;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .rp-filter-reopen-btn:hover {
+        background: #eff6ff;
+        border-color: #93c5fd;
+    }
     @media (max-width: 1200px) {
         .fi-ta-filters-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
     }
-    @media (max-width: 640px) {
-        .fi-ta-filters-grid {
-            grid-template-columns: 1fr;
+    @media (max-width: 768px) {
+        .fi-filter-card {
+            border-radius: 18px;
+            border-color: #e2e8f0;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+        }
+        .fi-ta-filters {
+            padding: 15px 16px 16px;
+            border-radius: 18px;
+        }
+        .fi-ta-filters-header {
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .fi-ta-filters-grid,
+        .rp-filter-row2 {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 12px;
+        }
+        .rp-filter-row2 {
+            margin-top: 12px;
+        }
+        .fi-filter-item .fi-select-trigger {
+            min-height: 44px !important;
+            border-radius: 12px !important;
+            padding: 9px 12px !important;
+        }
+        .fi-filter-item .fi-input,
+        .fi-filter-item .fi-select {
+            height: 44px;
+            border-radius: 12px;
+            font-size: 13.5px;
+        }
+        .rp-filter-lock-box {
+            min-height: 44px;
+            border-radius: 12px;
+            padding: 10px 12px;
+            font-size: 12px;
+        }
+        .rp-filter-actions-bar {
+            margin-top: 14px;
+            padding-top: 12px;
+            gap: 10px;
+        }
+        .rp-filter-actions-bar .fi-btn-primary {
+            flex: 1 1 auto;
+            justify-content: center;
+            height: 42px;
+            border-radius: 12px;
+            font-size: 13.5px;
+        }
+        .rp-filter-reopen-btn {
+            width: 100%;
+            border-radius: 14px;
+            padding: 11px 16px;
         }
     }
 
     .fi-filter-item {
         display: flex;
         flex-direction: column;
-        gap: 5px;
+        gap: 6px;
+        min-width: 0;
+        max-width: 100%;
+    }
+    .fi-filter-item .fi-select-wrap {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+    }
+    .fi-filter-item .fi-select-trigger {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        min-height: 40px !important;
+        border-radius: 10px !important;
+    }
+    .fi-filter-item .fi-select-label-wrap {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        overflow: hidden !important;
+        flex-wrap: nowrap !important;
+    }
+    .fi-filter-item .fi-select-single-value,
+    .fi-filter-item .fi-select-placeholder {
+        display: block;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
     .fi-filter-label {
-        font-size: 12px;
+        font-size: 12.5px;
         font-weight: 600;
         color: #374151;
     }
     .fi-select, .fi-input {
         width: 100%;
-        height: 38px;
-        padding: 7px 12px;
+        max-width: 100%;
+        height: 40px;
+        padding: 8px 12px;
         font-size: 13px;
         line-height: 1.4;
         color: #111827;
         background-color: #ffffff;
         border: 1px solid #d1d5db;
-        border-radius: 8px;
-        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        border-radius: 10px;
+        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
         outline: none;
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
         box-sizing: border-box;
@@ -318,7 +472,7 @@
         background: #ffffff;
         border: 1px solid #e5e7eb;
         border-radius: 14px;
-        overflow: hidden;
+        overflow: visible;
         margin-bottom: 4px;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
     }
@@ -421,10 +575,13 @@
         text-align: left;
     }
     .fi-table tbody tr {
-        transition: background-color 0.1s ease;
+        transition: background-color 0.12s ease;
+    }
+    .fi-table tbody tr.fi-row-santri {
+        cursor: pointer;
     }
     .fi-table tbody tr:hover {
-        background-color: #f9fafb;
+        background-color: #f8fafc;
     }
     .fi-table tbody td {
         padding: 13px 22px;
@@ -444,8 +601,309 @@
         text-decoration: none;
     }
     .fi-nama-link:hover {
-        color: #4f46e5;
+        color: #2563eb;
         text-decoration: underline;
+    }
+    .rp-mobile-tap-hint {
+        display: none;
+        font-size: 11.5px;
+        color: #64748b;
+        padding: 0 16px 10px;
+        background: #ffffff;
+    }
+    .rp-num-val {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* =====================================================================
+       MOBILE FLUTTER STYLE TABLE (Susunan Sama Seperti Desktop, Tanpa Aksi)
+       ===================================================================== */
+    @media (max-width: 768px) {
+        .fi-ta-ctn {
+            border-radius: 18px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+            border-color: #e2e8f0;
+        }
+        .fi-ta-toolbar {
+            padding: 14px 16px 10px;
+            gap: 10px;
+        }
+        .fi-ta-actions {
+            width: 100%;
+            gap: 8px;
+        }
+        .fi-ta-search-wrap {
+            width: 100%;
+            flex: 1 1 100%;
+        }
+        .fi-btn-wa,
+        .fi-btn-secondary {
+            height: 36px;
+            padding: 0 11px;
+            font-size: 12px;
+            border-radius: 10px;
+            flex: 1 1 auto;
+            justify-content: center;
+        }
+        .fi-btn-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            flex: 0 0 36px;
+        }
+        .rp-mobile-tap-hint {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .rp-table-wrap {
+            padding: 0 10px 10px;
+            overflow-x: hidden !important;
+        }
+        .fi-table {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: separate;
+            border-spacing: 0 6px;
+            font-size: 12.5px;
+        }
+        /* Hilangkan kolom Aksi di mobile (klik pada nama untuk membuka detail) */
+        .fi-table th.rp-col-aksi,
+        .fi-table td.rp-col-aksi {
+            display: none !important;
+        }
+        .fi-table thead th {
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            padding: 9px 4px;
+            border-bottom: none;
+        }
+        .fi-table thead th:first-child {
+            width: auto !important;
+            padding-left: 12px;
+            border-radius: 12px 0 0 12px;
+        }
+        .fi-table thead th.rp-col-num {
+            width: 40px !important;
+            text-align: center !important;
+            white-space: nowrap;
+        }
+        .fi-table thead th.rp-col-alfa {
+            width: 44px !important;
+            padding-right: 8px;
+            border-radius: 0 12px 12px 0;
+        }
+        /* Setiap baris tampil sebagai Flutter ListTile Card horizontal sejajar kolom */
+        .fi-table tbody tr.fi-row-santri {
+            background: #ffffff;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .fi-table tbody tr.fi-row-santri td {
+            padding: 11px 3px;
+            border-top: 1px solid #edf2f7;
+            border-bottom: 1px solid #edf2f7;
+            background: #ffffff;
+            transition: background-color 0.14s ease, border-color 0.14s ease;
+        }
+        .fi-table tbody tr.fi-row-santri td:first-child {
+            padding-left: 12px;
+            padding-right: 6px;
+            border-left: 1px solid #edf2f7;
+            border-radius: 14px 0 0 14px;
+        }
+        .fi-table tbody tr.fi-row-santri td.rp-col-alfa {
+            padding-right: 8px;
+            border-right: 1px solid #edf2f7;
+            border-radius: 0 14px 14px 0;
+        }
+        .fi-table tbody tr.fi-row-santri:active td {
+            background: #eff6ff !important;
+            border-color: #bfdbfe !important;
+        }
+        .fi-table tbody tr.fi-row-santri:last-child td {
+            border-bottom: 1px solid #edf2f7;
+        }
+        .fi-nama-link {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            font-size: 12.5px;
+            font-weight: 700;
+            line-height: 1.32;
+            color: #0f172a !important;
+            word-break: break-word;
+        }
+        .rp-num-val {
+            min-width: 28px;
+            height: 26px;
+            padding: 0 5px;
+            border-radius: 9px;
+            font-size: 12px;
+            font-weight: 800;
+        }
+        .rp-num-val.num-h { background: rgba(22, 163, 74, 0.11); color: #15803d; }
+        .rp-num-val.num-t { background: rgba(217, 119, 6, 0.11); color: #b45309; }
+        .rp-num-val.num-i { background: rgba(79, 70, 229, 0.11); color: #4338ca; }
+        .rp-num-val.num-a { background: rgba(220, 38, 38, 0.11); color: #dc2626; }
+        .rp-num-val.is-zero {
+            background: #f8fafc !important;
+            color: #94a3b8 !important;
+            font-weight: 600;
+        }
+        .fi-ta-footer {
+            padding: 12px 14px;
+            font-size: 12px;
+            justify-content: center;
+            text-align: center;
+        }
+        .rp-footer-controls {
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px !important;
+        }
+        /* Modal Rincian & WA tampil seperti Flutter Bottom Sheet di mobile */
+        .rp-modal-backdrop {
+            align-items: flex-end !important;
+            padding: 0 !important;
+        }
+        .rp-modal-dialog {
+            max-width: 100% !important;
+            border-radius: 22px 22px 0 0 !important;
+            max-height: 88vh;
+            border-bottom: none;
+        }
+        .rp-sheet-handle {
+            display: block !important;
+        }
+        .rp-modal-header {
+            padding: 10px 18px 12px;
+        }
+        .rp-modal-body {
+            padding: 12px 16px 16px;
+        }
+        .rp-modal-footer {
+            padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+        }
+        .rp-metrics-box {
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px 0;
+        }
+        .rp-modal-table thead th,
+        .rp-modal-table tbody td {
+            padding: 8px 9px;
+            font-size: 11.5px;
+            white-space: nowrap;
+        }
+        .rp-modal-table tbody td.js-col-keterangan {
+            white-space: normal;
+            min-width: 135px;
+        }
+        .rp-wa-filters-grid {
+            grid-template-columns: minmax(0, 1fr) !important;
+            gap: 10px !important;
+        }
+    }
+    @media (max-width: 380px) {
+        .fi-table thead th {
+            font-size: 10px;
+            padding: 8px 2px;
+        }
+        .fi-table thead th.rp-col-num {
+            width: 35px !important;
+        }
+        .fi-table thead th.rp-col-alfa {
+            width: 38px !important;
+            padding-right: 6px;
+        }
+        .fi-table tbody tr.fi-row-santri td:first-child {
+            padding-left: 10px;
+        }
+        .fi-nama-link {
+            font-size: 12px;
+        }
+        .rp-num-val {
+            min-width: 24px;
+            height: 24px;
+            font-size: 11.5px;
+            border-radius: 8px;
+        }
+    }
+
+    /* Dark Mode Support */
+    .dark-mode .fi-filter-card,
+    .dark-mode .fi-ta-filters,
+    .dark-mode .fi-ta-ctn,
+    .dark-mode .fi-ta-toolbar,
+    .dark-mode .fi-ta-footer,
+    .dark-mode .rp-mobile-tap-hint {
+        background: #141c28;
+        border-color: #263449;
+    }
+    .dark-mode .fi-ta-filters-heading,
+    .dark-mode .fi-ta-title,
+    .dark-mode .fi-nama-link {
+        color: #f8fafc !important;
+    }
+    .dark-mode .fi-filter-label {
+        color: #cbd5e1;
+    }
+    .dark-mode .rp-filter-lock-box {
+        background: #0f172a;
+        border-color: #334155;
+        color: #94a3b8;
+    }
+    .dark-mode .rp-filter-actions-bar {
+        border-top-color: #1e293b;
+    }
+    .dark-mode .fi-table thead th {
+        background: #1a2436;
+        color: #94a3b8;
+        border-bottom-color: #263449;
+    }
+    .dark-mode .fi-table tbody tr.fi-row-santri td {
+        background: #141c28;
+        border-color: #263449 !important;
+    }
+    .dark-mode .fi-table tbody tr.fi-row-santri:hover td {
+        background: #1a2436;
+    }
+    .dark-mode .rp-num-val.is-zero {
+        background: #1e293b !important;
+        color: #64748b !important;
+    }
+    .dark-mode .rp-filter-reopen-btn {
+        background: #141c28;
+        border-color: #263449;
+        color: #60a5fa;
+    }
+
+    .rp-sheet-handle {
+        display: none;
+        width: 40px;
+        height: 4px;
+        border-radius: 999px;
+        background: #cbd5e1;
+        margin: 10px auto 2px;
+        flex-shrink: 0;
+    }
+    .rp-modal-table-wrap {
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    .rp-wa-filters-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
     }
 
     /* Filament Footer & Pagination */
@@ -816,7 +1274,23 @@
     </div>
     @endif
 
-    {{-- 1. PANEL FILTER REKAP PRESENSI (PERSIS GAMBAR 2) --}}
+    {{-- Tombol buka kembali panel filter jika ditutup --}}
+    <button type="button" id="btnBukaPanelFilter" class="rp-filter-reopen-btn" onclick="togglePanelFilter()" style="display:none;">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="21" x2="4" y2="14"></line>
+            <line x1="4" y1="10" x2="4" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12" y2="3"></line>
+            <line x1="20" y1="21" x2="20" y2="16"></line>
+            <line x1="20" y1="12" x2="20" y2="3"></line>
+            <line x1="1" y1="14" x2="7" y2="14"></line>
+            <line x1="9" y1="8" x2="15" y2="8"></line>
+            <line x1="17" y1="16" x2="23" y2="16"></line>
+        </svg>
+        <span>Tampilkan Filter Rekap</span>
+    </button>
+
+    {{-- 1. PANEL FILTER REKAP PRESENSI --}}
     <div class="fi-filter-card" id="panelFilterRekap">
         <form action="{{ route(($routeBase ?? 'rekap.pondok') . '.index') }}" method="GET" id="formFilamentFilters">
             <input type="hidden" name="search" id="filterHiddenSearch" value="{{ $search }}">
@@ -902,12 +1376,12 @@
                     </div>
                 </div>
 
-                {{-- Baris 2: Status Absensi Sesi & Urutan (Persis Gambar 2) --}}
-                <div style="display:grid;grid-template-columns:1.8fr 1.2fr;gap:14px;margin-top:14px;align-items:end;">
+                {{-- Baris 2: Status Absensi Sesi & Urutan --}}
+                <div class="rp-filter-row2">
                     <div class="fi-filter-item">
-                        <label class="fi-filter-label">Status Absensi Sesi:</label>
+                        <label class="fi-filter-label">Status Absensi Sesi</label>
                         @if($sesi_id === 'semua' || empty($sesi_id))
-                            <div style="display:flex;align-items:center;gap:8px;padding:9px 12px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:12px;color:#64748b;">
+                            <div class="rp-filter-lock-box">
                                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
                                     <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                                     <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
@@ -927,7 +1401,7 @@
                     </div>
 
                     <div class="fi-filter-item">
-                        <label class="fi-filter-label">Urutan:</label>
+                        <label class="fi-filter-label">Urutan</label>
                         <select name="urutan" class="fi-select" onchange="this.form.submit()">
                             <option value="kehadiran_desc" {{ ($urutan ?? 'kehadiran_desc') === 'kehadiran_desc' ? 'selected' : '' }}>Kehadiran Tertinggi ke Terendah</option>
                             <option value="kehadiran_asc" {{ ($urutan ?? '') === 'kehadiran_asc' ? 'selected' : '' }}>Kehadiran Terendah ke Tertinggi</option>
@@ -938,11 +1412,11 @@
                 </div>
 
                 {{-- Baris 3: Tombol Terapkan & Tutup Panel --}}
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding-top:14px;border-top:1px solid #f1f5f9;">
+                <div class="rp-filter-actions-bar">
                     <button type="submit" class="fi-btn-primary" style="background:#2563eb;padding:0 22px;">
                         Terapkan Filter
                     </button>
-                    <button type="button" onclick="togglePanelFilter()" style="background:transparent;border:none;color:#64748b;font-size:12.5px;font-weight:600;cursor:pointer;">
+                    <button type="button" onclick="togglePanelFilter()" class="rp-filter-close-btn">
                         Tutup Panel Filter &times;
                     </button>
                 </div>
@@ -950,8 +1424,8 @@
         </form>
     </div>
 
-    {{-- 2. FILAMENT TABLE CONTAINER (PERSIS GAMBAR 2) --}}
-    <div class="fi-ta-ctn">
+    {{-- 2. FILAMENT TABLE CONTAINER (Desktop & Mobile Flutter Horizontal Style) --}}
+    <div class="fi-ta-ctn no-flutter-mobile" data-no-flutter-mobile="true">
 
         {{-- TOOLBAR SEARCH & ACTIONS --}}
         <div class="fi-ta-toolbar">
@@ -1026,59 +1500,79 @@
             </div>
         </div>
 
-        {{-- FILAMENT TABLE (HANYA NAMA, HADIR, TELAT, IZIN, ALFA, AKSI) --}}
-        <div style="overflow-x:auto;">
-            <table class="fi-table" id="tablePresensiPondokFilament">
+        {{-- Petunjuk klik nama pada mobile --}}
+        <div class="rp-mobile-tap-hint">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            <span>Ketuk nama santri untuk melihat &amp; ubah detail kehadiran</span>
+        </div>
+
+        {{-- FILAMENT TABLE (Desktop: Nama, Hadir, Telat, Izin, Alfa, Aksi | Mobile Flutter: Nama, Hadir, Telat, Izin, Alfa tanpa Aksi) --}}
+        <div class="rp-table-wrap" style="overflow-x:auto;">
+            <table class="fi-table no-flutter-mobile" id="tablePresensiPondokFilament" data-no-flutter-mobile="true">
                 <thead>
                     <tr>
                         <th style="width:36%;">Nama</th>
-                        <th style="text-align:center;width:12%;">Hadir</th>
-                        <th style="text-align:center;width:12%;">Telat</th>
-                        <th style="text-align:center;width:12%;">Izin</th>
-                        <th style="text-align:center;width:12%;">Alfa</th>
-                        <th style="text-align:center;width:16%;">Aksi</th>
+                        <th class="rp-col-num" style="text-align:center;width:12%;">Hadir</th>
+                        <th class="rp-col-num" style="text-align:center;width:12%;">Telat</th>
+                        <th class="rp-col-num" style="text-align:center;width:12%;">Izin</th>
+                        <th class="rp-col-num rp-col-alfa" style="text-align:center;width:12%;">Alfa</th>
+                        <th class="rp-col-aksi" style="text-align:center;width:16%;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($paginatedRows as $row)
-                    <tr class="fi-row-santri" data-search="{{ mb_strtolower($row['nama_lengkap'] . ' ' . $row['nisn'] . ' ' . $row['kamar'] . ' ' . $row['kelas']) }}">
-                        {{-- Nama Santri Clickable (Memicu Modal Pop-up) --}}
+                    @php
+                        $izinTotal = (int) $row['total_i'] + (int) $row['total_s'];
+                    @endphp
+                    <tr class="fi-row-santri js-trigger-detail"
+                        data-siswa-id="{{ $row['siswa_id'] }}"
+                        data-search="{{ mb_strtolower($row['nama_lengkap'] . ' ' . $row['nisn'] . ' ' . $row['kamar'] . ' ' . $row['kelas']) }}">
+                        {{-- Nama Santri Clickable (Memicu Modal Pop-up Rincian) --}}
                         <td>
                             <a href="javascript:void(0)"
                                class="fi-nama-link js-trigger-detail"
-                               onclick="showRincianSantri({{ $row['siswa_id'] }})"
-                               data-siswa-id="{{ $row['siswa_id'] }}"
-                               style="font-weight:600;color:#1e293b;text-decoration:none;">
+                               data-siswa-id="{{ $row['siswa_id'] }}">
                                 {{ $row['nama_lengkap'] }}
                             </a>
                         </td>
 
                         {{-- Hadir --}}
-                        <td id="colHadir-{{ $row['siswa_id'] }}" style="text-align:center;font-weight:600;color:#15803d;">
-                            {{ $row['total_h'] }}
+                        <td class="rp-col-num" style="text-align:center;">
+                            <span id="colHadir-{{ $row['siswa_id'] }}"
+                                  class="rp-num-val num-h {{ (int) $row['total_h'] === 0 ? 'is-zero' : '' }}"
+                                  style="color:#15803d;">{{ $row['total_h'] }}</span>
                         </td>
 
                         {{-- Telat --}}
-                        <td id="colTelat-{{ $row['siswa_id'] }}" style="text-align:center;font-weight:600;color:#b45309;">
-                            {{ $row['total_t'] }}
+                        <td class="rp-col-num" style="text-align:center;">
+                            <span id="colTelat-{{ $row['siswa_id'] }}"
+                                  class="rp-num-val num-t {{ (int) $row['total_t'] === 0 ? 'is-zero' : '' }}"
+                                  style="color:#b45309;">{{ $row['total_t'] }}</span>
                         </td>
 
                         {{-- Izin (Izin + Sakit) --}}
-                        <td id="colIzin-{{ $row['siswa_id'] }}" style="text-align:center;font-weight:600;color:#4338ca;">
-                            {{ $row['total_i'] + $row['total_s'] }}
+                        <td class="rp-col-num" style="text-align:center;">
+                            <span id="colIzin-{{ $row['siswa_id'] }}"
+                                  class="rp-num-val num-i {{ $izinTotal === 0 ? 'is-zero' : '' }}"
+                                  style="color:#4338ca;">{{ $izinTotal }}</span>
                         </td>
 
                         {{-- Alfa --}}
-                        <td id="colAlfa-{{ $row['siswa_id'] }}" style="text-align:center;font-weight:600;color:#dc2626;">
-                            {{ $row['total_a'] }}
+                        <td class="rp-col-num rp-col-alfa" style="text-align:center;">
+                            <span id="colAlfa-{{ $row['siswa_id'] }}"
+                                  class="rp-num-val num-a {{ (int) $row['total_a'] === 0 ? 'is-zero' : '' }}"
+                                  style="color:#dc2626;">{{ $row['total_a'] }}</span>
                         </td>
 
-                        {{-- Aksi (Tombol Detail Sesuai Gambar 2) --}}
-                        <td style="text-align:center;">
+                        {{-- Aksi (Desktop saja; di mobile dihilangkan dan cukup klik nama) --}}
+                        <td class="rp-col-aksi" style="text-align:center;">
                             <button type="button"
                                     class="btn-detail-pill js-trigger-detail"
                                     data-siswa-id="{{ $row['siswa_id'] }}"
-                                    onclick="showRincianSantri({{ $row['siswa_id'] }})"
                                     title="Lihat Rincian Kehadiran Siswa">
                                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -1109,7 +1603,7 @@
                 Showing {{ $from }} to {{ $to }} of {{ $paginatedRows->total() }} results
             </div>
 
-            <div style="display:flex;align-items:center;gap:16px;">
+            <div class="rp-footer-controls" style="display:flex;align-items:center;gap:16px;">
                 {{-- Per Page Dropdown --}}
                 <div style="display:flex;align-items:center;gap:6px;">
                     <span>Per page</span>
@@ -1174,6 +1668,7 @@
 {{-- MODAL 1: RINCIAN KEHADIRAN SISWA --}}
 <div id="modalRincianSiswa" class="rp-modal-backdrop" style="display:none;">
     <div class="rp-modal-dialog">
+        <div class="rp-sheet-handle"></div>
         <div class="rp-modal-header">
             <div>
                 <h3 class="rp-modal-title">Rincian Kehadiran Siswa</h3>
@@ -1205,8 +1700,8 @@
                 </div>
             </div>
 
-            <div style="border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
-                <table class="rp-modal-table">
+            <div class="rp-modal-table-wrap">
+                <table class="rp-modal-table no-flutter-mobile" data-no-flutter-mobile="true">
                     <thead>
                         <tr>
                             <th style="width:25%;">TANGGAL</th>
@@ -1266,6 +1761,7 @@
 {{-- MODAL 2: LAPORAN WHATSAPP (FORMAT BERSIH SESUAI STANDAR) --}}
 <div id="modalLaporanWA" class="rp-modal-backdrop" style="display:none;">
     <div class="rp-modal-dialog">
+        <div class="rp-sheet-handle"></div>
         <div class="rp-modal-header">
             <div>
                 <h3 class="rp-modal-title" style="display:flex;align-items:center;gap:8px;">
@@ -1278,7 +1774,7 @@
             <button type="button" class="rp-modal-close-btn" onclick="closeWaModal()">&times;</button>
         </div>
         <div class="rp-modal-body">
-            <div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:12px;">
+            <div class="rp-wa-filters-grid">
                 {{-- Dropdown Jenjang --}}
                 <div class="fi-filter-item">
                     <label class="fi-filter-label">Jenjang</label>
@@ -1381,11 +1877,14 @@
 
     function togglePanelFilter() {
         var panel = document.getElementById('panelFilterRekap');
+        var btnReopen = document.getElementById('btnBukaPanelFilter');
         if (!panel) return;
         if (panel.style.display === 'none') {
             panel.style.display = 'block';
+            if (btnReopen) btnReopen.style.display = 'none';
         } else {
             panel.style.display = 'none';
+            if (btnReopen) btnReopen.style.display = 'inline-flex';
         }
     }
 
@@ -1863,15 +2362,28 @@
                 var elA = document.getElementById('modalMetricAlpa');
                 if (elA) elA.textContent = newA;
 
-                // 5. Update baris di tabel latar belakang
+                // 5. Update baris di tabel latar belakang (+ sinkronkan gaya pill Flutter is-zero)
                 var colH = document.getElementById('colHadir-' + siswaId);
-                if (colH) colH.textContent = newH;
+                if (colH) {
+                    colH.textContent = newH;
+                    colH.classList.toggle('is-zero', newH === 0);
+                }
                 var colT = document.getElementById('colTelat-' + siswaId);
-                if (colT) colT.textContent = newT;
+                if (colT) {
+                    colT.textContent = newT;
+                    colT.classList.toggle('is-zero', newT === 0);
+                }
                 var colI = document.getElementById('colIzin-' + siswaId);
-                if (colI) colI.textContent = (newI + newS);
+                if (colI) {
+                    var totalIzin = newI + newS;
+                    colI.textContent = totalIzin;
+                    colI.classList.toggle('is-zero', totalIzin === 0);
+                }
                 var colA = document.getElementById('colAlfa-' + siswaId);
-                if (colA) colA.textContent = newA;
+                if (colA) {
+                    colA.textContent = newA;
+                    colA.classList.toggle('is-zero', newA === 0);
+                }
             }
 
             // 6. Tampilkan toast

@@ -113,6 +113,13 @@ class RekapPondokTest extends TestCase
         $response->assertDontSee('Tap sebelum batas toleransi');
         $response->assertDontSee('Melewati toleransi batas sesi');
         $response->assertDontSee('Format baku siap kirim ke WhatsApp tanpa embel-embel jenjang sekolah');
+
+        // 6. Verifikasi struktur filter responsif & tabel mobile Flutter horizontal (tanpa kolom Aksi di mobile)
+        $resSholat->assertSee('class="rp-filter-row2"', false);
+        $resSholat->assertSee('data-no-flutter-mobile="true"', false);
+        $resSholat->assertSee('class="rp-col-aksi"', false);
+        $resSholat->assertSee('class="rp-mobile-tap-hint"', false);
+        $resSholat->assertSee('id="btnBukaPanelFilter"', false);
     }
 
     public function test_presensi_pondok_harian_menampilkan_status_dan_jam_tap_dengan_benar(): void
