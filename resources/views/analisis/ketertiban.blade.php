@@ -80,166 +80,174 @@
 @section('content')
 <div class="kt-container">
 
-    {{-- 1. Panel Kontrol Terpadu: Jenjang + Periode + Filter + Info Skema --}}
-    <div class="kt-control-panel">
+    {{-- 1. Centered Floating Pill Tabs (Jenjang / Lembaga) --}}
+    @php
+        $nowWib = \Carbon\Carbon::now();
+        $semStart = $nowWib->month >= 7
+            ? \Carbon\Carbon::create($nowWib->year, 7, 1)->toDateString()
+            : \Carbon\Carbon::create($nowWib->year, 1, 1)->toDateString();
+        $semEnd = $nowWib->month >= 7
+            ? \Carbon\Carbon::create($nowWib->year, 12, 31)->toDateString()
+            : \Carbon\Carbon::create($nowWib->year, 6, 30)->toDateString();
+        $periodPresetsJs = [
+            'minggu_ini' => [
+                'start' => $nowWib->copy()->startOfWeek(\Carbon\Carbon::MONDAY)->toDateString(),
+                'end'   => $nowWib->copy()->endOfWeek(\Carbon\Carbon::SUNDAY)->toDateString(),
+            ],
+            'bulan_ini' => [
+                'start' => $nowWib->copy()->startOfMonth()->toDateString(),
+                'end'   => $nowWib->copy()->endOfMonth()->toDateString(),
+            ],
+            'semester' => [
+                'start' => $semStart,
+                'end'   => $semEnd,
+            ],
+        ];
+        $row2Cols = 2 + (!empty($kelasOptions) ? 1 : 0) + (!empty($kamarOptions) ? 1 : 0);
+    @endphp
 
-        {{-- Baris A: Pill Tab Jenjang/Lembaga (rapih tanpa scrollbar kasar) + Badge Periode --}}
-        <div class="kt-panel-top">
-            <div class="kt-jenjang-tabs" role="tablist" aria-label="Pilih Jenjang Lembaga">
-                @foreach($tabs as $tab)
-                    @php
-                        $isActiveTab = $tab['key'] === $activeTab['key'];
-                        $tabUrl = route('analisis.ketertiban.index', array_merge($exportQuery, [
-                            'jenjang' => $tab['key'],
-                            'kelas'   => null,
-                            'kamar'   => null,
-                        ]));
-                        $displayTabLabel = $shortTabLabel($tab['label']);
-                    @endphp
-                    @if($isLockedRoom)
-                        <div class="kt-jenjang-pill active is-locked" role="tab" aria-selected="true" title="{{ $tab['lembaga_nama'] }}">
-                            <span class="kt-pill-dot"></span>
-                            <span>{{ $displayTabLabel }}</span>
-                        </div>
-                    @else
-                        <a href="{{ $tabUrl }}"
-                           class="kt-jenjang-pill {{ $isActiveTab ? 'active' : '' }}"
-                           role="tab"
-                           aria-selected="{{ $isActiveTab ? 'true' : 'false' }}"
-                           title="{{ $tab['lembaga_nama'] }}">
-                            @if($isActiveTab)<span class="kt-pill-dot"></span>@endif
-                            <span>{{ $displayTabLabel }}</span>
-                        </a>
-                    @endif
-                @endforeach
-            </div>
+    <div class="kt-jenjang-center-wrap">
+        <div class="kt-jenjang-pill-bar" role="tablist" aria-label="Pilih Jenjang Lembaga">
+            @foreach($tabs as $tab)
+                @php
+                    $isActiveTab = $tab['key'] === $activeTab['key'];
+                    $tabUrl = route('analisis.ketertiban.index', array_merge($exportQuery, [
+                        'jenjang' => $tab['key'],
+                        'kelas'   => null,
+                        'kamar'   => null,
+                    ]));
+                    $displayTabLabel = $shortTabLabel($tab['label']);
+                @endphp
+                @if($isLockedRoom)
+                    <div class="kt-jenjang-tab-item active is-locked" role="tab" aria-selected="true" title="{{ $tab['lembaga_nama'] }}">
+                        {{ $displayTabLabel }}
+                    </div>
+                @else
+                    <a href="{{ $tabUrl }}"
+                       class="kt-jenjang-tab-item {{ $isActiveTab ? 'active' : '' }}"
+                       role="tab"
+                       aria-selected="{{ $isActiveTab ? 'true' : 'false' }}"
+                       title="{{ $tab['lembaga_nama'] }}">
+                        {{ $displayTabLabel }}
+                    </a>
+                @endif
+            @endforeach
+        </div>
+    </div>
 
-            <div class="kt-period-badge" title="Rentang tanggal aktif">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                </svg>
-                <span>{{ $period['label'] }}</span>
-            </div>
+    {{-- 2. Kartu Filter Bersih Berlabel (Meniru gaya referensi) --}}
+    <div class="kt-filter-card-clean">
+        <div class="kt-filter-card-head">
+            <h2 class="kt-filter-heading">Filter</h2>
+            <a href="{{ route('analisis.ketertiban.index', ['jenjang' => $activeTab['key']]) }}" class="kt-reset-filter-link">
+                Atur ulang filter
+            </a>
         </div>
 
-        {{-- Baris B: Toolbar Filter 1 Baris (Periode + Dropdown + Pencarian) --}}
-        <form action="{{ route('analisis.ketertiban.index') }}" method="GET" id="ktFilterForm" class="kt-filter-form">
+        <form action="{{ route('analisis.ketertiban.index') }}" method="GET" id="ktFilterForm" class="kt-filter-grid-form">
             <input type="hidden" name="jenjang" value="{{ $activeTab['key'] }}">
-            <input type="hidden" name="periode" id="ktPeriodeInput" value="{{ $filters['periode'] }}">
 
-            <div class="kt-toolbar-row">
-                {{-- Segmented Period Control --}}
-                <div class="kt-period-pills" role="group" aria-label="Pilih Periode">
-                    @foreach([
-                        'minggu_ini' => 'Minggu',
-                        'bulan_ini'  => 'Bulan Ini',
-                        'semester'   => 'Semester',
-                        'kustom'     => 'Kustom',
-                    ] as $pKey => $pLabel)
-                        <button type="button"
-                                class="kt-period-pill {{ $filters['periode'] === $pKey ? 'active' : '' }}"
-                                onclick="selectKtPeriod('{{ $pKey }}', this)">
-                            {{ $pLabel }}
-                        </button>
-                    @endforeach
+            {{-- Baris 1: 3 Kolom Seimbang (Periode, Jenis Kelamin, Cari Siswa) --}}
+            <div class="kt-grid-row kt-grid-3">
+                <div class="kt-field">
+                    <label for="ktPeriodeSelect" class="kt-field-label">Periode</label>
+                    <select name="periode" id="ktPeriodeSelect" class="form-select" onchange="handleKtPeriodeChange(this.value)">
+                        <option value="minggu_ini" {{ $filters['periode'] === 'minggu_ini' ? 'selected' : '' }}>Minggu Ini</option>
+                        <option value="bulan_ini" {{ $filters['periode'] === 'bulan_ini' ? 'selected' : '' }}>Bulan Ini</option>
+                        <option value="semester" {{ $filters['periode'] === 'semester' ? 'selected' : '' }}>Semester Ini</option>
+                        <option value="kustom" {{ $filters['periode'] === 'kustom' ? 'selected' : '' }}>Rentang Tanggal Kustom</option>
+                    </select>
                 </div>
 
-                {{-- Filter Dropdowns (dibungkus container agar .fi-select-wrap tetap kompak 1 baris!) --}}
-                <div class="kt-toolbar-filters">
-                    @if(!empty($kelasOptions))
-                    <div class="kt-select-box kt-select-kelas">
-                        <select name="kelas" class="form-select" onchange="this.form.submit()" aria-label="Filter Kelas">
-                            <option value="">Semua Kelas</option>
-                            @foreach($kelasOptions as $kls)
-                                <option value="{{ $kls }}" {{ $filters['kelas'] === $kls ? 'selected' : '' }}>
-                                    Kelas {{ \App\Http\Controllers\PlottingKelasController::toRomanDisplay($kls) }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    @endif
+                <div class="kt-field">
+                    <label for="ktGenderSelect" class="kt-field-label">Jenis Kelamin</label>
+                    <select name="gender" id="ktGenderSelect" class="form-select">
+                        <option value="">Pilih salah satu opsi</option>
+                        <option value="L" {{ $filters['gender'] === 'L' ? 'selected' : '' }}>Putra (Laki-laki)</option>
+                        <option value="P" {{ $filters['gender'] === 'P' ? 'selected' : '' }}>Putri (Perempuan)</option>
+                    </select>
+                </div>
 
-                    @if(!empty($kamarOptions))
-                    <div class="kt-select-box kt-select-kamar">
-                        <select name="kamar" class="form-select" onchange="this.form.submit()" aria-label="Filter Kamar">
-                            <option value="">Semua Kamar</option>
-                            @foreach($kamarOptions as $kmr)
-                                <option value="{{ $kmr }}" {{ $filters['kamar'] === $kmr ? 'selected' : '' }}>
-                                    {{ $kmr }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    @endif
-
-                    <div class="kt-select-box kt-select-gender">
-                        <select name="gender" class="form-select" onchange="this.form.submit()" aria-label="Filter Putra/Putri">
-                            <option value="">Putra &amp; Putri</option>
-                            <option value="L" {{ $filters['gender'] === 'L' ? 'selected' : '' }}>Putra (L)</option>
-                            <option value="P" {{ $filters['gender'] === 'P' ? 'selected' : '' }}>Putri (P)</option>
-                        </select>
-                    </div>
-
-                    <div class="kt-search-box">
-                        <svg class="kt-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="11" cy="11" r="8"></circle>
-                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                        </svg>
-                        <input type="text"
-                               name="search"
-                               value="{{ $filters['search'] }}"
-                               class="kt-search-input"
-                               placeholder="Cari nama / NISN...">
-                        @if($filters['search'] !== '')
-                            <button type="button" class="kt-search-clear" onclick="clearKtSearch()" title="Hapus pencarian">&times;</button>
-                        @endif
-                    </div>
-
-                    @if($hasExtraFilter)
-                    <a href="{{ route('analisis.ketertiban.index', ['jenjang' => $activeTab['key']]) }}" class="kt-reset-link" title="Reset semua filter">
-                        Reset
-                    </a>
-                    @endif
+                <div class="kt-field">
+                    <label for="ktSearchInput" class="kt-field-label">Cari Siswa / NISN</label>
+                    <input type="text"
+                           id="ktSearchInput"
+                           name="search"
+                           value="{{ $filters['search'] }}"
+                           class="kt-input"
+                           placeholder="Cari nama siswa atau NISN...">
                 </div>
             </div>
 
-            {{-- Rentang Tanggal Kustom (muncul saat tab Kustom dipilih) --}}
-            <div class="kt-custom-dates" id="ktCustomDatesWrap" style="{{ $filters['periode'] === 'kustom' ? 'display:flex;' : 'display:none;' }}">
-                <span class="kt-custom-label">Rentang Tanggal:</span>
-                <input type="date" name="start_date" id="ktStartDate" value="{{ $filters['start_date'] }}" class="form-control kt-date-input" aria-label="Tanggal Mulai">
-                <span class="kt-date-sep">s.d.</span>
-                <input type="date" name="end_date" id="ktEndDate" value="{{ $filters['end_date'] }}" class="form-control kt-date-input" aria-label="Tanggal Selesai">
-                <button type="submit" class="btn btn-primary btn-sm kt-apply-date-btn">Terapkan</button>
+            {{-- Baris 2: 3–4 Kolom Seimbang (Dari Tanggal, Sampai Tanggal, Kelas, Kamar) --}}
+            <div class="kt-grid-row kt-grid-row2" style="--kt-row2-cols: {{ $row2Cols }};">
+                <div class="kt-field">
+                    <label for="ktStartDate" class="kt-field-label">Dari Tanggal</label>
+                    <input type="date"
+                           id="ktStartDate"
+                           name="start_date"
+                           value="{{ $filters['start_date'] }}"
+                           class="kt-input"
+                           onchange="handleKtManualDateChange()">
+                </div>
+
+                <div class="kt-field">
+                    <label for="ktEndDate" class="kt-field-label">Sampai Tanggal</label>
+                    <input type="date"
+                           id="ktEndDate"
+                           name="end_date"
+                           value="{{ $filters['end_date'] }}"
+                           class="kt-input"
+                           onchange="handleKtManualDateChange()">
+                </div>
+
+                @if(!empty($kelasOptions))
+                <div class="kt-field">
+                    <label for="ktKelasSelect" class="kt-field-label">Kelas</label>
+                    <select name="kelas" id="ktKelasSelect" class="form-select">
+                        <option value="">Pilih Kelas</option>
+                        @foreach($kelasOptions as $kls)
+                            <option value="{{ $kls }}" {{ $filters['kelas'] === $kls ? 'selected' : '' }}>
+                                Kelas {{ \App\Http\Controllers\PlottingKelasController::toRomanDisplay($kls) }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                @endif
+
+                @if(!empty($kamarOptions))
+                <div class="kt-field">
+                    <label for="ktKamarSelect" class="kt-field-label">Kamar</label>
+                    <select name="kamar" id="ktKamarSelect" class="form-select">
+                        <option value="">Pilih Kamar</option>
+                        @foreach($kamarOptions as $kmr)
+                            <option value="{{ $kmr }}" {{ $filters['kamar'] === $kmr ? 'selected' : '' }}>
+                                {{ $kmr }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                @endif
+            </div>
+
+            {{-- Baris Aksi: Tombol "Terapkan filter" di kiri + info skema ringkas di kanan --}}
+            <div class="kt-filter-actions-row">
+                <button type="submit" class="kt-apply-btn">Terapkan filter</button>
+
+                <div class="kt-filter-meta-right">
+                    <span class="kt-meta-comp">
+                        <strong>{{ $shortTabLabel($activeTab['label']) }}</strong> · {{ $componentLabel }}
+                        @if(!empty($components['sholat'])) ({{ $stats['slot_sholat_aktif'] }} sesi) @endif
+                    </span>
+                    <span class="kt-formula-inline">
+                        <span class="kt-f-dot dot-h"></span><span>Hadir <b>+1</b></span>
+                        <span class="kt-f-dot dot-t"></span><span>Telat <b>0</b></span>
+                        <span class="kt-f-dot dot-i"></span><span>Izin/Sakit/Haid <b>0</b></span>
+                        <span class="kt-f-dot dot-a"></span><span>Alpha <b>-1</b></span>
+                    </span>
+                </div>
             </div>
         </form>
-
-        {{-- Baris C: Footer Meta Halus (Komponen Aktif + Legenda Poin menyatu rapi) --}}
-        <div class="kt-panel-meta">
-            <div class="kt-meta-left">
-                <span class="kt-meta-tag">{{ $shortTabLabel($activeTab['label']) }}</span>
-                <span class="kt-meta-text">
-                    <strong>{{ $componentLabel }}</strong>
-                    @if(!empty($components['sholat']))
-                        · {{ $stats['slot_sholat_aktif'] }} sesi sholat aktif
-                    @endif
-                    @if(!empty($components['sekolah']))
-                        · {{ $stats['jurnal_sekolah_terisi'] }} jurnal sekolah
-                    @endif
-                    @if(!empty($components['pengajian']))
-                        · {{ $stats['jurnal_pengajian_terisi'] }} jurnal mengaji
-                    @endif
-                </span>
-            </div>
-            <div class="kt-formula-inline">
-                <span class="kt-f-dot dot-h"></span><span>Hadir <b>+1</b></span>
-                <span class="kt-f-dot dot-t"></span><span>Telat <b>0</b></span>
-                <span class="kt-f-dot dot-i"></span><span>Izin/Sakit/Haid <b>0</b></span>
-                <span class="kt-f-dot dot-a"></span><span>Alpha <b>-1</b></span>
-            </div>
-        </div>
     </div>
 
     {{-- 2. Ringkasan Statistik (4 KPI Cards Elegan) --}}
@@ -685,301 +693,257 @@
 .dark-mode .kt-btn-excel { background: rgba(16, 185, 129, 0.16); color: #34d399; border-color: rgba(16, 185, 129, 0.35); }
 
 /* Unified Base Card */
-.kt-card, .kt-control-panel {
+.kt-card, .kt-filter-card-clean {
     background: var(--bg-card, #ffffff);
-    border: 1px solid var(--border-light, #e2e8f0);
+    border: 1px solid var(--border-light, #e5e7eb);
     border-radius: 16px;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
-.dark-mode .kt-card, .dark-mode .kt-control-panel {
+.dark-mode .kt-card, .dark-mode .kt-filter-card-clean {
     background: #141c28;
     border-color: #263449;
 }
 
 /* =========================================================================
-   1. UNIFIED CONTROL PANEL (Jenjang + Periode + Filters + Meta)
+   1. CENTERED FLOATING PILL TABS (Jenjang / Lembaga — Match Referensi)
    ========================================================================= */
-.kt-control-panel {
+.kt-jenjang-center-wrap {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding: 2px 0 4px;
+}
+.kt-jenjang-pill-bar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    padding: 4px 5px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    max-width: 100%;
+}
+.dark-mode .kt-jenjang-pill-bar {
+    background: #0f172a;
+    border-color: #263449;
+}
+.kt-jenjang-tab-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 17px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #64748b;
+    background: transparent;
+    border: 1.5px solid transparent;
+    text-decoration: none !important;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+.kt-jenjang-tab-item:hover {
+    color: #0f172a;
+    background: rgba(255, 255, 255, 0.7);
+}
+.kt-jenjang-tab-item.active {
+    background: #ffffff;
+    color: #2563eb;
+    border-color: #60a5fa;
+    font-weight: 700;
+    box-shadow: 0 1px 4px rgba(59, 130, 246, 0.16);
+}
+.dark-mode .kt-jenjang-tab-item {
+    color: #94a3b8;
+}
+.dark-mode .kt-jenjang-tab-item:hover {
+    color: #f8fafc;
+    background: rgba(30, 41, 59, 0.8);
+}
+.dark-mode .kt-jenjang-tab-item.active {
+    background: #1e293b;
+    color: #60a5fa;
+    border-color: #3b82f6;
+}
+
+/* =========================================================================
+   2. CLEAN LABELED FILTER CARD (Match Referensi)
+   ========================================================================= */
+.kt-filter-card-clean {
+    padding: 20px 24px;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    gap: 16px;
 }
-.kt-panel-top {
+.kt-filter-card-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--border-light, #edf2f7);
-    flex-wrap: wrap;
 }
-.dark-mode .kt-panel-top { border-bottom-color: #1e293b; }
-
-.kt-jenjang-tabs {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    flex: 1 1 auto;
-}
-.kt-jenjang-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 13px;
-    border-radius: 999px;
-    font-size: 12.5px;
+.kt-filter-heading {
+    margin: 0;
+    font-size: 15.5px;
     font-weight: 700;
-    color: var(--text-secondary, #475569);
-    background: var(--bg-page, #f1f5f9);
-    border: 1px solid transparent;
-    text-decoration: none !important;
-    transition: all 0.15s ease;
-    white-space: nowrap;
-}
-.kt-jenjang-pill:hover {
-    background: #e2e8f0;
     color: var(--text-primary, #0f172a);
 }
-.kt-jenjang-pill.active {
-    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-    color: #ffffff;
-    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+.kt-reset-filter-link {
+    font-size: 13px;
+    font-weight: 600;
+    color: #dc2626;
+    text-decoration: none !important;
+    transition: opacity 0.15s ease;
 }
-.kt-pill-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #93c5fd;
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
+.kt-reset-filter-link:hover {
+    text-decoration: underline !important;
+    opacity: 0.85;
 }
-.dark-mode .kt-jenjang-pill {
-    background: #1e293b;
-    color: #94a3b8;
-}
-.dark-mode .kt-jenjang-pill:hover {
-    background: #273549;
-    color: #f8fafc;
-}
-.dark-mode .kt-jenjang-pill.active {
-    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-    color: #ffffff;
+.dark-mode .kt-reset-filter-link {
+    color: #f87171;
 }
 
-.kt-period-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 700;
-    color: #1e40af;
-    background: #eff6ff;
-    border: 1px solid #dbeafe;
-    padding: 5px 11px;
-    border-radius: 999px;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-.kt-period-badge svg { width: 13px; height: 13px; color: #2563eb; }
-.dark-mode .kt-period-badge {
-    background: rgba(37, 99, 235, 0.16);
-    border-color: rgba(59, 130, 246, 0.35);
-    color: #93c5fd;
-}
-
-/* Single-row Toolbar */
-.kt-filter-form {
-    padding: 12px 16px;
+.kt-filter-grid-form {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 16px;
 }
-.kt-toolbar-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
+.kt-grid-row {
+    display: grid;
+    gap: 16px 18px;
+    width: 100%;
 }
-.kt-period-pills {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    background: var(--bg-page, #f1f5f9);
-    padding: 3px;
-    border-radius: 10px;
-    border: 1px solid var(--border-light, #e2e8f0);
-    flex-shrink: 0;
+.kt-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.kt-period-pill {
-    border: none;
-    background: transparent;
-    color: var(--text-secondary, #475569);
-    font-size: 12px;
-    font-weight: 700;
-    padding: 6px 11px;
-    border-radius: 7px;
-    cursor: pointer;
-    font-family: inherit;
-    transition: all 0.15s ease;
-    white-space: nowrap;
+.kt-grid-row2 {
+    grid-template-columns: repeat(var(--kt-row2-cols, 3), minmax(0, 1fr));
 }
-.kt-period-pill:hover { color: var(--text-primary, #0f172a); }
-.kt-period-pill.active {
-    background: #ffffff;
-    color: #2563eb;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
-}
-.dark-mode .kt-period-pills { background: #0f172a; border-color: #263449; }
-.dark-mode .kt-period-pill.active { background: #1e293b; color: #60a5fa; }
 
-/* Toolbar Filters — Kunci agar .fi-select-wrap sejajar 1 baris rapi! */
-.kt-toolbar-filters {
+.kt-field {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 1 1 auto;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 6px;
     min-width: 0;
 }
-.kt-select-box {
-    flex: 0 1 175px;
-    min-width: 145px;
-    max-width: 210px;
+.kt-field-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary, #334155);
+    line-height: 1.3;
 }
-.kt-select-box.kt-select-gender {
-    flex: 0 1 150px;
-    min-width: 135px;
-}
-.kt-select-box .fi-select-wrap {
-    width: 100% !important;
-    margin: 0 !important;
-}
-.kt-select-box .fi-select-trigger {
-    min-height: 36px !important;
-    height: 36px !important;
-    padding: 4px 10px !important;
-    border-radius: 10px !important;
-    font-size: 12.5px !important;
+.dark-mode .kt-field-label {
+    color: #cbd5e1;
 }
 
-.kt-search-box {
-    position: relative;
-    flex: 1 1 200px;
-    min-width: 180px;
-    max-width: 300px;
-    display: flex;
-    align-items: center;
-}
-.kt-search-icon {
-    position: absolute;
-    left: 11px;
-    width: 15px;
-    height: 15px;
-    color: #94a3b8;
-    pointer-events: none;
-}
-.kt-search-input {
+.kt-input {
     width: 100%;
-    height: 36px;
-    padding: 0 30px 0 34px;
+    height: 42px;
+    padding: 0 13px;
     border-radius: 10px;
-    border: 1px solid var(--border-light, #cbd5e1);
-    background: var(--bg-card, #ffffff);
-    color: var(--text-primary, #0f172a);
-    font-size: 12.5px;
+    border: 1px solid #d1d5db;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 13.5px;
     font-family: inherit;
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    box-sizing: border-box;
 }
-.kt-search-input:focus {
-    border-color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+.kt-input::placeholder {
+    color: #9ca3af;
 }
-.dark-mode .kt-search-input {
+.kt-input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+.dark-mode .kt-input {
     background: #0f172a;
     border-color: #334155;
     color: #f8fafc;
 }
-.kt-search-clear {
-    position: absolute;
-    right: 6px;
-    border: none;
-    background: transparent;
-    color: #94a3b8;
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
-    padding: 2px 5px;
+.dark-mode .kt-input::placeholder {
+    color: #64748b;
 }
-.kt-search-clear:hover { color: #ef4444; }
 
-.kt-reset-link {
-    font-size: 12px;
-    font-weight: 700;
-    color: #dc2626;
-    text-decoration: none !important;
-    padding: 6px 10px;
-    border-radius: 8px;
-    background: rgba(239, 68, 68, 0.08);
-    white-space: nowrap;
+/* Pastikan dropdown enhancer (.fi-select-wrap) seragam 100% dengan .kt-input */
+.kt-field .fi-select-wrap {
+    width: 100% !important;
+    margin: 0 !important;
 }
-.kt-reset-link:hover { background: rgba(239, 68, 68, 0.15); }
-.dark-mode .kt-reset-link { color: #f87171; }
-
-.kt-custom-dates {
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    padding-top: 8px;
-    border-top: 1px dashed var(--border-light, #e2e8f0);
+.kt-field .fi-select-trigger {
+    height: 42px !important;
+    min-height: 42px !important;
+    padding: 0 12px !important;
+    border-radius: 10px !important;
+    border: 1px solid #d1d5db !important;
+    background: #ffffff !important;
+    font-size: 13.5px !important;
+    box-shadow: none !important;
 }
-.kt-custom-label { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
-.kt-date-input { width: auto !important; min-width: 138px; height: 34px; font-size: 12.5px; padding: 4px 10px; }
-.kt-date-sep { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
-.kt-apply-date-btn { height: 34px; padding: 0 14px; font-size: 12.5px; }
+.kt-field .fi-select-wrap.is-open .fi-select-trigger,
+.kt-field .fi-select-trigger:focus {
+    border-color: #3b82f6 !important;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12) !important;
+}
+.dark-mode .kt-field .fi-select-trigger {
+    background: #0f172a !important;
+    border-color: #334155 !important;
+}
 
-/* Panel Meta Footer (Komponen + Rumus dalam 1 strip halus) */
-.kt-panel-meta {
+/* Baris Tombol "Terapkan filter" & Ringkasan Skema */
+.kt-filter-actions-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 12px;
     flex-wrap: wrap;
-    padding: 8px 16px;
-    background: var(--bg-page, #f8fafc);
-    border-top: 1px solid var(--border-light, #edf2f7);
-    font-size: 11.5px;
-    color: var(--text-secondary, #64748b);
+    padding-top: 4px;
 }
-.dark-mode .kt-panel-meta {
-    background: #0f172a;
-    border-top-color: #1e293b;
-    color: #94a3b8;
+.kt-apply-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 10px;
+    border: none;
+    background: #1d4ed8;
+    color: #ffffff;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);
+    transition: background-color 0.15s ease, transform 0.1s ease;
 }
-.kt-meta-left {
+.kt-apply-btn:hover {
+    background: #1e40af;
+}
+.kt-apply-btn:active {
+    transform: translateY(1px);
+}
+.kt-filter-meta-right {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 14px;
     flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--text-secondary, #64748b);
 }
-.kt-meta-tag {
-    font-size: 10.5px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    padding: 2px 8px;
-    border-radius: 6px;
-    background: rgba(37, 99, 235, 0.1);
-    color: #2563eb;
+.kt-meta-comp strong {
+    color: var(--text-primary, #334155);
 }
-.dark-mode .kt-meta-tag { color: #60a5fa; }
-.kt-meta-text strong { color: var(--text-primary, #334155); }
-.dark-mode .kt-meta-text strong { color: #e2e8f0; }
+.dark-mode .kt-meta-comp strong {
+    color: #e2e8f0;
+}
 
 .kt-formula-inline {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     flex-wrap: wrap;
     font-size: 11.5px;
 }
@@ -1583,24 +1547,23 @@
 @media (max-width: 1100px) {
     .kt-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .kt-spotlight-grid { grid-template-columns: 1fr; }
+    .kt-grid-3, .kt-grid-row2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 768px) {
     .kt-desktop-table-wrap { display: none !important; }
     .kt-mobile-card-list { display: flex !important; }
-    .kt-panel-top { padding: 10px 12px; }
-    .kt-jenjang-tabs {
+    .kt-jenjang-pill-bar {
         flex-wrap: nowrap;
+        justify-content: flex-start;
         overflow-x: auto;
         scrollbar-width: none;
         -ms-overflow-style: none;
-        padding-bottom: 2px;
+        border-radius: 14px;
     }
-    .kt-jenjang-tabs::-webkit-scrollbar { display: none; }
-    .kt-filter-form { padding: 10px 12px; }
-    .kt-period-pills { width: 100%; justify-content: space-between; }
-    .kt-period-pill { flex: 1; text-align: center; padding: 6px 6px; font-size: 11.5px; }
-    .kt-select-box { flex: 1 1 46%; max-width: none; min-width: 120px; }
-    .kt-search-box { flex: 1 1 100%; max-width: none; }
+    .kt-jenjang-pill-bar::-webkit-scrollbar { display: none; }
+    .kt-filter-card-clean { padding: 16px; }
+    .kt-grid-3, .kt-grid-row2 { grid-template-columns: 1fr; gap: 12px; }
+    .kt-apply-btn { width: 100%; }
     .kt-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .kt-kpi-card { padding: 12px; }
     .kt-kpi-value { font-size: 21px; }
@@ -1626,6 +1589,7 @@
 (function () {
     const KT_DETAIL_URL_TEMPLATE = @json($ktDetailUrlTemplate);
     const KT_ACTIVE_FILTERS = @json($ktActiveFiltersJs);
+    const KT_PERIOD_PRESETS = @json($periodPresetsJs);
 
     let currentModalData = null;
     let activeHistoryFilter = 'semua';
@@ -1661,37 +1625,22 @@
         return '<span class="kt-mini-pill ' + cls + '">' + escapeHtml(label || status) + '</span>';
     }
 
-    window.clearKtSearch = function () {
-        const form = document.getElementById('ktFilterForm');
-        const input = form ? form.querySelector('input[name="search"]') : null;
-        if (input) {
-            input.value = '';
-            form.submit();
+    window.handleKtPeriodeChange = function (periodeKey) {
+        const preset = KT_PERIOD_PRESETS[periodeKey];
+        const startEl = document.getElementById('ktStartDate');
+        const endEl = document.getElementById('ktEndDate');
+        if (preset && startEl && endEl) {
+            startEl.value = preset.start;
+            endEl.value = preset.end;
         }
     };
 
-    window.selectKtPeriod = function (periodeKey, btnEl) {
-        const input = document.getElementById('ktPeriodeInput');
-        const customWrap = document.getElementById('ktCustomDatesWrap');
-        const form = document.getElementById('ktFilterForm');
-        if (!input || !form) return;
-
-        input.value = periodeKey;
-
-        document.querySelectorAll('.kt-period-pill').forEach(btn => {
-            btn.classList.remove('active');
-        });
-        if (btnEl) {
-            btnEl.classList.add('active');
+    window.handleKtManualDateChange = function () {
+        const periodeSel = document.getElementById('ktPeriodeSelect');
+        if (periodeSel && periodeSel.value !== 'kustom') {
+            periodeSel.value = 'kustom';
+            periodeSel.dispatchEvent(new Event('fi-select:sync'));
         }
-
-        if (periodeKey === 'kustom') {
-            if (customWrap) customWrap.style.display = 'flex';
-            return;
-        }
-
-        if (customWrap) customWrap.style.display = 'none';
-        form.submit();
     };
 
     function ensureModalMounted() {
