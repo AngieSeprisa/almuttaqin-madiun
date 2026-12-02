@@ -1,40 +1,30 @@
 /*
  * =====================================================================
- * FIRMWARE ESP32 PRESENSI RFID MULTI-LOKASI & ANTI-IDLE-HANG (v3.1)
+ * FIRMWARE ESP32 PRESENSI RFID MULTI-LOKASI & ANTI-IDLE-HANG (v3.2)
  * Yayasan Pondok Pesantren Al Muttaqin Kota Madiun
  * =====================================================================
- * Peningkatan Utama (v3.1 — Perbaikan Kendala Tidak Mau Baca Kartu Setelah Idle):
- * 1. DEEP HEALTH CHECK & AUTO-RECOVERY MODUL RC522 (Perbaikan Akar Masalah Utama):
- *    - Tidak lagi hanya mengecek VersionReg (ROM read-only yang tetap terbaca 0x92
- *      walau antena RF mati akibat ripple/brownout 3.3V saat jeda lama!).
- *    - Setiap 10 detik saat idle, mengecek 5 register kritis MFRC522 sekaligus:
- *      VersionReg, TxControlReg (Antena RF ON), TxASKReg (100% ASK),
- *      ModeReg (0x3D), dan CommandReg (tidak dalam mode PowerDown).
- *    - Jika ada 1 register saja yang menyimpang -> HARD RESET pin RST + re-init
- *      SPI bus penuh + PCD_Init() + PCD_AntennaOn() otomatis tanpa cabut listrik!
- *    - Preventive Soft Re-Init RC522 otomatis setiap 3 menit saat idle tanpa tap
- *      untuk mencegah hang analog/PLL/FIFO pada chip clone RC522.
- *    - Polling RC522 diatur tiap 40ms (25 scan/detik: tetap instan di tangan,
- *      namun menghilangkan stress SPI ribuan kali/detik & mengurangi panas/EMI).
- *    - Pelacakan kegagalan baca parsial (IsNewCardPresent OK tapi ReadCardSerial
- *      gagal 5x berturut-turut) -> langsung reset penuh RC522.
- * 2. ANTI-ZOMBIE WIFI/MQTT & NON-FOREVER RECONNECT:
- *    - Deteksi koneksi MQTT "zombie" (half-open TCP socket setelah idle di router):
- *      jika > 3 menit tidak menerima paket masuk apa pun dari broker/daemon
- *      meski heartbeat dikirim -> paksa tutup socket & sambung ulang bersih.
- *    - Validasi hasil `mqttClient.publish()` saat tap & heartbeat; bila gagal
- *      kirim langsung putus socket, reconnect, dan coba kirim ulang otomatis.
- *    - Batas waktu reconnect (maks 60 detik): bila WiFi/MQTT gagal pulih total,
- *      ESP32 otomatis `ESP.restart()` (watchdog tidak lagi tertahan infinite loop).
- *    - LCD menampilkan status "MENYAMBUNG..." bila koneksi putus > 5 detik,
- *      sehingga tidak menipu seolah standby normal padahal sedang offline.
- * 3. STABILITAS 24/7 JANGKA PANJANG:
- *    - `WiFi.persistent(false)`, `WiFi.setAutoReconnect(true)`, `WiFi.setSleep(false)`.
- *    - Pin SS & RST diinisialisasi OUTPUT HIGH eksplisit sebelum SPI.begin().
- *    - Pemantauan free heap & auto-reboot preventif terjadwal tiap 24 jam saat idle.
- * 4. Mempertahankan seluruh keunggulan v3.0:
- *    - Zero-Wait Continuous Tap, TCP_NODELAY, non-blocking buzzer, anti-kedip
- *      "MEMPROSES..." 450ms, deduplikasi `tap_seq`, & sinkron sesi toleran spasi.
+ * Perbaikan Kritis v3.2 (Fix Kartu Tidak Terbaca di v3.1 + Update OTA WiFi):
+ * 1. FIX BUG FATAL RST_PIN FLOATING PADA MFRC522::PCD_Init():
+ *    - Di library MFRC522.cpp, PCD_Init() mengubah RST_PIN menjadi INPUT untuk
+ *      mengecek apakah pin bernilai LOW. Pada v3.1, RST_PIN sempat didorong HIGH
+ *      sebelum PCD_Init(), sehingga PCD_Init() melewati blok hard-reset dan
+ *      meninggalkan GPIO 4 (RST) sebagai INPUT mengambang (floating) -> chip RC522
+ *      masuk mode PowerDown/Reset walau LED merah menyala & WiFi normal!
+ *    - Di v3.2, setiap inisialisasi/reset menarik RST_PIN LOW tepat sebelum
+ *      PCD_Init() lalu MENGUNCI ULANG RST_PIN & SS_PIN sebagai OUTPUT HIGH
+ *      secara eksplisit sesudahnya.
+ * 2. FIX FALSE-POSITIVE RESET LOOP PADA CHIP CLONE RC522 & SPI CORE 3.x:
+ *    - Tidak lagi mengecek raw `ModeReg != 0x3D` (bit reserved berbeda di chip
+ *      clone FM17522/RC522) dan tidak lagi memanggil `SPI.end()`/`SPI.begin()`
+ *      berulang yang berisiko memutus periman SPI di ESP32 Core 3.x.
+ *    - Menggunakan baseline register hasil boot agar hanya memicu reset jika
+ *      antena RF benar-benar mati, chip masuk PowerDown, atau SPI mati (0x00/0xFF).
+ * 3. DUKUNGAN UPDATE FIRMWARE LEWAT WIFI (ArduinoOTA):
+ *    - Setelah flash v3.2 sekali ini, update firmware berikutnya cukup lewat WiFi
+ *      (Arduino IDE -> Tools -> Port -> Network Ports) TANPA cabut/colok USB lagi!
+ * 4. Mempertahankan seluruh keunggulan v3.0 & v3.1:
+ *    - Zero-Wait Continuous Tap, TCP_NODELAY, non-blocking buzzer, anti-zombie
+ *      MQTT/WiFi + auto-reboot 60s offline, & preventive RC522 refresh 3 menit.
  *
  * Pin Hardware:
  * - RC522 SDA(SS): GPIO 5  | SCK: GPIO 18 | MOSI: GPIO 23 | MISO: GPIO 19 | RST: GPIO 4
@@ -43,6 +33,7 @@
  */
 
 #include <WiFi.h>
+#include <ArduinoOTA.h>
 #include <PubSubClient.h>
 #include <SPI.h>
 #include <MFRC522.h>
@@ -55,11 +46,11 @@
 // ================= KONFIGURASI PERANGKAT =======================
 // Masukkan Device ID yang didaftarkan di Menu Pengaturan Sesi Web.
 // JIKA DIKOSONGKAN (""), otomatis memakai Serial Chip MAC unik ESP32.
-const char* DEVICE_ID = "kantor smp";
+const char* DEVICE_ID = "utara masjid";
 
 // ================= KONFIGURASI WIFI & VPS MQTT =================
-const char* WIFI_SSID     = "KANTOR SMP L2";
-const char* WIFI_PASSWORD = "";
+const char* WIFI_SSID     = "MASJID LT 1";
+const char* WIFI_PASSWORD = "1Sampai8";
 
 const char* MQTT_SERVER   = "202.155.17.96";
 const int   MQTT_PORT     = 1883;
@@ -132,7 +123,7 @@ String respNama   = "";
 String respStatus = "";
 uint32_t pendingRespSeq = 0;
 
-// Timer & Diagnostik Stabilitas (v3.1)
+// Timer & Diagnostik Stabilitas (v3.2)
 unsigned long lastHeartbeatMs       = 0;
 unsigned long lastRfidPollMs        = 0;
 unsigned long lastRfidCheckMs       = 0;
@@ -142,6 +133,14 @@ unsigned long offlineSinceMs        = 0;
 uint8_t consecutiveReadFailCount    = 0;
 uint32_t rfidRecoveryCount          = 0;
 bool wdtInitialized                 = false;
+bool otaInitialized                 = false;
+
+// Baseline register RC522 (adaptif untuk chip original NXP maupun clone FM17522)
+byte rc522LastVer                   = 0x00;
+byte rc522LastTxCtrl                = 0x00;
+bool rc522BaselineTxAsk             = false;
+bool rc522BaselineMode              = false;
+bool rc522BaselineTMode             = false;
 
 // ================= NON-BLOCKING BUZZER STATE MACHINE ===========
 struct BeepStep {
@@ -304,90 +303,182 @@ void showStandbyScreen(bool forceWrite = false) {
     processingHintShown = false;
 }
 
-// ================= DEEP HEALTH CHECK & FULL RECOVERY RC522 =====
+// ================= INISIALISASI, HEALTH CHECK & RECOVERY RC522 ==
+void initRC522() {
+    pinMode(SS_PIN, OUTPUT);
+    digitalWrite(SS_PIN, HIGH);
+
+    // WAJIB tarik RST_PIN LOW tepat sebelum rfid.PCD_Init()!
+    // Di dalam library MFRC522.cpp, PCD_Init() memanggil pinMode(RST_PIN, INPUT) lalu digitalRead(RST_PIN):
+    // - Jika RST sempat HIGH -> PCD_Init() melewati hard-reset & meninggalkan RST sebagai INPUT mengambang (RC522 mati/PowerDown!).
+    // - Jika RST LOW -> PCD_Init() langsung memindahkannya ke OUTPUT LOW -> HIGH + delay 50ms dengan aman.
+    pinMode(RST_PIN, OUTPUT);
+    digitalWrite(RST_PIN, LOW);
+    delay(20);
+
+    rfid.PCD_Init();
+
+    // PENGAMAN WAJIB: Kunci ulang RST_PIN & SS_PIN sebagai OUTPUT HIGH eksplisit
+    // agar pin RST TIDAK PERNAH bisa tertinggal dalam kondisi INPUT mengambang.
+    pinMode(RST_PIN, OUTPUT);
+    digitalWrite(RST_PIN, HIGH);
+    pinMode(SS_PIN, OUTPUT);
+    digitalWrite(SS_PIN, HIGH);
+    delay(10);
+
+    rfid.PCD_AntennaOn();
+    delay(5);
+}
+
+void captureRC522Baseline() {
+    byte ver   = rfid.PCD_ReadRegister(MFRC522::VersionReg);
+    byte txCtl = rfid.PCD_ReadRegister(MFRC522::TxControlReg);
+    byte txAsk = rfid.PCD_ReadRegister(MFRC522::TxASKReg);
+    byte mode  = rfid.PCD_ReadRegister(MFRC522::ModeReg);
+    byte tMode = rfid.PCD_ReadRegister(MFRC522::TModeReg);
+    byte cmd   = rfid.PCD_ReadRegister(MFRC522::CommandReg);
+
+    rc522LastVer       = ver;
+    rc522LastTxCtrl    = txCtl;
+    rc522BaselineTxAsk = ((txAsk & 0x40) == 0x40);
+    rc522BaselineMode  = ((mode & 0x23) == 0x21);
+    rc522BaselineTMode = ((tMode & 0x80) == 0x80);
+
+    Serial.printf("[RC522] Status: Ver=0x%02X TxCtrl=0x%02X TxASK=0x%02X Mode=0x%02X TMode=0x%02X Cmd=0x%02X\n",
+                  ver, txCtl, txAsk, mode, tMode, cmd);
+}
+
 void fullResetRC522(const char* reason) {
     rfidRecoveryCount++;
-    Serial.print("[RC522] Full Hardware Reset (#");
+    Serial.print("[RC522] Hard Reset Recovery (#");
     Serial.print(rfidRecoveryCount);
     Serial.print(") alasan: ");
     Serial.println(reason);
 
-    // 1. Lepas & inisialisasi ulang SPI bus secara bersih
-    SPI.end();
-    delay(5);
-
-    // 2. Pastikan pin SS & RST dipegang stabil lalu lakukan hard reset hardware
-    pinMode(SS_PIN, OUTPUT);
-    digitalWrite(SS_PIN, HIGH);
-    pinMode(RST_PIN, OUTPUT);
-    digitalWrite(RST_PIN, LOW);
-    delay(25);
-    digitalWrite(RST_PIN, HIGH);
-    delay(50);
-
-    // 3. Hidupkan kembali SPI & inisialisasi penuh MFRC522 + nyalakan Antena RF
-    SPI.begin(SCK_PIN, MISO_PIN, MOSI_PIN, SS_PIN);
-    rfid.PCD_Init();
-    delay(15);
-    rfid.PCD_AntennaOn();
-
-    byte verAfter  = rfid.PCD_ReadRegister(MFRC522::VersionReg);
-    byte txAfter   = rfid.PCD_ReadRegister(MFRC522::TxControlReg);
-    byte modeAfter = rfid.PCD_ReadRegister(MFRC522::ModeReg);
-
-    Serial.printf("[RC522] Pulih! Ver=0x%02X TxCtrl=0x%02X Mode=0x%02X\n",
-                  verAfter, txAfter, modeAfter);
+    // Jangan memanggil SPI.end() pada ESP32 Core 3.x (periman) agar bus SPI tetap stabil;
+    // cukup hard-reset pin RST + PCD_Init() + kunci OUTPUT HIGH + nyalakan Antena RF.
+    initRC522();
+    captureRC522Baseline();
 
     consecutiveReadFailCount = 0;
     lastRfidReinitMs = millis();
 }
 
 void softRefreshRC522() {
-    // Refresh ringan tanpa mematikan bus SPI (~20ms): menyegarkan PLL/FIFO/Antena setelah idle
-    rfid.PCD_Reset();
-    delay(5);
-    rfid.PCD_Init();
-    rfid.PCD_AntennaOn();
+    // Refresh preventif penuh via initRC522() agar RST tetap terkunci OUTPUT HIGH & PLL/Antena segar
+    initRC522();
+    captureRC522Baseline();
     lastRfidReinitMs = millis();
-    Serial.println("[RC522] Preventive soft refresh selesai (anti-idle-hang).");
+    Serial.println("[RC522] Preventive refresh selesai (anti-idle-hang).");
 }
 
 void checkAndRecoverRC522() {
+    // Pastikan RST_PIN tidak pernah floating sebelum membaca register
+    pinMode(RST_PIN, OUTPUT);
+    digitalWrite(RST_PIN, HIGH);
+
     byte ver   = rfid.PCD_ReadRegister(MFRC522::VersionReg);
     byte txCtl = rfid.PCD_ReadRegister(MFRC522::TxControlReg);
     byte txAsk = rfid.PCD_ReadRegister(MFRC522::TxASKReg);
     byte mode  = rfid.PCD_ReadRegister(MFRC522::ModeReg);
+    byte tMode = rfid.PCD_ReadRegister(MFRC522::TModeReg);
     byte cmd   = rfid.PCD_ReadRegister(MFRC522::CommandReg);
+
+    rc522LastVer    = ver;
+    rc522LastTxCtrl = txCtl;
 
     bool spiDead       = (ver == 0x00 || ver == 0xFF);
     bool antennaOff    = ((txCtl & 0x03) != 0x03);
-    bool askLost       = ((txAsk & 0x40) != 0x40);
-    bool modeCorrupted = (mode != 0x3D);
     bool isPowerDown   = ((cmd & 0x10) != 0);
+    // Hanya cek register tambahan jika chip mendukungnya pada baseline boot (anti false-positive chip clone!)
+    bool askLost       = (rc522BaselineTxAsk && (txAsk & 0x40) != 0x40);
+    bool modeCorrupted = (rc522BaselineMode  && (mode & 0x23) != 0x21);
+    bool tModeLost     = (rc522BaselineTMode && (tMode & 0x80) != 0x80);
 
-    if (spiDead || antennaOff || askLost || modeCorrupted || isPowerDown) {
-        char reasonBuf[96];
+    if (spiDead || antennaOff || isPowerDown || askLost || modeCorrupted || tModeLost) {
+        char reasonBuf[112];
         snprintf(reasonBuf, sizeof(reasonBuf),
-                 "ver=0x%02X tx=0x%02X ask=0x%02X mode=0x%02X cmd=0x%02X",
-                 ver, txCtl, txAsk, mode, cmd);
+                 "ver=0x%02X tx=0x%02X ask=0x%02X mode=0x%02X tmode=0x%02X cmd=0x%02X",
+                 ver, txCtl, txAsk, mode, tMode, cmd);
         fullResetRC522(reasonBuf);
     }
+}
+
+// ================= OTA UPDATE LEWAT WIFI (ArduinoOTA) ==========
+void setupOTA() {
+    if (otaInitialized || WiFi.status() != WL_CONNECTED) return;
+
+    String otaHost = "rfid-" + normalizedDeviceId;
+    otaHost.replace("_", "-");
+    ArduinoOTA.setHostname(otaHost.c_str());
+
+    ArduinoOTA.onStart([]() {
+        digitalWrite(BUZZER_PIN, LOW);
+        buzzerActive = false;
+        if (wdtInitialized) {
+            esp_task_wdt_delete(NULL);
+            wdtInitialized = false;
+        }
+        printCenter("UPDATE OTA...", 0, true);
+        printCenter("JANGAN MATIKAN", 1, true);
+        Serial.println("[OTA] Memulai update firmware via WiFi...");
+    });
+
+    ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
+        static int lastPct = -1;
+        if (total == 0) return;
+        int pct = (int)((progress * 100UL) / total);
+        if (pct / 10 != lastPct / 10 || pct == 100) {
+            lastPct = pct;
+            printCenter("OTA: " + String(pct) + "%", 1, false);
+        }
+    });
+
+    ArduinoOTA.onEnd([]() {
+        printCenter("OTA SELESAI!", 0, true);
+        printCenter("RESTARTING...", 1, true);
+        Serial.println("\n[OTA] Selesai! Restarting ESP32...");
+    });
+
+    ArduinoOTA.onError([](ota_error_t error) {
+        Serial.printf("[OTA] Error[%u]\n", error);
+        if (!wdtInitialized) {
+            esp_task_wdt_add(NULL);
+            wdtInitialized = true;
+        }
+        printCenter("OTA GAGAL", 0, true);
+        printCenter("COBA LAGI", 1, true);
+        showingResult = true;
+        lcdResetAtMs = millis() + 2000;
+    });
+
+    ArduinoOTA.begin();
+    otaInitialized = true;
+    Serial.println("[OTA] Siap! Hostname: " + otaHost + " | IP: " + WiFi.localIP().toString());
 }
 
 // ================= KIRIM HEARTBEAT / REQUEST SESI ==============
 bool publishHeartbeat(const char* eventName) {
     if (!mqttClient.connected()) return false;
 
-    StaticJsonDocument<256> doc;
+    char verStr[8];
+    char txStr[8];
+    snprintf(verStr, sizeof(verStr), "0x%02X", rc522LastVer);
+    snprintf(txStr, sizeof(txStr), "0x%02X", rc522LastTxCtrl);
+
+    StaticJsonDocument<320> doc;
     doc["serial"]       = activeDeviceId;
     doc["device_id"]    = activeDeviceId;
     doc["ip"]           = WiFi.localIP().toString();
     doc["event"]        = eventName;
+    doc["fw"]           = "3.2";
     doc["uptime_s"]     = (unsigned long)(millis() / 1000UL);
     doc["rfid_recover"] = rfidRecoveryCount;
+    doc["rfid_ver"]     = verStr;
+    doc["rfid_tx"]      = txStr;
 
-    char buffer[256];
-    serializeJson(doc, buffer);
+    char buffer[320];
+    serializeJson(doc, buffer, sizeof(buffer));
     bool ok = mqttClient.publish(TOPIC_HEARTBEAT, buffer);
     if (!ok) {
         Serial.println("[MQTT] Heartbeat gagal terkirim! Memutus socket agar reconnect bersih.");
@@ -645,7 +736,7 @@ void setup() {
     mqttBrokerClientId = normalizedDeviceId + "-" + hwSerial.substring(hwSerial.length() - 6);
 
     Serial.println("=========================================");
-    Serial.println("FIRMWARE         : ESP32 PRESENSI v3.1 (Anti-Idle-Hang)");
+    Serial.println("FIRMWARE         : ESP32 PRESENSI v3.2 (Anti-Idle-Hang + OTA)");
     Serial.println("DEVICE ID SISTEM : " + activeDeviceId);
     Serial.println("DEVICE ID NORM   : " + normalizedDeviceId);
     Serial.println("MQTT CLIENT ID   : " + mqttBrokerClientId);
@@ -668,16 +759,20 @@ void setup() {
     digitalWrite(BUZZER_PIN, LOW);
     delay(800);
 
-    // Inisialisasi SPI & Modul RFID RC522 dengan hard-reset awal bersih
-    digitalWrite(RST_PIN, LOW);
-    delay(20);
-    digitalWrite(RST_PIN, HIGH);
-    delay(50);
-    SPI.begin(SCK_PIN, MISO_PIN, MOSI_PIN, SS_PIN);
-    rfid.PCD_Init();
-    delay(30);
-    rfid.PCD_AntennaOn();
-    checkAndRecoverRC522();
+    // Inisialisasi SPI & Modul RFID RC522 (pin RST terkunci OUTPUT HIGH setelah PCD_Init!)
+    SPI.begin();
+    initRC522();
+    captureRC522Baseline();
+    if (rc522LastVer == 0x00 || rc522LastVer == 0xFF) {
+        fullResetRC522("boot ver invalid");
+    }
+    if (rc522LastVer == 0x00 || rc522LastVer == 0xFF) {
+        char errLine[17];
+        snprintf(errLine, sizeof(errLine), "CEK SPI (0x%02X)", rc522LastVer);
+        printCenter("RFID ERROR!", 0, true);
+        printCenter(String(errLine), 1, true);
+        delay(1500);
+    }
     lastRfidCheckMs  = millis();
     lastRfidReinitMs = millis();
 
@@ -696,9 +791,10 @@ void setup() {
     #endif
     wdtInitialized = true;
 
-    // Inisialisasi WiFi & MQTT
+    // Inisialisasi WiFi, OTA WiFi, & MQTT
     offlineSinceMs = millis();
     connectWiFi(true);
+    setupOTA();
     mqttClient.setBufferSize(512);
     mqttClient.setSocketTimeout(2);
     mqttClient.setKeepAlive(25);
@@ -707,7 +803,7 @@ void setup() {
     reconnectMQTT(true);
 
     lastMqttInboundMs = millis();
-    Serial.println("Sistem Siap! Mode Fast Continuous Tap & Anti-Idle-Hang v3.1 Aktif.");
+    Serial.println("Sistem Siap! Mode Fast Continuous Tap, Anti-Idle-Hang & OTA v3.2 Aktif.");
 }
 
 // ================= LOOP UTAMA ==================================
@@ -724,6 +820,11 @@ void loop() {
             return;
         }
     }
+    if (!otaInitialized) {
+        setupOTA();
+    }
+    ArduinoOTA.handle();
+
     if (!mqttClient.connected()) {
         if (!reconnectMQTT(false)) {
             delay(50);
