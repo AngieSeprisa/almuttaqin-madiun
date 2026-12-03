@@ -83,7 +83,7 @@ class SiswaCetakIdentitasTest extends TestCase
 
         // Isi identitas (NAMA, ALAMAT, KELOMPOK, DAERAH) + stiker kecil (nama & daerah) + badge kepemilikan
         $response->assertSee('Achmad Faisal Yusup');
-        $response->assertSee('Babadan, RT 10/RW 4, Tawangrejo, Gemarang, Kabupaten Madiun, Jawa Timur');
+        $response->assertSee('Babadan, RT 10/RW 4, Desa/Kel. Tawangrejo, Kec. Gemarang, Kabupaten Madiun, Jawa Timur');
         $response->assertSee('Manding');
         $response->assertSee('Madiun');
         $response->assertSee('class="st-sm-nama"', false);
@@ -200,7 +200,18 @@ class SiswaCetakIdentitasTest extends TestCase
             'provinsi'       => 'Jawa Timur',
         ]);
 
-        $this->assertSame('Jl. Merak, RT 1/RW 2, Taman, Jawa Timur', $p->alamat_stiker);
+        $this->assertSame('Jl. Merak, RT 1/RW 2, Kec. Taman, Jawa Timur', $p->alamat_stiker);
+
+        // Tidak menggandakan awalan bila sudah tertulis di input
+        $sudahBerawalan = new Pendaftaran([
+            'alamat_jalan'   => 'Jl. Teratai',
+            'rt_rw'          => '10/03',
+            'desa_kelurahan' => 'Kel. Mangge',
+            'kecamatan'      => 'Kec. Barat',
+            'kab_kota'       => 'Magetan',
+            'provinsi'       => 'JAWA TIMUR',
+        ]);
+        $this->assertSame('Jl. Teratai, RT 10/RW 3, Kel. Mangge, Kec. Barat, Magetan, JAWA TIMUR', $sudahBerawalan->alamat_stiker);
 
         $kosong = new Pendaftaran();
         $this->assertSame('', $kosong->alamat_stiker);

@@ -413,12 +413,12 @@ class Pendaftaran extends Model
 
     /**
      * Alamat santri dalam satu kalimat ringkas untuk stiker identitas.
-     * Contoh: "Babadan, RT 10/RW 4, Tawangrejo, Gemarang, Kabupaten Madiun, Jawa Timur".
+     * Contoh: "Babadan, RT 10/RW 4, Desa/Kel. Tawangrejo, Kec. Gemarang, Kabupaten Madiun, Jawa Timur".
      */
     public function getAlamatStikerAttribute(): string
     {
         $rtRw = trim((string) $this->rt_rw);
-        if ($rtRw !== '') {
+        if ($rtRw !== '' && $rtRw !== '-') {
             if (preg_match('/^\s*(\d+)\s*[\/\-]\s*(\d+)\s*$/', $rtRw, $m)) {
                 $rtRw = 'RT ' . (int) $m[1] . '/RW ' . (int) $m[2];
             } elseif (!preg_match('/^\s*RT\b/i', $rtRw)) {
@@ -426,11 +426,21 @@ class Pendaftaran extends Model
             }
         }
 
+        $desaKel = trim((string) $this->desa_kelurahan);
+        if ($desaKel !== '' && $desaKel !== '-' && !preg_match('/^(desa\/kel\.?|desa|ds\.?|kelurahan|kel\.?)\s+/i', $desaKel)) {
+            $desaKel = 'Desa/Kel. ' . $desaKel;
+        }
+
+        $kecamatan = trim((string) $this->kecamatan);
+        if ($kecamatan !== '' && $kecamatan !== '-' && !preg_match('/^(kecamatan|kec\.?)\s+/i', $kecamatan)) {
+            $kecamatan = 'Kec. ' . $kecamatan;
+        }
+
         $parts = [
             $this->alamat_jalan,
             $rtRw,
-            $this->desa_kelurahan,
-            $this->kecamatan,
+            $desaKel,
+            $kecamatan,
             $this->kab_kota,
             $this->provinsi,
         ];
