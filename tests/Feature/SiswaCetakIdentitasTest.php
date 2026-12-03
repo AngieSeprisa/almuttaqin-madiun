@@ -91,6 +91,10 @@ class SiswaCetakIdentitasTest extends TestCase
         $response->assertSee('Identitas');
         $response->assertSee('Kepemilikan');
 
+        // Pastikan zoom mobile hanya berlaku di layar (tidak mengecilkan hasil cetak A4)
+        $response->assertSee('@media screen and (max-width: 800px)', false);
+        $response->assertSee('zoom: 1 !important;', false);
+
         // Default susunan 1 lembar A4 penuh: 10 stiker besar (90x49mm) + 4 stiker kecil (44x23.5mm)
         $this->assertSame(10, substr_count($response->getContent(), 'class="sticker sticker-besar"'));
         $this->assertSame(4, substr_count($response->getContent(), 'class="sticker sticker-kecil"'));

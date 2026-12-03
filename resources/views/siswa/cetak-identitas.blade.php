@@ -411,16 +411,33 @@
             clip-path: polygon(1.6mm 0, 100% 0, 100% 100%, 0 100%);
         }
 
+        @media screen and (max-width: 800px) {
+            .sheet { transform-origin: top center; zoom: 0.45; }
+        }
+
         @media print {
-            @page { size: A4 portrait; margin: 8mm; }
-            html, body { background: #ffffff; }
-            .no-print { display: none !important; }
-            .sheet {
-                width: 100%;
+            @page { size: A4 portrait; margin: 0; }
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            html, body {
+                width: 210mm;
                 margin: 0;
                 padding: 0;
+                background: #ffffff;
+            }
+            .no-print { display: none !important; }
+            .sheet {
+                width: 210mm;
+                height: 297mm;
                 min-height: 0;
+                margin: 0;
+                padding: 8mm 14mm;
+                zoom: 1 !important;
+                transform: none !important;
                 box-shadow: none;
+                overflow: hidden;
                 page-break-after: always;
                 break-after: page;
             }
@@ -428,10 +445,6 @@
                 page-break-after: auto;
                 break-after: auto;
             }
-        }
-
-        @media (max-width: 800px) {
-            .sheet { transform-origin: top center; zoom: 0.45; }
         }
     </style>
 </head>
