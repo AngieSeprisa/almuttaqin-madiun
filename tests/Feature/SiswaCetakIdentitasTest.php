@@ -71,40 +71,74 @@ class SiswaCetakIdentitasTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Stiker Identitas Santri');
 
-        // Header: logo dalam banner perisai Baby Blue (#8FD9FB), nama lembaga, alamat & telepon sesuai lembaga Pondok
-        $response->assertSee('--accent: #8FD9FB;', false);
+        // Header: logo dalam banner perisai biru cerah (#00BFFF), nama lembaga, alamat & telepon sesuai lembaga Pondok
+        $response->assertSee('--accent: #00BFFF;', false);
         $response->assertSee('class="st-logo-banner"', false);
+        $response->assertSee('class="st-kop-line"', false);
         $response->assertSee('PONDOK PESANTREN');
         $response->assertSee('AL MUTTAQIN');
         $response->assertSee('JL. CONTOH PONDOK NO. 1, MADIUN');
-        $response->assertSee('TELP : 0351123456');
+        $response->assertSee('TELP 0351123456');
         $response->assertSee('images/logo-pondok.png');
 
-        // Isi identitas (NAMA, ALAMAT, KELOMPOK, DAERAH) + badge kepemilikan
+        // Isi identitas (NAMA, ALAMAT, KELOMPOK, DAERAH) + stiker kecil (nama & daerah) + badge kepemilikan
         $response->assertSee('Achmad Faisal Yusup');
         $response->assertSee('Babadan, RT 10/RW 4, Tawangrejo, Gemarang, Kabupaten Madiun, Jawa Timur');
         $response->assertSee('Manding');
         $response->assertSee('Madiun');
+        $response->assertSee('class="st-sm-nama"', false);
+        $response->assertSee('class="st-sm-daerah"', false);
         $response->assertSee('Identitas');
         $response->assertSee('Kepemilikan');
 
-        // Default 10 stiker dalam 1 halaman A4 (2 kolom x 5 baris)
-        $this->assertSame(10, substr_count($response->getContent(), 'class="sticker"'));
+        // Default susunan 1 lembar A4 penuh: 10 stiker besar (90x49mm) + 4 stiker kecil (44x23.5mm)
+        $this->assertSame(10, substr_count($response->getContent(), 'class="sticker sticker-besar"'));
+        $this->assertSame(4, substr_count($response->getContent(), 'class="sticker sticker-kecil"'));
         $this->assertSame(1, substr_count($response->getContent(), '<section class="sheet">'));
     }
 
-    public function test_jumlah_stiker_dapat_diatur_dan_dibatasi(): void
+    public function test_jumlah_stiker_besar_dan_kecil_dapat_dicustom_dan_dibatasi(): void
     {
         $siswa = $this->buatSantri();
 
-        $tiga = $this->actingAs($this->admin)->get(route('siswa.cetak-identitas', [$siswa->id, 'jumlah' => 3]));
-        $tiga->assertStatus(200);
-        $this->assertSame(3, substr_count($tiga->getContent(), 'class="sticker"'));
+        // Kustom campuran: 4 besar + 8 kecil (muat dalam 1 halaman A4)
+        $campur = $this->actingAs($this->admin)->get(route('siswa.cetak-identitas', [$siswa->id, 'besar' => 4, 'kecil' => 8]));
+        $campur->assertStatus(200);
+        $this->assertSame(4, substr_count($campur->getContent(), 'class="sticker sticker-besar"'));
+        $this->assertSame(8, substr_count($campur->getContent(), 'class="sticker sticker-kecil"'));
+        $this->assertSame(1, substr_count($campur->getContent(), '<section class="sheet">'));
 
-        $banyak = $this->actingAs($this->admin)->get(route('siswa.cetak-identitas', [$siswa->id, 'jumlah' => 999]));
+        // Hanya stiker kecil: 0 besar + 12 kecil
+        $hanyaKecil = $this->actingAs($this->admin)->get(route('siswa.cetak-identitas', [$siswa->id, 'besar' => 0, 'kecil' => 12]));
+        $hanyaKecil->assertStatus(200);
+        $this->assertSame(0, substr_count($hanyaKecil->getContent(), 'class="sticker sticker-besar"'));
+        $this->assertSame(12, substr_count($hanyaKecil->getContent(), 'class="sticker sticker-kecil"'));
+        $this->assertSame(1, substr_count($hanyaKecil->getContent(), '<section class="sheet">'));
+
+        // Melebihi 1 halaman A4: 10 besar + 8 kecil -> otomatis 2 halaman A4
+        $duaHal = $this->actingAs($this->admin)->get(route('siswa.cetak-identitas', [$siswa->id, 'besar' => 10, 'kecil' => 8]));
+        $duaHal->assertStatus(200);
+        $this->assertSame(10, substr_count($duaHal->getContent(), 'class="sticker sticker-besar"'));
+        $this->assertSame(8, substr_count($duaHal->getContent(), 'class="sticker sticker-kecil"'));
+        $this->assertSame(2, substr_count($duaHal->getContent(), '<section class="sheet">'));
+
+        // Batas maksimum: besar maks 40, kecil maks 80
+        $banyak = $this->actingAs($this->admin)->get(route('siswa.cetak-identitas', [$siswa->id, 'besar' => 999, 'kecil' => 999]));
         $banyak->assertStatus(200);
-        $this->assertSame(40, substr_count($banyak->getContent(), 'class="sticker"'));
-        $this->assertSame(4, substr_count($banyak->getContent(), '<section class="sheet">'));
+        $this->assertSame(40, substr_count($banyak->getContent(), 'class="sticker sticker-besar"'));
+        $this->assertSame(80, substr_count($banyak->getContent(), 'class="sticker sticker-kecil"'));
+
+        // Jika keduanya 0 -> fallback minimal 1 besar
+        $nol = $this->actingAs($this->admin)->get(route('siswa.cetak-identitas', [$siswa->id, 'besar' => 0, 'kecil' => 0]));
+        $nol->assertStatus(200);
+        $this->assertSame(1, substr_count($nol->getContent(), 'class="sticker sticker-besar"'));
+        $this->assertSame(0, substr_count($nol->getContent(), 'class="sticker sticker-kecil"'));
+
+        // Kompatibilitas parameter legacy ?jumlah=3
+        $legacy = $this->actingAs($this->admin)->get(route('siswa.cetak-identitas', [$siswa->id, 'jumlah' => 3]));
+        $legacy->assertStatus(200);
+        $this->assertSame(3, substr_count($legacy->getContent(), 'class="sticker sticker-besar"'));
+        $this->assertSame(0, substr_count($legacy->getContent(), 'class="sticker sticker-kecil"'));
     }
 
     public function test_data_pendaftaran_kosong_ditampilkan_strip_tanpa_error(): void

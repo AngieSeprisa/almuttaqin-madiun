@@ -301,7 +301,8 @@ class SiswaController extends Controller
 
     /**
      * Cetak Stiker Identitas Kepemilikan Santri (khusus Pondok, bukan lembaga formal).
-     * Logo, nama, alamat, dan telepon header mengikuti data lembaga Pondok.
+     * Mendukung kombinasi kustom stiker ukuran besar (90x49 mm) dan kecil (44x23.5 mm)
+     * dalam susunan lembar A4 (default: 10 besar + 4 kecil = 1 halaman penuh).
      */
     public function cetakIdentitas(Request $request, $id)
     {
@@ -320,8 +321,47 @@ class SiswaController extends Controller
             $pendaftaran = Pendaftaran::where('nama_lengkap', $siswa->nama_lengkap)->first();
         }
 
-        $jumlah = max(1, min(40, (int) $request->query('jumlah', 10)));
-        $perHalaman = 10;
+        if (!$request->has('besar') && !$request->has('kecil') && $request->has('jumlah')) {
+            $jumlahBesar = max(1, min(40, (int) $request->query('jumlah', 10)));
+            $jumlahKecil = 0;
+        } else {
+            $jumlahBesar = max(0, min(40, (int) $request->query('besar', 10)));
+            $jumlahKecil = max(0, min(80, (int) $request->query('kecil', 4)));
+            if ($jumlahBesar === 0 && $jumlahKecil === 0) {
+                $jumlahBesar = 1;
+            }
+        }
+
+        // Susun baris ke halaman A4 (tinggi cetak efektif 281mm dengan margin 8mm)
+        // Baris besar: 2 stiker/baris (tinggi 49mm), baris kecil: 4 stiker/baris (tinggi 23.5mm), jarak antarbaris 2mm
+        $rows = [];
+        for ($sisa = $jumlahBesar; $sisa > 0; $sisa -= 2) {
+            $rows[] = ['type' => 'besar', 'count' => min(2, $sisa), 'height' => 49.0];
+        }
+        for ($sisa = $jumlahKecil; $sisa > 0; $sisa -= 4) {
+            $rows[] = ['type' => 'kecil', 'count' => min(4, $sisa), 'height' => 23.5];
+        }
+
+        $halaman = [];
+        $currentPage = [];
+        $currentHeight = 0.0;
+        $rowGap = 2.0;
+        $maxPageHeight = 281.0;
+
+        foreach ($rows as $row) {
+            $needed = ($currentHeight > 0 ? $rowGap : 0.0) + $row['height'];
+            if (!empty($currentPage) && ($currentHeight + $needed) > $maxPageHeight) {
+                $halaman[] = $currentPage;
+                $currentPage = [$row];
+                $currentHeight = $row['height'];
+            } else {
+                $currentPage[] = $row;
+                $currentHeight += $needed;
+            }
+        }
+        if (!empty($currentPage)) {
+            $halaman[] = $currentPage;
+        }
 
         $dash = fn ($v) => filled(trim((string) $v)) ? trim((string) $v) : '-';
 
@@ -333,11 +373,12 @@ class SiswaController extends Controller
         ];
 
         return view('siswa.cetak-identitas', [
-            'siswa'      => $siswa,
-            'stiker'     => $stiker,
-            'header'     => Lembaga::identitasStikerData(),
-            'jumlah'     => $jumlah,
-            'halaman'    => array_chunk(range(1, $jumlah), $perHalaman),
+            'siswa'       => $siswa,
+            'stiker'      => $stiker,
+            'header'      => Lembaga::identitasStikerData(),
+            'jumlahBesar' => $jumlahBesar,
+            'jumlahKecil' => $jumlahKecil,
+            'halaman'     => $halaman,
         ]);
     }
 
