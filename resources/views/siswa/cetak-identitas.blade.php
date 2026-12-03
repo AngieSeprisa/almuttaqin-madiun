@@ -206,8 +206,8 @@
             text-transform: uppercase;
         }
         .sticker-besar .st-kop-line {
-            height: 0.35mm;
-            background: var(--accent);
+            height: 0;
+            border-top: 0.5pt solid var(--accent);
             margin: 0.85mm 1.5mm 0;
         }
 
@@ -348,8 +348,8 @@
             text-overflow: ellipsis;
         }
         .sticker-kecil .st-kop-line {
-            height: 0.22mm;
-            background: var(--accent);
+            height: 0;
+            border-top: 0.35pt solid var(--accent);
             margin: 0.45mm 0.8mm 0;
         }
 
