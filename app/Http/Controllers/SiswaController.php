@@ -316,6 +316,9 @@ class SiswaController extends Controller
         if (!$pendaftaran && !empty($siswa->pendaftaran_id)) {
             $pendaftaran = Pendaftaran::find($siswa->pendaftaran_id);
         }
+        if (!$pendaftaran) {
+            $pendaftaran = Pendaftaran::where('nama_lengkap', $siswa->nama_lengkap)->first();
+        }
 
         $jumlah = max(1, min(40, (int) $request->query('jumlah', 10)));
         $perHalaman = 10;

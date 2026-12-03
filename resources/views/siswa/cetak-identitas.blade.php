@@ -7,7 +7,7 @@
     <link rel="icon" type="image/png" href="{{ $header['logo_url'] }}">
     <style>
         :root {
-            --accent: #1f8a3b;
+            --accent: #8FD9FB;
         }
 
         * { box-sizing: border-box; }
@@ -64,8 +64,8 @@
             cursor: pointer;
         }
         .btn:hover { background: #f3f4f6; }
-        .btn-primary { background: #16a34a; border-color: #16a34a; color: #ffffff; }
-        .btn-primary:hover { background: #15803d; }
+        .btn-primary { background: #0284c7; border-color: #0284c7; color: #ffffff; }
+        .btn-primary:hover { background: #0369a1; }
 
         /* ===== Lembar A4 ===== */
         .sheet {
@@ -182,7 +182,7 @@
         .st-badge .b {
             padding: 0.9mm 2mm 0.9mm 4.6mm;
             font-size: 6.6pt;
-            color: #ffffff;
+            color: #0f172a;
             background: var(--accent);
             letter-spacing: 0.1pt;
             clip-path: polygon(3mm 0, 100% 0, 100% 100%, 0 100%);

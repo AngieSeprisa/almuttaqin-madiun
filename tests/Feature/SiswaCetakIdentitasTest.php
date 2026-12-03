@@ -71,7 +71,8 @@ class SiswaCetakIdentitasTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Stiker Identitas Santri');
 
-        // Header: logo dalam banner perisai hijau, nama lembaga, alamat & telepon sesuai lembaga Pondok
+        // Header: logo dalam banner perisai Baby Blue (#8FD9FB), nama lembaga, alamat & telepon sesuai lembaga Pondok
+        $response->assertSee('--accent: #8FD9FB;', false);
         $response->assertSee('class="st-logo-banner"', false);
         $response->assertSee('PONDOK PESANTREN');
         $response->assertSee('AL MUTTAQIN');
