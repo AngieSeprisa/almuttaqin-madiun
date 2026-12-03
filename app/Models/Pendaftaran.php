@@ -410,4 +410,39 @@ class Pendaftaran extends Model
     {
         return $this->belongsTo(PenerimaanGelombang::class, 'penerimaan_gelombang_id');
     }
+
+    /**
+     * Alamat santri dalam satu kalimat ringkas untuk stiker identitas.
+     * Contoh: "Babadan, RT 10/RW 4, Tawangrejo, Gemarang, Kabupaten Madiun, Jawa Timur".
+     */
+    public function getAlamatStikerAttribute(): string
+    {
+        $rtRw = trim((string) $this->rt_rw);
+        if ($rtRw !== '') {
+            if (preg_match('/^\s*(\d+)\s*[\/\-]\s*(\d+)\s*$/', $rtRw, $m)) {
+                $rtRw = 'RT ' . (int) $m[1] . '/RW ' . (int) $m[2];
+            } elseif (!preg_match('/^\s*RT\b/i', $rtRw)) {
+                $rtRw = 'RT/RW ' . $rtRw;
+            }
+        }
+
+        $parts = [
+            $this->alamat_jalan,
+            $rtRw,
+            $this->desa_kelurahan,
+            $this->kecamatan,
+            $this->kab_kota,
+            $this->provinsi,
+        ];
+
+        $clean = [];
+        foreach ($parts as $part) {
+            $text = trim((string) $part);
+            if ($text !== '' && $text !== '-') {
+                $clean[] = $text;
+            }
+        }
+
+        return implode(', ', $clean);
+    }
 }

@@ -1736,6 +1736,7 @@ document.addEventListener('DOMContentLoaded', function () {
           var viewLnk = tr.querySelector('a.action-btn-view, a.btn-view, a[title*="Lihat"], a[href*="show"]') || (tr.dataset && tr.dataset.viewUrl ? { href: tr.dataset.viewUrl } : null);
           var printLnk = tr.querySelector('a.action-btn-print, a.btn-print, a[title*="Cetak"], a[href*="cetak"]') || (tr.dataset && tr.dataset.cetakUrl ? { href: tr.dataset.cetakUrl } : null);
           var editLnk = tr.querySelector('a.action-btn-edit, a.btn-edit, a.action-btn-koreksi, a[title*="Edit"], a[href*="edit"]') || (tr.dataset && tr.dataset.editUrl ? { href: tr.dataset.editUrl } : null);
+          var identitasUrl = (tr.dataset && tr.dataset.identitasUrl) ? tr.dataset.identitasUrl : null;
           var koreksiBtn = tr.querySelector('button.btn-koreksi, button.action-btn-koreksi');
           var rfidBtn = tr.querySelector('button.btn-rfid-pair, button[data-uid], button[title*="RFID"]');
           var delBtn = tr.querySelector('.action-btn-delete, .btn-delete, button.js-swal-confirm');
@@ -1788,6 +1789,24 @@ document.addEventListener('DOMContentLoaded', function () {
             bulkMenu.appendChild(aPrint);
           }
 
+          // 2b. Cetak Identitas (Stiker Kepemilikan) - khusus Pondok
+          if (identitasUrl) {
+            var aIdentitas = document.createElement('a');
+            aIdentitas.className = 'fi-ta-bulk-item';
+            aIdentitas.href = identitasUrl;
+            aIdentitas.target = '_blank';
+            aIdentitas.innerHTML =
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                '<rect x="3" y="4" width="18" height="16" rx="2"></rect>' +
+                '<circle cx="9" cy="10" r="2"></circle>' +
+                '<path d="M15 8h2"></path>' +
+                '<path d="M15 12h2"></path>' +
+                '<path d="M7 16c.5-1.5 1.7-2 2-2s1.5.5 2 2"></path>' +
+              '</svg>' +
+              '<span>Cetak Identitas</span>';
+            bulkMenu.appendChild(aIdentitas);
+          }
+
           // 3. Edit Data Siswa
           if (editLnk) {
             var aEdit = document.createElement('a');
@@ -1820,7 +1839,7 @@ document.addEventListener('DOMContentLoaded', function () {
             bulkMenu.appendChild(bRfid);
           }
 
-          if (viewLnk || printLnk || editLnk || rfidBtn || koreksiBtn) {
+          if (viewLnk || printLnk || identitasUrl || editLnk || rfidBtn || koreksiBtn) {
             var div1 = document.createElement('div');
             div1.className = 'fi-ta-bulk-divider';
             bulkMenu.appendChild(div1);

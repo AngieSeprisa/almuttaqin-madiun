@@ -97,6 +97,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/siswa', [SiswaController::class, 'index'])->name('siswa');
         Route::get('/siswa/{id}', [SiswaController::class, 'show'])->name('siswa.show');
         Route::get('/siswa/{id}/cetak', [SiswaController::class, 'cetak'])->name('siswa.cetak');
+Route::get('/siswa/{id}/cetak-identitas', [SiswaController::class, 'cetakIdentitas'])->name('siswa.cetak-identitas');
     });
 
     Route::post('/siswa', [SiswaController::class, 'store'])

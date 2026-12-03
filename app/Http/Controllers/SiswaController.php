@@ -300,6 +300,45 @@ class SiswaController extends Controller
     }
 
     /**
+     * Cetak Stiker Identitas Kepemilikan Santri (khusus Pondok, bukan lembaga formal).
+     * Logo, nama, alamat, dan telepon header mengikuti data lembaga Pondok.
+     */
+    public function cetakIdentitas(Request $request, $id)
+    {
+        if (Lembaga::activeScopedFormal(auth()->user())) {
+            abort(403, 'Cetak identitas hanya tersedia untuk Pondok.');
+        }
+
+        $siswa = Siswa::with('pendaftaran')->findOrFail($id);
+        $this->ensureSiswaInActiveRoom($siswa);
+
+        $pendaftaran = $siswa->pendaftaran;
+        if (!$pendaftaran && !empty($siswa->pendaftaran_id)) {
+            $pendaftaran = Pendaftaran::find($siswa->pendaftaran_id);
+        }
+
+        $jumlah = max(1, min(40, (int) $request->query('jumlah', 10)));
+        $perHalaman = 10;
+
+        $dash = fn ($v) => filled(trim((string) $v)) ? trim((string) $v) : '-';
+
+        $stiker = [
+            'nama'     => $siswa->nama_lengkap,
+            'alamat'   => $dash($pendaftaran?->alamat_stiker),
+            'kelompok' => $dash($pendaftaran?->kelompok),
+            'daerah'   => $dash($pendaftaran?->daerah),
+        ];
+
+        return view('siswa.cetak-identitas', [
+            'siswa'      => $siswa,
+            'stiker'     => $stiker,
+            'header'     => Lembaga::identitasStikerData(),
+            'jumlah'     => $jumlah,
+            'halaman'    => array_chunk(range(1, $jumlah), $perHalaman),
+        ]);
+    }
+
+    /**
      * Menampilkan form edit data siswa (mengalihkan ke formulir pendaftaran).
      */
     public function edit($id)

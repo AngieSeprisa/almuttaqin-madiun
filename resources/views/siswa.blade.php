@@ -950,7 +950,8 @@
                         data-nama="{{ $item->nama_lengkap }}"
                         data-view-url="{{ $targetViewUrl }}"
                         data-edit-url="{{ $targetEditUrl }}"
-                        data-cetak-url="{{ $targetCetakUrl }}">
+                        data-cetak-url="{{ $targetCetakUrl }}"
+                        @if(empty($scopedFormal)) data-identitas-url="{{ route('siswa.cetak-identitas', $item->id) }}" @endif>
                         <td class="cell-nama">
                             <div class="nama-wrapper">
                                 <div class="nama-text">{{ $item->nama_lengkap }}</div>
@@ -1057,6 +1058,20 @@
                                     <span class="sr-only" style="display:none;">Cetak</span>
                                 </a>
 
+                                {{-- Tombol Cetak Identitas (Stiker Kepemilikan - khusus Pondok) --}}
+                                @if(empty($scopedFormal))
+                                <a href="{{ route('siswa.cetak-identitas', $item->id) }}" target="_blank" class="action-btn btn-print-identitas" title="Cetak Identitas (Stiker Kepemilikan)" aria-label="Cetak Identitas {{ $item->nama_lengkap }}" style="color:#15803d;background:rgba(22,163,74,0.1);border-color:rgba(22,163,74,0.3);">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                                        <circle cx="9" cy="10" r="2"></circle>
+                                        <path d="M15 8h2"></path>
+                                        <path d="M15 12h2"></path>
+                                        <path d="M7 16c.5-1.5 1.7-2 2-2s1.5.5 2 2"></path>
+                                    </svg>
+                                    <span class="sr-only" style="display:none;">Cetak Identitas</span>
+                                </a>
+                                @endif
+
                                 {{-- Tombol Edit (Halaman Edit Penuh / Full Page EditRecord) --}}
                                 @if(!auth()->check() || auth()->user()->canDo('siswa', 'edit'))
                                 <a href="{{ $targetEditUrl }}"
@@ -1137,6 +1152,7 @@
              data-view-url="{{ $targetViewUrl }}"
              data-edit-url="{{ $targetEditUrl }}"
              data-cetak-url="{{ $targetCetakUrl }}"
+             @if(empty($scopedFormal)) data-identitas-url="{{ route('siswa.cetak-identitas', $item->id) }}" @endif
              data-delete-url="{{ route('siswa.destroy', $item->id) }}"
              data-can-edit="{{ (!auth()->check() || auth()->user()->canDo('siswa', 'edit')) ? '1' : '0' }}"
              data-can-delete="{{ (!auth()->check() || auth()->user()->canDo('siswa', 'delete')) ? '1' : '0' }}">
@@ -1247,6 +1263,25 @@
                 </div>
                 <svg class="sheet-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </a>
+
+            {{-- Opsi 3b: Cetak Identitas (Stiker Kepemilikan) - khusus Pondok --}}
+            @if(empty($scopedFormal))
+            <a href="#" id="sheetActionIdentitas" target="_blank" class="sheet-action-item btn-print-identitas" title="Cetak Identitas (Stiker Kepemilikan)">
+                <div class="sheet-action-icon" style="background: rgba(22, 163, 74, 0.12); color: #16a34a;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                        <circle cx="9" cy="10" r="2"></circle>
+                        <path d="M15 8h2"></path>
+                        <path d="M15 12h2"></path>
+                        <path d="M7 16c.5-1.5 1.7-2 2-2s1.5.5 2 2"></path>
+                    </svg>
+                </div>
+                <div class="sheet-action-text">
+                    <span class="sheet-action-title">Cetak Identitas</span>
+                </div>
+                <svg class="sheet-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </a>
+            @endif
 
             {{-- Opsi 4: Pairing Kartu RFID --}}
             <button type="button" id="sheetActionRfid" class="sheet-action-item btn-rfid-pair" title="Pairing Kartu RFID">
@@ -1509,6 +1544,7 @@ document.addEventListener('DOMContentLoaded', function () {
             viewUrl: card.getAttribute('data-view-url'),
             editUrl: card.getAttribute('data-edit-url'),
             cetakUrl: card.getAttribute('data-cetak-url'),
+            identitasUrl: card.getAttribute('data-identitas-url'),
             deleteUrl: card.getAttribute('data-delete-url'),
             canEdit: card.getAttribute('data-can-edit') === '1',
             canDelete: card.getAttribute('data-can-delete') === '1'
@@ -1547,6 +1583,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (btnView) btnView.href = currentCardData.viewUrl || '#';
         if (btnPrint) btnPrint.href = currentCardData.cetakUrl || '#';
+        var btnIdentitas = document.getElementById('sheetActionIdentitas');
+        if (btnIdentitas) {
+            btnIdentitas.href = currentCardData.identitasUrl || '#';
+            btnIdentitas.style.display = currentCardData.identitasUrl ? 'flex' : 'none';
+        }
         if (btnEdit) {
             btnEdit.href = currentCardData.editUrl || '#';
             btnEdit.style.display = currentCardData.canEdit ? 'flex' : 'none';

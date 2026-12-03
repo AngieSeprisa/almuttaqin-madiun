@@ -323,6 +323,34 @@ class Lembaga extends Model
     }
 
     /**
+     * Data header Stiker Identitas Santri khusus Pondok (logo, nama, alamat, telepon sesuai lembaga Pondok).
+     * Nama dipecah menjadi baris atas (mis. "PONDOK PESANTREN") dan baris bawah besar (mis. "AL MUTTAQIN").
+     */
+    public static function identitasStikerData(): array
+    {
+        $kop = static::kopForJenjang('Reguler');
+
+        $raw = strtoupper(trim(preg_replace('/\s+/', ' ', (string) ($kop['nama'] ?? ''))));
+        $atas = 'PONDOK PESANTREN';
+        $bawah = $raw !== '' ? $raw : 'AL MUTTAQIN';
+
+        if (preg_match('/^(?:YAYASAN\s+)?(?:PONDOK PESANTREN|PONPES)\s+(.+)$/', $raw, $m)) {
+            $bawah = trim($m[1]);
+        } elseif (count($kop['nama_lines'] ?? []) >= 2) {
+            $atas = trim((string) $kop['nama_lines'][0]);
+            $bawah = trim(implode(' ', array_slice($kop['nama_lines'], 1)));
+        }
+
+        return [
+            'logo_url' => $kop['logo_url'],
+            'atas'     => $atas,
+            'bawah'    => $bawah,
+            'alamat'   => strtoupper(trim((string) ($kop['alamat'] ?? ''))),
+            'telepon'  => trim((string) ($kop['telepon'] ?? '')),
+        ];
+    }
+
+    /**
      * Format nama lembaga pada KOP surat menjadi 1-2 baris proporsional.
      */
     protected static function formatKopNamaLines(string $rawNama): array
