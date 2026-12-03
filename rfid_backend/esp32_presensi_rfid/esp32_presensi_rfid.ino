@@ -1,30 +1,22 @@
 /*
  * =====================================================================
- * FIRMWARE ESP32 PRESENSI RFID MULTI-LOKASI & ANTI-IDLE-HANG (v3.2)
+ * FIRMWARE ESP32 PRESENSI RFID MULTI-LOKASI & ANTI-IDLE-HANG (v3.3)
  * Yayasan Pondok Pesantren Al Muttaqin Kota Madiun
  * =====================================================================
- * Perbaikan Kritis v3.2 (Fix Kartu Tidak Terbaca di v3.1 + Update OTA WiFi):
- * 1. FIX BUG FATAL RST_PIN FLOATING PADA MFRC522::PCD_Init():
- *    - Di library MFRC522.cpp, PCD_Init() mengubah RST_PIN menjadi INPUT untuk
- *      mengecek apakah pin bernilai LOW. Pada v3.1, RST_PIN sempat didorong HIGH
- *      sebelum PCD_Init(), sehingga PCD_Init() melewati blok hard-reset dan
- *      meninggalkan GPIO 4 (RST) sebagai INPUT mengambang (floating) -> chip RC522
- *      masuk mode PowerDown/Reset walau LED merah menyala & WiFi normal!
- *    - Di v3.2, setiap inisialisasi/reset menarik RST_PIN LOW tepat sebelum
- *      PCD_Init() lalu MENGUNCI ULANG RST_PIN & SS_PIN sebagai OUTPUT HIGH
- *      secara eksplisit sesudahnya.
- * 2. FIX FALSE-POSITIVE RESET LOOP PADA CHIP CLONE RC522 & SPI CORE 3.x:
- *    - Tidak lagi mengecek raw `ModeReg != 0x3D` (bit reserved berbeda di chip
- *      clone FM17522/RC522) dan tidak lagi memanggil `SPI.end()`/`SPI.begin()`
- *      berulang yang berisiko memutus periman SPI di ESP32 Core 3.x.
- *    - Menggunakan baseline register hasil boot agar hanya memicu reset jika
- *      antena RF benar-benar mati, chip masuk PowerDown, atau SPI mati (0x00/0xFF).
- * 3. DUKUNGAN UPDATE FIRMWARE LEWAT WIFI (ArduinoOTA):
- *    - Setelah flash v3.2 sekali ini, update firmware berikutnya cukup lewat WiFi
- *      (Arduino IDE -> Tools -> Port -> Network Ports) TANPA cabut/colok USB lagi!
- * 4. Mempertahankan seluruh keunggulan v3.0 & v3.1:
- *    - Zero-Wait Continuous Tap, TCP_NODELAY, non-blocking buzzer, anti-zombie
- *      MQTT/WiFi + auto-reboot 60s offline, & preventive RC522 refresh 3 menit.
+ * Perbaikan Kritis v3.3 (Fix Loop Reconnect MQTT / Underflow millis()):
+ * 1. FIX BUG FATAL UNDERFLOW `(unsigned long)(nowMs - lastMqttInboundMs)`:
+ *    - Di v3.1 & v3.2, `nowMs = millis()` diambil di awal `loop()` SEBELUM
+ *      `mqttClient.loop()` dan `reconnectMQTT()` yang memperbarui `lastMqttInboundMs = millis()`.
+ *    - Akibatnya `nowMs < lastMqttInboundMs` -> pengurangan unsigned underflow ke
+ *      4.294.967.295 ms (>= 180.000 ms), sehingga ESP32 terus-menerus disconnect &
+ *      reconnect MQTT 3-4x/detik lalu `return;` SEBELUM sempat membaca kartu RFID!
+ *    - Di v3.3, `nowMs = millis()` diambil SETELAH `mqttClient.loop()` / `reconnectMQTT()`
+ *      dan seluruh pengecekan timer memakai helper aman `hasElapsed()` (signed delta),
+ *      sehingga kebal underflow sekaligus kebal rollover 49 hari.
+ * 2. Mempertahankan seluruh perbaikan v3.2:
+ *    - Fix RST_PIN anti-floating pada `MFRC522::PCD_Init()`, baseline health check
+ *      adaptif (NXP & clone), ArduinoOTA update lewat WiFi, Zero-Wait Continuous Tap,
+ *      TCP_NODELAY, non-blocking buzzer, & preventive RC522 refresh 3 menit.
  *
  * Pin Hardware:
  * - RC522 SDA(SS): GPIO 5  | SCK: GPIO 18 | MOSI: GPIO 23 | MISO: GPIO 19 | RST: GPIO 4
@@ -204,6 +196,11 @@ void safeWdtReset() {
     if (wdtInitialized) {
         esp_task_wdt_reset();
     }
+}
+
+// Helper delta waktu aman: kebal rollover 49 hari DAN kebal underflow jika sinceMs baru diperbarui!
+inline bool hasElapsed(unsigned long nowMs, unsigned long sinceMs, unsigned long durationMs) {
+    return (long)(nowMs - sinceMs) >= (long)durationMs;
 }
 
 // ================= HELPER NORMALISASI DEVICE ID ================
@@ -471,7 +468,7 @@ bool publishHeartbeat(const char* eventName) {
     doc["device_id"]    = activeDeviceId;
     doc["ip"]           = WiFi.localIP().toString();
     doc["event"]        = eventName;
-    doc["fw"]           = "3.2";
+    doc["fw"]           = "3.3";
     doc["uptime_s"]     = (unsigned long)(millis() / 1000UL);
     doc["rfid_recover"] = rfidRecoveryCount;
     doc["rfid_ver"]     = verStr;
@@ -581,7 +578,7 @@ void checkOfflineRebootGuard() {
         offlineSinceMs = nowMs;
         return;
     }
-    if ((unsigned long)(nowMs - offlineSinceMs) >= MAX_OFFLINE_BEFORE_REBOOT) {
+    if (hasElapsed(nowMs, offlineSinceMs, MAX_OFFLINE_BEFORE_REBOOT)) {
         Serial.println("[RECOVERY] Offline > 60 detik. Me-restart ESP32 otomatis...");
         printCenter("RESTART ALAT...", 0, true);
         printCenter("PULIHKAN SINYAL", 1, true);
@@ -653,7 +650,7 @@ bool reconnectMQTT(bool initialBoot = false) {
         }
 
         // Tampilkan indikator menyambung di LCD bila putus > 5 detik agar tidak menipu operator
-        if (!initialBoot && (unsigned long)(millis() - offlineSinceMs) >= 5000UL) {
+        if (!initialBoot && hasElapsed(millis(), offlineSinceMs, 5000UL)) {
             printCenter("MENYAMBUNG", 0);
             printCenter("KE SERVER...", 1);
         }
@@ -736,7 +733,7 @@ void setup() {
     mqttBrokerClientId = normalizedDeviceId + "-" + hwSerial.substring(hwSerial.length() - 6);
 
     Serial.println("=========================================");
-    Serial.println("FIRMWARE         : ESP32 PRESENSI v3.2 (Anti-Idle-Hang + OTA)");
+    Serial.println("FIRMWARE         : ESP32 PRESENSI v3.3 (Anti-Idle-Hang + OTA)");
     Serial.println("DEVICE ID SISTEM : " + activeDeviceId);
     Serial.println("DEVICE ID NORM   : " + normalizedDeviceId);
     Serial.println("MQTT CLIENT ID   : " + mqttBrokerClientId);
@@ -803,15 +800,13 @@ void setup() {
     reconnectMQTT(true);
 
     lastMqttInboundMs = millis();
-    Serial.println("Sistem Siap! Mode Fast Continuous Tap, Anti-Idle-Hang & OTA v3.2 Aktif.");
+    Serial.println("Sistem Siap! Mode Fast Continuous Tap, Anti-Idle-Hang & OTA v3.3 Aktif.");
 }
 
 // ================= LOOP UTAMA ==================================
 void loop() {
     safeWdtReset();
     updateBuzzer();
-
-    unsigned long nowMs = millis();
 
     // Jaga koneksi WiFi & MQTT tetap prima (dengan proteksi auto-restart bila offline > 60 detik)
     if (WiFi.status() != WL_CONNECTED) {
@@ -833,14 +828,17 @@ void loop() {
     }
     mqttClient.loop();
 
+    // PENTING: Ambil nowMs SETELAH connectWiFi/reconnectMQTT/mqttClient.loop() agar tidak pernah < lastMqttInboundMs!
+    unsigned long nowMs = millis();
+
     // Deteksi Koneksi MQTT "Zombie" (Half-Open TCP setelah idle lama di router):
     // Daemon VPS mengirim keepalive sesi tiap 30s & membalas heartbeat; jika > 3 menit nol pesan masuk -> putus paksa!
-    if ((unsigned long)(nowMs - lastMqttInboundMs) >= MQTT_INBOUND_STALE_MS) {
+    if (hasElapsed(nowMs, lastMqttInboundMs, MQTT_INBOUND_STALE_MS)) {
         Serial.println("[MQTT] Tidak ada paket masuk > 3 menit (kemungkinan zombie TCP). Reconnect paksa...");
-        lastMqttInboundMs = nowMs;
         mqttClient.disconnect();
         espClient.stop();
         reconnectMQTT(false);
+        lastMqttInboundMs = millis();
         return;
     }
 
@@ -861,11 +859,11 @@ void loop() {
         }
 
         showingResult = true;
-        lcdResetAtMs = nowMs + RESULT_DISPLAY_MS;
+        lcdResetAtMs = millis() + RESULT_DISPLAY_MS;
     }
 
     // 2. Tampilkan layar "MEMPROSES..." HANYA jika server belum membalas > 450ms
-    if (waitingResponse && !processingHintShown && (unsigned long)(nowMs - tapSentAtMs) >= PROCESSING_HINT_DELAY_MS) {
+    if (waitingResponse && !processingHintShown && hasElapsed(nowMs, tapSentAtMs, PROCESSING_HINT_DELAY_MS)) {
         processingHintShown = true;
         printCenter("MEMPROSES...", 0);
         printCenter("MOHON TUNGGU", 1);
@@ -883,14 +881,14 @@ void loop() {
     }
 
     // 4. Timeout Proteksi Tap (2,5 detik)
-    if (waitingResponse && (unsigned long)(nowMs - tapSentAtMs) >= RESPONSE_TIMEOUT_MS) {
+    if (waitingResponse && hasElapsed(nowMs, tapSentAtMs, RESPONSE_TIMEOUT_MS)) {
         waitingResponse = false;
         processingHintShown = false;
         beepWarningAsync();
         printCenter("SERVER TIMEOUT", 0);
         printCenter("COBA LAGI", 1);
         showingResult = true;
-        lcdResetAtMs = nowMs + 1500;
+        lcdResetAtMs = millis() + 1500;
     }
 
     // 5. Kembalikan LCD ke standby bila durasi tampilan hasil sudah habis & tidak ada tap baru
@@ -902,27 +900,29 @@ void loop() {
     //    - Setiap 15 detik bila belum ada sesi aktif (agar cepat pulih otomatis)
     //    - Setiap 45 detik bila sesi sudah aktif (menjaga NAT router & MQTT selalu hidup)
     unsigned long hbInterval = hasActiveSesi ? 45000UL : 15000UL;
-    if ((unsigned long)(nowMs - lastHeartbeatMs) >= hbInterval) {
+    if (hasElapsed(nowMs, lastHeartbeatMs, hbInterval)) {
         lastHeartbeatMs = nowMs;
         publishHeartbeat(hasActiveSesi ? "ping" : "sync_sesi");
     }
 
     // 7. Pemeliharaan Kesehatan Modul RFID RC522 saat Idle:
-    //    a) Deep check 5 register kritis setiap 10 detik
-    //    b) Preventive soft re-init setiap 3 menit tanpa tap (mencegah hang PLL/AFE RC522!)
+    //    a) Deep check register kritis setiap 10 detik
+    //    b) Preventive refresh setiap 3 menit tanpa tap (mencegah hang PLL/AFE RC522!)
     //    c) Proteksi heap / auto-reboot terjadwal 24 jam saat benar-benar idle
     if (!waitingResponse && !showingResult) {
-        if ((unsigned long)(nowMs - lastRfidCheckMs) >= RFID_HEALTH_CHECK_MS) {
+        if (hasElapsed(nowMs, lastRfidCheckMs, RFID_HEALTH_CHECK_MS)) {
             lastRfidCheckMs = nowMs;
             checkAndRecoverRC522();
+            nowMs = millis();
         }
 
-        if ((unsigned long)(nowMs - lastRfidReinitMs) >= RFID_PREVENTIVE_REINIT_MS &&
-            (lastTapAtMs == 0 || (unsigned long)(nowMs - lastTapAtMs) >= 10000UL)) {
+        if (hasElapsed(nowMs, lastRfidReinitMs, RFID_PREVENTIVE_REINIT_MS) &&
+            (lastTapAtMs == 0 || hasElapsed(nowMs, lastTapAtMs, 10000UL))) {
             softRefreshRC522();
+            nowMs = millis();
         }
 
-        bool longIdle = (lastTapAtMs == 0 || (unsigned long)(nowMs - lastTapAtMs) >= 60000UL);
+        bool longIdle = (lastTapAtMs == 0 || hasElapsed(nowMs, lastTapAtMs, 60000UL));
         if (longIdle && !buzzerActive) {
             if (ESP.getFreeHeap() < MIN_FREE_HEAP_BYTES) {
                 Serial.println("[HEALTH] Free heap rendah saat idle. Restart bersih...");
@@ -937,7 +937,7 @@ void loop() {
 
     // 8. DETEKSI TAP KARTU RFID SECARA KONTINU (Polling teratur tiap 40ms -> 25 scan/detik)
     //    Catatan: `showingResult` sengaja TIDAK memblokir pembacaan kartu!
-    if ((unsigned long)(nowMs - lastRfidPollMs) < RFID_POLL_INTERVAL_MS) {
+    if (!hasElapsed(nowMs, lastRfidPollMs, RFID_POLL_INTERVAL_MS)) {
         delay(1); // Beri jeda 1ms agar FreeRTOS & task WiFi tidak starved
         return;
     }
@@ -971,13 +971,15 @@ void loop() {
     rfid.PICC_HaltA();
     rfid.PCD_StopCrypto1();
 
+    nowMs = millis();
+
     // Proteksi Anti-Double-Tap KHUSUS UNTUK KARTU YANG SAMA (kartu siswa lain tetap langsung masuk!)
-    if (uidHex == lastTappedUid && (unsigned long)(nowMs - lastTapAtMs) < SAME_CARD_COOLDOWN_MS) {
+    if (uidHex == lastTappedUid && !hasElapsed(nowMs, lastTapAtMs, SAME_CARD_COOLDOWN_MS)) {
         return;
     }
 
     // Jika tap kartu lain masih in-flight < 200ms, tunggu sekejap agar tidak tabrakan
-    if (waitingResponse && (unsigned long)(nowMs - tapSentAtMs) < PREEMPT_INFLIGHT_MS) {
+    if (waitingResponse && !hasElapsed(nowMs, tapSentAtMs, PREEMPT_INFLIGHT_MS)) {
         return;
     }
 
