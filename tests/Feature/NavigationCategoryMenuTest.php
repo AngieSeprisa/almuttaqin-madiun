@@ -51,13 +51,19 @@ class NavigationCategoryMenuTest extends TestCase
         $response->assertSee('data-beranda-cat="pengaturan"', false);
         $response->assertDontSee('page-header');
 
-        // 3. Mobile Bottom Navigation Bar (Opsi A): 5 tab + brand mini di topbar
+        // 3. Mobile Bottom Navigation Bar (Floating Curved Notch Dock — Beranda di Tengah)
         $response->assertSee('id="mobileBottomNav"', false);
-        $response->assertSee('data-mbn-key="beranda"', false);
-        $response->assertSee('data-mbn-key="sekolah"', false);
-        $response->assertSee('data-mbn-key="pondok"', false);
-        $response->assertSee('data-mbn-key="presensi"', false);
-        $response->assertSee('data-mbn-key="lainnya"', false);
+        $response->assertSee('class="mbn-dock"', false);
+        $response->assertSee('class="mbn-dock-notch"', false);
+        $response->assertSee('class="mbn-center-slot"', false);
+        $response->assertSee('class="mbn-center-fab"', false);
+        $response->assertSeeInOrder([
+            'data-mbn-key="sekolah"',
+            'data-mbn-key="pondok"',
+            'data-mbn-key="beranda"',
+            'data-mbn-key="presensi"',
+            'data-mbn-key="lainnya"',
+        ], false);
         $response->assertSee('mobile-topbar-brand');
 
         // 4. Shared Category Modal / Bottom Sheet memuat panel 5 kategori + panel Lainnya + switcher lembaga mobile
@@ -128,16 +134,19 @@ class NavigationCategoryMenuTest extends TestCase
         $response->assertDontSee('navGroupPerizinan');
         $response->assertDontSee('navGroupPelanggaran');
 
-        // 4 kategori tersisa tampil simetris (data-cat-count="4") + 4 tab mobile
+        // 4 kategori tersisa tampil simetris (data-cat-count="4") + Beranda tetap di tengah bottom bar (Kesiswaan, Sekolah | Beranda | Rekap, Lainnya)
         $response->assertSee('data-cat-count="4"', false);
         $response->assertSee('data-beranda-cat="utama"', false);
         $response->assertSee('data-beranda-cat="sekolah"', false);
         $response->assertSee('data-beranda-cat="presensi"', false);
         $response->assertSee('data-beranda-cat="pengaturan"', false);
-        $response->assertSee('data-mbn-key="beranda"', false);
-        $response->assertSee('data-mbn-key="sekolah"', false);
-        $response->assertSee('data-mbn-key="presensi"', false);
-        $response->assertSee('data-mbn-key="lainnya"', false);
+        $response->assertSeeInOrder([
+            'data-mbn-key="utama"',
+            'data-mbn-key="sekolah"',
+            'data-mbn-key="beranda"',
+            'data-mbn-key="presensi"',
+            'data-mbn-key="lainnya"',
+        ], false);
     }
 
     public function test_admin_pondok_melihat_kategori_pondok_dan_pengaturan_pondok(): void

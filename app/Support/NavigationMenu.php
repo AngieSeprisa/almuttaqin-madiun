@@ -752,30 +752,48 @@ class NavigationMenu
             }
         }
 
-        // Bangun 5 Tab Mobile Bottom Navigation (Opsi A):
-        // Beranda | Sekolah | Pondok | Rekap | Lainnya
+        // Bangun Tab Mobile Bottom Navigation (Opsi A — Notched Dock, Beranda di Tengah):
+        // 2 Kiri (Sekolah, Pondok / Kesiswaan) | [Beranda di Tengah] | 2 Kanan (Rekap, Lainnya)
         $isBerandaActive = request()->routeIs('beranda*') || request()->is('/');
         $hasMultiLembaga = $authUser && $authUser->accessibleLembagas()->count() > 1;
         $hasUtamaGroups = !empty($categoriesByKey['utama']['groups'] ?? []);
         $hasPengaturanGroups = !empty($categoriesByKey['pengaturan']['groups'] ?? []);
-        $lainnyaActive = !empty($categoriesByKey['utama']['group_active'])
-            || !empty($categoriesByKey['pengaturan']['group_active']);
+        $hasPondok = isset($categoriesByKey['pondok']);
+        $showKesiswaanTab = !$hasPondok && $hasUtamaGroups && ($hasPengaturanGroups || $hasMultiLembaga);
+
+        $lainnyaActive = $showKesiswaanTab
+            ? !empty($categoriesByKey['pengaturan']['group_active'])
+            : (!empty($categoriesByKey['utama']['group_active']) || !empty($categoriesByKey['pengaturan']['group_active']));
         $lainnyaBadge = (int) ($categoriesByKey['pengaturan']['badge_count'] ?? 0);
 
-        $mobileTabs = [
-            [
-                'key' => 'beranda',
-                'label' => 'Beranda',
-                'type' => 'link',
-                'url' => route('beranda'),
-                'icon' => 'tab_beranda',
-                'is_active' => $isBerandaActive,
-                'badge' => 0,
-            ],
+        $centerTab = [
+            'key' => 'beranda',
+            'label' => 'Beranda',
+            'type' => 'link',
+            'url' => route('beranda'),
+            'icon' => 'tab_beranda',
+            'is_active' => $isBerandaActive,
+            'is_center' => true,
+            'badge' => 0,
         ];
 
+        $leftTabs = [];
+        $rightTabs = [];
+
+        if ($showKesiswaanTab) {
+            $leftTabs[] = [
+                'key' => 'utama',
+                'label' => 'Kesiswaan',
+                'type' => 'sheet',
+                'sheet' => 'utama',
+                'icon' => 'cat_utama',
+                'is_active' => (bool) ($categoriesByKey['utama']['group_active'] ?? false),
+                'badge' => (int) ($categoriesByKey['utama']['badge_count'] ?? 0),
+            ];
+        }
+
         if (isset($categoriesByKey['sekolah'])) {
-            $mobileTabs[] = [
+            $leftTabs[] = [
                 'key' => 'sekolah',
                 'label' => 'Sekolah',
                 'type' => 'sheet',
@@ -786,8 +804,8 @@ class NavigationMenu
             ];
         }
 
-        if (isset($categoriesByKey['pondok'])) {
-            $mobileTabs[] = [
+        if ($hasPondok) {
+            $leftTabs[] = [
                 'key' => 'pondok',
                 'label' => 'Pondok',
                 'type' => 'sheet',
@@ -799,7 +817,7 @@ class NavigationMenu
         }
 
         if (isset($categoriesByKey['presensi'])) {
-            $mobileTabs[] = [
+            $rightTabs[] = [
                 'key' => 'presensi',
                 'label' => 'Rekap',
                 'type' => 'sheet',
@@ -811,7 +829,7 @@ class NavigationMenu
         }
 
         if ($hasUtamaGroups || $hasPengaturanGroups || $hasMultiLembaga) {
-            $mobileTabs[] = [
+            $rightTabs[] = [
                 'key' => 'lainnya',
                 'label' => 'Lainnya',
                 'type' => 'sheet',
@@ -822,11 +840,25 @@ class NavigationMenu
             ];
         }
 
+        // Seimbangkan jika salah satu sisi kosong agar tombol Beranda tetap proporsional di tengah
+        if (empty($leftTabs) && count($rightTabs) >= 2) {
+            $leftTabs[] = array_shift($rightTabs);
+        } elseif (empty($rightTabs) && count($leftTabs) >= 2) {
+            $rightTabs[] = array_pop($leftTabs);
+        }
+
+        $mobileTabs = array_merge($leftTabs, [$centerTab], $rightTabs);
+
         return [
             'categories' => $categories,
             'categories_by_key' => $categoriesByKey,
             'launcher_categories' => $launcherCategories,
             'mobile_tabs' => $mobileTabs,
+            'mobile_nav' => [
+                'left' => $leftTabs,
+                'center' => $centerTab,
+                'right' => $rightTabs,
+            ],
             'pending_guru_count' => $pendingGuruCount,
         ];
     }
@@ -837,7 +869,9 @@ class NavigationMenu
     public static function iconSvg(string $name): string
     {
         return match ($name) {
-            'beranda', 'tab_beranda' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>',
+            'beranda' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>',
+
+            'tab_beranda' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5"></path><path d="M9.5 21v-5.5a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5V21"></path></svg>',
 
             'data_warga', 'cat_utama' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>',
 
@@ -869,7 +903,7 @@ class NavigationMenu
 
             'pengguna' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a5 5 0 1 0 5 5 5 5 0 0 0-5-5zm0 8a3 3 0 1 1 3-3 3 3 0 0 1-3 3z"></path><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="19" cy="11" r="2"></circle><path d="M22 20v-1a3 3 0 0 0-2-2.8"></path></svg>',
 
-            'tab_lainnya' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="12" cy="19" r="1.5"></circle><circle cx="5" cy="5" r="1.5"></circle><circle cx="5" cy="12" r="1.5"></circle><circle cx="5" cy="19" r="1.5"></circle><circle cx="19" cy="5" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle><circle cx="19" cy="19" r="1.5"></circle></svg>',
+            'tab_lainnya' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="4"></rect><circle cx="8" cy="12" r="1" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"></circle><circle cx="16" cy="12" r="1" fill="currentColor" stroke="none"></circle></svg>',
 
             default => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle></svg>',
         };

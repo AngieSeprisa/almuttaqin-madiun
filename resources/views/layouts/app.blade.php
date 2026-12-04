@@ -25,6 +25,7 @@
     $navCategories = $navMenu['categories'];
     $navCategoriesByKey = $navMenu['categories_by_key'];
     $navMobileTabs = $navMenu['mobile_tabs'];
+    $navMobileDock = $navMenu['mobile_nav'];
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -356,41 +357,75 @@
     </div>
 
     {{-- =====================================================================
-         MOBILE BOTTOM NAVIGATION BAR (Opsi A — Mobile Only <= 768px)
-         5 Tab: Beranda | Sekolah | Pondok | Rekap | Lainnya
+         MOBILE BOTTOM NAVIGATION BAR (Floating Curved Notch Dock — Mobile Only <= 768px)
+         Beranda menonjol di tengah dengan lekukan lembut: Kiri | [Beranda] | Kanan
          ===================================================================== --}}
     @if(!empty($navMobileTabs))
     <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navigasi Utama Mobile">
-        @foreach($navMobileTabs as $tab)
-            @if($tab['type'] === 'link')
-                <a href="{{ $tab['url'] }}"
-                   class="mbn-item {{ !empty($tab['is_active']) ? 'is-active' : '' }}"
-                   data-mbn-key="{{ $tab['key'] }}">
-                    <span class="mbn-icon-wrap">
-                        {!! \App\Support\NavigationMenu::iconSvg($tab['icon']) !!}
-                        @if(!empty($tab['badge']))
-                            <span class="mbn-badge">{{ $tab['badge'] > 9 ? '9+' : $tab['badge'] }}</span>
-                        @endif
+        <div class="mbn-dock">
+            {{-- Latar Melayang dengan Lekukan Kurva Sempurna di Tengah --}}
+            <div class="mbn-dock-bg" aria-hidden="true">
+                <div class="mbn-dock-wing mbn-dock-wing-left"></div>
+                <svg class="mbn-dock-notch" viewBox="0 0 116 66" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+                    <path d="M0 0 H12 C24 0 26 6 31 18 C36 30 46 37 58 37 C70 37 80 30 85 18 C90 6 92 0 104 0 H116 V66 H0 Z" fill="currentColor"/>
+                </svg>
+                <div class="mbn-dock-wing mbn-dock-wing-right"></div>
+            </div>
+
+            {{-- Slot Tab Kiri --}}
+            <div class="mbn-side mbn-side-left">
+                @foreach($navMobileDock['left'] as $tab)
+                    <button type="button"
+                            class="mbn-item js-open-nav-sheet {{ !empty($tab['is_active']) ? 'is-active' : '' }}"
+                            data-mbn-key="{{ $tab['key'] }}"
+                            data-nav-sheet="{{ $tab['sheet'] }}"
+                            aria-controls="navCategorySheet"
+                            aria-expanded="false">
+                        <span class="mbn-icon-wrap">
+                            {!! \App\Support\NavigationMenu::iconSvg($tab['icon']) !!}
+                            @if(!empty($tab['badge']))
+                                <span class="mbn-badge">{{ $tab['badge'] > 9 ? '9+' : $tab['badge'] }}</span>
+                            @endif
+                        </span>
+                        <span class="mbn-label">{{ $tab['label'] }}</span>
+                    </button>
+                @endforeach
+            </div>
+
+            {{-- Slot Tengah: Tombol Lingkaran Melayang "Beranda" --}}
+            @php $centerTab = $navMobileDock['center']; @endphp
+            <div class="mbn-center-slot">
+                <a href="{{ $centerTab['url'] }}"
+                   class="mbn-item mbn-item-center {{ !empty($centerTab['is_active']) ? 'is-active' : '' }}"
+                   data-mbn-key="{{ $centerTab['key'] }}"
+                   aria-label="{{ $centerTab['label'] }}">
+                    <span class="mbn-center-fab">
+                        {!! \App\Support\NavigationMenu::iconSvg($centerTab['icon']) !!}
                     </span>
-                    <span class="mbn-label">{{ $tab['label'] }}</span>
+                    <span class="mbn-label mbn-label-center">{{ $centerTab['label'] }}</span>
                 </a>
-            @else
-                <button type="button"
-                        class="mbn-item js-open-nav-sheet {{ !empty($tab['is_active']) ? 'is-active' : '' }}"
-                        data-mbn-key="{{ $tab['key'] }}"
-                        data-nav-sheet="{{ $tab['sheet'] }}"
-                        aria-controls="navCategorySheet"
-                        aria-expanded="false">
-                    <span class="mbn-icon-wrap">
-                        {!! \App\Support\NavigationMenu::iconSvg($tab['icon']) !!}
-                        @if(!empty($tab['badge']))
-                            <span class="mbn-badge">{{ $tab['badge'] > 9 ? '9+' : $tab['badge'] }}</span>
-                        @endif
-                    </span>
-                    <span class="mbn-label">{{ $tab['label'] }}</span>
-                </button>
-            @endif
-        @endforeach
+            </div>
+
+            {{-- Slot Tab Kanan --}}
+            <div class="mbn-side mbn-side-right">
+                @foreach($navMobileDock['right'] as $tab)
+                    <button type="button"
+                            class="mbn-item js-open-nav-sheet {{ !empty($tab['is_active']) ? 'is-active' : '' }}"
+                            data-mbn-key="{{ $tab['key'] }}"
+                            data-nav-sheet="{{ $tab['sheet'] }}"
+                            aria-controls="navCategorySheet"
+                            aria-expanded="false">
+                        <span class="mbn-icon-wrap">
+                            {!! \App\Support\NavigationMenu::iconSvg($tab['icon']) !!}
+                            @if(!empty($tab['badge']))
+                                <span class="mbn-badge">{{ $tab['badge'] > 9 ? '9+' : $tab['badge'] }}</span>
+                            @endif
+                        </span>
+                        <span class="mbn-label">{{ $tab['label'] }}</span>
+                    </button>
+                @endforeach
+            </div>
+        </div>
     </nav>
     @endif
 

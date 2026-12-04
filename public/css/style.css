@@ -10630,9 +10630,9 @@ html.dark-mode .mnav-room-chip.is-active {
     width: 162px;
   }
 
-  /* Ruang aman bagian bawah konten agar tidak tertutup Bottom Navigation Bar */
+  /* Ruang aman bagian bawah konten agar tidak tertutup Floating Notched Dock */
   .app-content {
-    padding: 14px 14px calc(86px + env(safe-area-inset-bottom, 0px)) 14px !important;
+    padding: 14px 14px calc(108px + env(safe-area-inset-bottom, 0px)) 14px !important;
   }
 
   /* 5 Ikon Kategori di Beranda bergaya Flutter App Launcher */
@@ -10709,43 +10709,120 @@ html.dark-mode .mnav-room-chip.is-active {
     line-height: 1.25;
   }
 
-  /* Bottom Navigation Bar Opsi A */
+  /* Floating Curved Notch Bottom Navigation Bar (Beranda di Tengah) */
   .mobile-bottom-nav {
     display: flex;
-    align-items: stretch;
-    justify-content: space-around;
+    justify-content: center;
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 950;
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(18px) saturate(180%);
-    -webkit-backdrop-filter: blur(18px) saturate(180%);
-    border-top: 1px solid rgba(226, 232, 240, 0.92);
-    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.06);
-    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) 6px;
+    padding: 0 12px calc(10px + env(safe-area-inset-bottom, 0px)) 12px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    pointer-events: none;
   }
 
-  html.dark-mode .mobile-bottom-nav {
-    background: rgba(18, 25, 38, 0.94);
-    border-top-color: rgba(51, 65, 85, 0.85);
-    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
+  .mbn-dock {
+    --mbn-surface: #FFFFFF;
+    position: relative;
+    width: 100%;
+    max-width: 460px;
+    height: 66px;
+    display: flex;
+    align-items: stretch;
+    pointer-events: auto;
+  }
+
+  html.dark-mode .mbn-dock {
+    --mbn-surface: #162032;
+  }
+
+  .mbn-dock-bg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: stretch;
+    pointer-events: none;
+    z-index: 0;
+    filter: drop-shadow(0 12px 28px rgba(15, 23, 42, 0.11))
+            drop-shadow(0 2px 6px rgba(15, 23, 42, 0.05));
+  }
+
+  html.dark-mode .mbn-dock-bg {
+    filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.58))
+            drop-shadow(0 0 1px rgba(148, 163, 184, 0.28));
+  }
+
+  .mbn-dock-wing {
+    flex: 1 1 0;
+    height: 66px;
+    background: var(--mbn-surface);
+  }
+
+  .mbn-dock-wing-left {
+    border-radius: 20px 0 0 28px;
+  }
+
+  .mbn-dock-wing-right {
+    border-radius: 0 20px 28px 0;
+  }
+
+  .mbn-dock-notch {
+    width: 116px;
+    height: 66px;
+    flex: 0 0 116px;
+    display: block;
+    color: var(--mbn-surface);
+    margin: 0 -1px;
+  }
+
+  .mbn-side {
+    position: relative;
+    z-index: 2;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-evenly;
+  }
+
+  .mbn-side-left {
+    padding-left: 6px;
+    padding-right: 2px;
+  }
+
+  .mbn-side-right {
+    padding-left: 2px;
+    padding-right: 6px;
+  }
+
+  .mbn-center-slot {
+    position: relative;
+    z-index: 3;
+    width: 116px;
+    flex: 0 0 116px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
   }
 
   .mbn-item {
+    position: relative;
     flex: 1 1 0;
     min-width: 0;
+    height: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    min-height: 50px;
-    padding: 3px 2px;
+    gap: 4px;
+    padding: 6px 2px 9px 2px;
     border: none;
     background: transparent;
-    color: #64748B;
+    color: #7A91A8;
     text-decoration: none;
     font-family: inherit;
     cursor: pointer;
@@ -10759,22 +10836,22 @@ html.dark-mode .mnav-room-chip.is-active {
 
   .mbn-icon-wrap {
     position: relative;
-    width: 46px;
-    height: 28px;
-    border-radius: 999px;
+    width: 30px;
+    height: 26px;
+    border-radius: 10px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: background-color 0.18s ease, transform 0.15s ease;
+    transition: transform 0.16s ease, background-color 0.16s ease;
   }
 
   .mbn-icon-wrap svg {
-    width: 20px;
-    height: 20px;
+    width: 21px;
+    height: 21px;
   }
 
   .mbn-item:active .mbn-icon-wrap {
-    transform: scale(0.92);
+    transform: scale(0.9);
   }
 
   .mbn-label {
@@ -10785,16 +10862,30 @@ html.dark-mode .mnav-room-chip.is-active {
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 100%;
+    letter-spacing: -0.01em;
   }
 
-  .mbn-item.is-active,
-  .mbn-item.is-sheet-open {
-    color: var(--electric-blue);
+  .mbn-item:not(.mbn-item-center).is-active,
+  .mbn-item:not(.mbn-item-center).is-sheet-open {
+    color: #2563EB;
   }
 
-  .mbn-item.is-active .mbn-icon-wrap,
-  .mbn-item.is-sheet-open .mbn-icon-wrap {
-    background: var(--electric-blue-light);
+  .mbn-item:not(.mbn-item-center).is-active .mbn-icon-wrap,
+  .mbn-item:not(.mbn-item-center).is-sheet-open .mbn-icon-wrap {
+    transform: translateY(-1px);
+  }
+
+  .mbn-item:not(.mbn-item-center).is-active::after,
+  .mbn-item:not(.mbn-item-center).is-sheet-open::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #2563EB;
   }
 
   .mbn-item.is-active .mbn-label,
@@ -10802,20 +10893,77 @@ html.dark-mode .mnav-room-chip.is-active {
     font-weight: 700;
   }
 
-  html.dark-mode .mbn-item.is-active,
-  html.dark-mode .mbn-item.is-sheet-open {
+  html.dark-mode .mbn-item:not(.mbn-item-center).is-active,
+  html.dark-mode .mbn-item:not(.mbn-item-center).is-sheet-open {
     color: #60A5FA;
   }
 
-  html.dark-mode .mbn-item.is-active .mbn-icon-wrap,
-  html.dark-mode .mbn-item.is-sheet-open .mbn-icon-wrap {
-    background: rgba(59, 130, 246, 0.18);
+  html.dark-mode .mbn-item:not(.mbn-item-center).is-active::after,
+  html.dark-mode .mbn-item:not(.mbn-item-center).is-sheet-open::after {
+    background: #60A5FA;
+  }
+
+  /* Tombol Lingkaran Menonjol di Tengah (Beranda) */
+  .mbn-item-center {
+    justify-content: flex-end;
+    padding: 0 0 9px 0;
+    color: #7A91A8;
+  }
+
+  .mbn-center-fab {
+    position: absolute;
+    top: -22px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: linear-gradient(140deg, #2563EB 0%, #4F46E5 100%);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 24px rgba(59, 73, 223, 0.38),
+                0 4px 10px rgba(37, 99, 235, 0.24);
+    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+  }
+
+  .mbn-center-fab svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .mbn-item-center:active .mbn-center-fab {
+    transform: translateX(-50%) scale(0.92);
+  }
+
+  .mbn-item-center.is-active {
+    color: #2563EB;
+  }
+
+  .mbn-item-center.is-active .mbn-center-fab {
+    box-shadow: 0 12px 28px rgba(59, 73, 223, 0.48),
+                0 0 0 3px rgba(79, 70, 229, 0.15);
+  }
+
+  html.dark-mode .mbn-item-center.is-active {
+    color: #60A5FA;
+  }
+
+  html.dark-mode .mbn-center-fab {
+    background: linear-gradient(140deg, #3B82F6 0%, #6366F1 100%);
+    box-shadow: 0 10px 26px rgba(59, 130, 246, 0.45),
+                0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+
+  .mbn-label-center {
+    margin-top: auto;
   }
 
   .mbn-badge {
     position: absolute;
-    top: -1px;
-    right: 6px;
+    top: -3px;
+    right: -4px;
     min-width: 15px;
     height: 15px;
     padding: 0 4px;
@@ -10828,11 +10976,7 @@ html.dark-mode .mnav-room-chip.is-active {
     align-items: center;
     justify-content: center;
     line-height: 1;
-    border: 1.5px solid #FFFFFF;
-  }
-
-  html.dark-mode .mbn-badge {
-    border-color: #121926;
+    border: 1.5px solid var(--mbn-surface, #FFFFFF);
   }
 
   /* Category Sheet menjadi Flutter Bottom Sheet di Mobile */
@@ -10912,19 +11056,19 @@ html.dark-mode .mnav-room-chip.is-active {
     transform: scale(0.985);
   }
 
-  /* Posisikan sticky action bar Data Warga tepat di atas Mobile Bottom Nav */
+  /* Posisikan sticky action bar Data Warga tepat di atas Floating Notched Dock */
   .fl-dw-bottom-bar {
-    bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
     z-index: 940 !important;
     padding: 8px 14px !important;
   }
 
   .dw-page-shell.has-mobile-bottom-bar {
-    padding-bottom: 136px !important;
+    padding-bottom: 162px !important;
   }
 }
 
-/* Layar HP sangat kecil (<= 380px): rapikan topbar agar tidak padat */
+/* Layar HP sangat kecil (<= 380px): rapikan topbar & notched dock agar tetap lega */
 @media (max-width: 380px) {
   .mobile-topbar-brand {
     max-width: 128px;
@@ -10940,6 +11084,27 @@ html.dark-mode .mnav-room-chip.is-active {
 
   .topbar-search-input:focus {
     width: 140px;
+  }
+
+  .mobile-bottom-nav {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .mbn-dock-notch,
+  .mbn-center-slot {
+    width: 102px;
+    flex-basis: 102px;
+  }
+
+  .mbn-center-fab {
+    width: 48px;
+    height: 48px;
+    top: -20px;
+  }
+
+  .mbn-label {
+    font-size: 9.8px;
   }
 }
 
