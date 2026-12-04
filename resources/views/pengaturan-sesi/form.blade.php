@@ -1123,7 +1123,7 @@ a.btn.btn-secondary:hover {
 /* FLUTTER MATERIAL 3 MOBILE OPTIMIZATION (<= 768px) */
 @media (max-width: 768px) {
     .sesi-form-page-container {
-        padding-bottom: 96px;
+        padding-bottom: 16px;
     }
     .sesi-form-sections-grid {
         gap: 14px;
@@ -1178,20 +1178,14 @@ a.btn.btn-secondary:hover {
         border-radius: 10px;
         padding: 7px 11px;
     }
+    /* Tampil sebagai kartu aksi utuh di bawah form agar tidak tertutup Floating Bottom Nav */
     .sesi-bottom-actions-card {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 950;
-        border-radius: 0;
-        border: none;
-        border-top: 1px solid #e2e8f0;
-        background: rgba(255, 255, 255, 0.96);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
-        box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);
+        position: static;
+        border-radius: 16px;
+        border: 1px solid var(--card-border, #E2E8F0);
+        background: var(--card-bg, #FFFFFF);
+        padding: 12px;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
         display: grid;
         grid-template-columns: 1fr 1.6fr;
         gap: 10px;
@@ -1200,13 +1194,13 @@ a.btn.btn-secondary:hover {
     .sesi-btn-submit {
         width: 100%;
         min-height: 44px;
-        border-radius: 14px;
+        border-radius: 12px;
         padding: 10px 14px;
         font-size: 13.5px;
         font-weight: 700;
     }
     .sesi-btn-submit {
-        box-shadow: 0 6px 16px rgba(0, 82, 255, 0.28);
+        box-shadow: 0 6px 16px rgba(0, 82, 255, 0.25);
     }
 }
 </style>

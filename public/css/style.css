@@ -11056,15 +11056,38 @@ html.dark-mode .mnav-room-chip.is-active {
     transform: scale(0.985);
   }
 
-  /* Posisikan sticky action bar Data Warga tepat di atas Floating Notched Dock */
-  .fl-dw-bottom-bar {
-    bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  /* Posisikan seluruh sticky action bar mobile di atas puncak Floating Notched Dock (98px + gap) */
+  .fl-dw-bottom-bar,
+  .ps-mobile-bottom-bar,
+  .fl-mobile-bottom-bar,
+  .fl-soal-bottom-bar {
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(106px + env(safe-area-inset-bottom, 0px)) !important;
+    max-width: 460px !important;
+    margin: 0 auto !important;
     z-index: 940 !important;
-    padding: 8px 14px !important;
+    border-radius: 16px !important;
+    border: 1px solid var(--border-light, #E2E8F0) !important;
+    padding: 8px 10px !important;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+  }
+
+  html.dark-mode .fl-dw-bottom-bar,
+  html.dark-mode .ps-mobile-bottom-bar,
+  html.dark-mode .fl-mobile-bottom-bar,
+  html.dark-mode .fl-soal-bottom-bar {
+    background: rgba(22, 32, 50, 0.96) !important;
+    border-color: rgba(51, 65, 85, 0.9) !important;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45) !important;
+  }
+
+  .app-content:has(.fl-dw-bottom-bar, .ps-mobile-bottom-bar, .fl-mobile-bottom-bar, .fl-soal-bottom-bar) {
+    padding-bottom: calc(178px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   .dw-page-shell.has-mobile-bottom-bar {
-    padding-bottom: 162px !important;
+    padding-bottom: 24px !important;
   }
 }
 
