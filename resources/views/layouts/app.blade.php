@@ -7,7 +7,24 @@
     $brandTitle = $currentLembaga ? $currentLembaga->brand_title : 'PONDOK PESANTREN AL MUTTAQIN';
     $brandAlt = $brandTitle;
 
+    $mobileBrandShort = 'Al-Muttaqin';
+    if ($currentLembaga) {
+        $rawShort = trim((string) ($currentLembaga->singkatan ?: ($currentLembaga->nama_singkat ?? '')));
+        if ($rawShort !== '') {
+            $mobileBrandShort = stripos($rawShort, 'muttaqin') === false && mb_strlen($rawShort) <= 10
+                ? $rawShort . ' Al-Muttaqin'
+                : $rawShort;
+        } else {
+            $mobileBrandShort = $brandTitle;
+        }
+    }
+
     $isBeranda = request()->routeIs('beranda*') || request()->is('beranda*') || request()->routeIs('dashboard*') || request()->is('dashboard*') || request()->is('/');
+
+    $navMenu = \App\Support\NavigationMenu::forCurrentRequest($authUser);
+    $navCategories = $navMenu['categories'];
+    $navCategoriesByKey = $navMenu['categories_by_key'];
+    $navMobileTabs = $navMenu['mobile_tabs'];
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -103,762 +120,52 @@
             </div>
             @endif
 
-            <nav class="sidebar-nav">
-                <div class="sidebar-section-label">Menu</div>
-
-                <a href="{{ route('beranda') }}" class="nav-item {{ request()->routeIs('beranda') ? 'active' : '' }}" title="Beranda">
-                    <span class="nav-item-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
-                            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
-                            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
-                            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
-                        </svg>
-                    </span>
-                    <span class="nav-item-text">Beranda</span>
-                </a>
-
-                @php
-                    $canSiswaWarga  = !$authUser || $authUser->canDo('siswa', 'view');
-                    $canGuruWarga   = !$authUser || $authUser->canDo('guru_warga', 'view');
-                    $canLulusWarga  = !$authUser || $authUser->canDo('lulus_warga', 'view');
-                    $canMutasiWarga = !$authUser || $authUser->canDo('mutasi_warga', 'view');
-                    $showDataWargaGroup = $canSiswaWarga || $canGuruWarga || $canLulusWarga || $canMutasiWarga;
-                    $isDataWargaActive = request()->routeIs('siswa*') || request()->routeIs('data-warga.*');
-                @endphp
-                @if($showDataWargaGroup)
-                <div class="nav-group {{ $isDataWargaActive ? 'open' : '' }}" id="navGroupDataWarga">
-                    <button type="button" class="nav-item nav-item-has-sub {{ $isDataWargaActive ? 'active' : '' }}" id="toggleDataWarga" title="Data Warga">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                                <circle cx="9" cy="7" r="4"></circle>
-                                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Data Warga</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-
-                    <div class="sidebar-subnav">
-                        @if($canSiswaWarga)
-                        <a href="{{ route('siswa') }}"
-                           class="subnav-item {{ request()->routeIs('siswa*') ? 'active' : '' }}" title="Siswa">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Siswa</span>
-                        </a>
-                        @endif
-                        @if($canGuruWarga)
-                        <a href="{{ route('data-warga.guru') }}"
-                           class="subnav-item {{ request()->routeIs('data-warga.guru*') ? 'active' : '' }}" title="Guru">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Guru</span>
-                        </a>
-                        @endif
-                        @if($canLulusWarga)
-                        <a href="{{ route('data-warga.lulus') }}"
-                           class="subnav-item {{ request()->routeIs('data-warga.lulus*') ? 'active' : '' }}" title="Lulus">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Lulus</span>
-                        </a>
-                        @endif
-                        @if($canMutasiWarga)
-                        <a href="{{ route('data-warga.mutasi') }}"
-                           class="subnav-item {{ request()->routeIs('data-warga.mutasi*') ? 'active' : '' }}" title="Mutasi">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Mutasi</span>
-                        </a>
-                        @endif
+            <nav class="sidebar-nav" aria-label="Menu Utama Sidebar">
+                @foreach($navCategories as $catIndex => $category)
+                    <div class="sidebar-section-label {{ $catIndex > 0 ? 'sidebar-section-divider' : '' }}" data-category-key="{{ $category['key'] }}">
+                        {{ $category['label'] }}
                     </div>
-                </div>
-                @endif
 
-                @if(!$authUser || $authUser->canDo('nfc', 'view'))
-                <a href="{{ route('nfc.index') }}" class="nav-item {{ request()->routeIs('nfc.*') ? 'active' : '' }}" title="Input NFC">
-                    <span class="nav-item-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-                            <line x1="2" y1="10" x2="22" y2="10"></line>
-                        </svg>
-                    </span>
-                    <span class="nav-item-text">Input NFC</span>
-                </a>
-                @endif
+                    @foreach($category['direct_items'] as $directItem)
+                        <a href="{{ $directItem['url'] }}" class="nav-item {{ !empty($directItem['is_active']) ? 'active' : '' }}" title="{{ $directItem['label'] }}">
+                            <span class="nav-item-icon">
+                                {!! \App\Support\NavigationMenu::iconSvg($directItem['icon']) !!}
+                            </span>
+                            <span class="nav-item-text">{{ $directItem['label'] }}</span>
+                        </a>
+                    @endforeach
 
-                {{-- Menu Sekolah --}}
-                @php
-                    $canSekolahJurnal      = !$authUser || $authUser->canDo('sekolah_jurnal', 'view');
-                    $canSekolahRekapJurnal = !$authUser || $authUser->canDo('sekolah_rekap_jurnal', 'view');
-                    $canEkskul             = !$authUser || $authUser->canDo('ekskul', 'view');
-                    $canJadwalPelajaran    = !$authUser || $authUser->canDo('jadwal_pelajaran', 'view');
-                    $canJadwalSaya         = !$authUser || $authUser->canDo('jadwal_saya', 'view');
-                    $showSekolahGroup      = $canSekolahJurnal || $canSekolahRekapJurnal || $canEkskul || $canJadwalPelajaran || $canJadwalSaya;
-                    $isSekolahActive       = request()->routeIs('sekolah.jurnal*') || request()->routeIs('sekolah.rekap-jurnal*') || request()->routeIs('jadwal-pelajaran.*') || request()->routeIs('sekolah.ekskul.*');
-                @endphp
-                @if($showSekolahGroup)
-                <div class="nav-group {{ $isSekolahActive ? 'open' : '' }}" id="navGroupSekolah">
-                    <button type="button" class="nav-item nav-item-has-sub {{ $isSekolahActive ? 'active' : '' }}" id="toggleSekolah" title="Sekolah">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
-                                <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Sekolah</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="sidebar-subnav">
-                        @if($canSekolahJurnal)
-                        <a href="{{ route('sekolah.jurnal') }}" class="subnav-item {{ request()->routeIs('sekolah.jurnal*') ? 'active' : '' }}" title="Jurnal">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Jurnal</span>
-                        </a>
-                        @endif
-                        @if($canSekolahRekapJurnal)
-                        <a href="{{ route('sekolah.rekap-jurnal') }}" class="subnav-item {{ request()->routeIs('sekolah.rekap-jurnal*') ? 'active' : '' }}" title="Rekap Jurnal">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Rekap Jurnal</span>
-                        </a>
-                        @endif
-                        @if($canEkskul)
-                        <a href="{{ route('sekolah.ekskul.index') }}" class="subnav-item {{ request()->routeIs('sekolah.ekskul.*') ? 'active' : '' }}" title="Ekstrakurikuler">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Ekstrakurikuler</span>
-                        </a>
-                        @endif
-                        @if($canJadwalPelajaran)
-                        <a href="{{ route('jadwal-pelajaran.index') }}" class="subnav-item {{ request()->routeIs('jadwal-pelajaran.index') || request()->routeIs('jadwal-pelajaran.cetak') ? 'active' : '' }}" title="Jadwal Pelajaran">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Jadwal Pelajaran</span>
-                        </a>
-                        @endif
-                        @if($canJadwalSaya)
-                        <a href="{{ route('jadwal-pelajaran.saya') }}" class="subnav-item {{ request()->routeIs('jadwal-pelajaran.saya*') ? 'active' : '' }}" title="Jadwal Mengajar Saya">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Jadwal Mengajar Saya</span>
-                        </a>
-                        @endif
-                    </div>
-                </div>
-                @endif
+                    @foreach($category['groups'] as $group)
+                        <div class="nav-group {{ !empty($group['is_active']) ? 'open' : '' }}" id="{{ $group['id'] }}">
+                            <button type="button" class="nav-item nav-item-has-sub {{ !empty($group['is_active']) ? 'active' : '' }}" id="{{ $group['toggle_id'] }}" title="{!! str_replace('"', '&quot;', $group['label']) !!}">
+                                <span class="nav-item-icon">
+                                    {!! \App\Support\NavigationMenu::iconSvg($group['icon']) !!}
+                                </span>
+                                <span class="nav-item-text">{{ $group['label'] }}</span>
+                                <span class="nav-item-arrow">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                </span>
+                            </button>
 
-                {{-- Menu Ujian --}}
-                @php
-                    $canUjianSoal        = !$authUser || $authUser->canDo('ujian_soal', 'view');
-                    $canUjianLjk         = !$authUser || $authUser->canDo('ujian_ljk', 'view');
-                    $canUjianSesi        = !$authUser || $authUser->canDo('ujian_sesi', 'view');
-                    $canUjianBeritaAcara = !$authUser || $authUser->canDo('ujian_berita_acara', 'view');
-                    $canUjianKoreksi     = !$authUser || $authUser->canDo('ujian_koreksi', 'view');
-                    $canUjianNilai       = !$authUser || $authUser->canDo('ujian_nilai', 'view');
-                    $showUjianGroup      = $canUjianSoal || $canUjianLjk || $canUjianSesi || $canUjianBeritaAcara || $canUjianKoreksi || $canUjianNilai || (!$authUser || $authUser->canDo('ujian', 'view'));
-                    $isUjianActive       = request()->routeIs('ujian.*');
-                @endphp
-                @if($showUjianGroup)
-                <div class="nav-group {{ $isUjianActive ? 'open' : '' }}" id="navGroupUjian">
-                    <button type="button" class="nav-item nav-item-has-sub {{ $isUjianActive ? 'active' : '' }}" id="toggleUjian" title="Ujian">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                <polyline points="14 2 14 8 20 8"></polyline>
-                                <line x1="16" y1="13" x2="8" y2="13"></line>
-                                <line x1="16" y1="17" x2="8" y2="17"></line>
-                                <polyline points="10 9 9 9 8 9"></polyline>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Ujian</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="sidebar-subnav">
-                        @if($canUjianSoal)
-                        <a href="{{ route('ujian.soal') }}" class="subnav-item {{ request()->routeIs('ujian.soal*') || request()->routeIs('ujian.index*') || request()->routeIs('ujian.create*') || request()->routeIs('ujian.edit*') || request()->routeIs('ujian.kunci*') || request()->routeIs('ujian.butir-soal*') || request()->routeIs('ujian.pengaturan*') ? 'active' : '' }}" title="Soal Ujian">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Soal Ujian</span>
-                        </a>
-                        @endif
-                        @if($canUjianLjk)
-                        <a href="{{ route('ujian.ljk') }}" class="subnav-item {{ request()->routeIs('ujian.ljk*') ? 'active' : '' }}" title="LJK">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">LJK</span>
-                        </a>
-                        @endif
-                        @if($canUjianSesi)
-                        <a href="{{ route('ujian.sesi') }}" class="subnav-item {{ request()->routeIs('ujian.sesi*') || request()->routeIs('ujian.proyektor*') ? 'active' : '' }}" title="Sesi Ujian">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Sesi Ujian</span>
-                        </a>
-                        @endif
-                        @if($canUjianBeritaAcara)
-                        <a href="{{ route('ujian.berita-acara') }}" class="subnav-item {{ request()->routeIs('ujian.berita-acara*') || request()->routeIs('ujian.daftar-hadir*') || request()->routeIs('ujian.cetak-daftar-hadir*') || request()->routeIs('ujian.cetak-berita-acara*') ? 'active' : '' }}" title="Daftar Hadir & Berita Acara">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Daftar Hadir &amp; Berita Acara</span>
-                        </a>
-                        @endif
-                        @if($canUjianKoreksi)
-                        <a href="{{ route('ujian.koreksi') }}" class="subnav-item {{ request()->routeIs('ujian.koreksi*') || request()->routeIs('ujian.upload-scan*') ? 'active' : '' }}" title="Koreksi Ujian">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Koreksi Ujian</span>
-                        </a>
-                        @endif
-                        @if($canUjianNilai)
-                        <a href="{{ route('ujian.nilai') }}" class="subnav-item {{ request()->routeIs('ujian.nilai*') || request()->routeIs('ujian.hasil*') ? 'active' : '' }}" title="Nilai Ujian">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Nilai Ujian</span>
-                        </a>
-                        @endif
-                    </div>
-                </div>
-                @endif
-
-                {{-- Menu Pondok --}}
-                @php
-                    $canMateriPondok    = !$authUser || $authUser->canDo('materi_pondok', 'view');
-                    $canTargetPengajian = !$authUser || $authUser->canDo('target_pengajian', 'view');
-                    $canJurnalMengaji   = !$authUser || $authUser->canDo('jurnal_mengaji', 'view');
-                    $canCapaianMateri   = !$authUser || $authUser->canDo('capaian_materi', 'view');
-                    $showPondokGroup    = $canMateriPondok || $canTargetPengajian || $canJurnalMengaji || $canCapaianMateri;
-                    $isPondokMenuActive = request()->routeIs('pondok.materi.*') || request()->routeIs('pondok.target.*') || request()->routeIs('pondok.jurnal.*') || request()->routeIs('pondok.rekap-jurnal*') || request()->routeIs('pondok.capaian.*');
-                @endphp
-                @if($showPondokGroup)
-                <div class="nav-group {{ $isPondokMenuActive ? 'open' : '' }}" id="navGroupPondok">
-                    <button type="button" class="nav-item nav-item-has-sub {{ $isPondokMenuActive ? 'active' : '' }}" id="togglePondok" title="Pondok">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-                                <path d="M12 7v6"></path>
-                                <path d="M9 10h6"></path>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Pondok</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="sidebar-subnav">
-                        @if($canMateriPondok)
-                        <a href="{{ route('pondok.materi.index') }}" class="subnav-item {{ request()->routeIs('pondok.materi.*') ? 'active' : '' }}" title="Daftar Materi">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Daftar Materi</span>
-                        </a>
-                        @endif
-                        @if($canTargetPengajian)
-                        <a href="{{ route('pondok.target.index') }}" class="subnav-item {{ request()->routeIs('pondok.target.*') ? 'active' : '' }}" title="Target Pengajian">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Target Pengajian</span>
-                        </a>
-                        @endif
-                        @if($canJurnalMengaji)
-                        <a href="{{ route('pondok.jurnal.index') }}" class="subnav-item {{ request()->routeIs('pondok.jurnal.*') ? 'active' : '' }}" title="Jurnal Mengaji">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Jurnal Mengaji</span>
-                        </a>
-                        @endif
-                        @if($canCapaianMateri)
-                        <a href="{{ route('pondok.capaian.index') }}" class="subnav-item {{ request()->routeIs('pondok.capaian.*') ? 'active' : '' }}" title="Capaian Materi">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Capaian Materi</span>
-                        </a>
-                        @endif
-                    </div>
-                </div>
-                @endif
-
-                {{-- Menu Perpustakaan --}}
-                @php
-                    $canDaftarBuku = !$authUser || $authUser->canDo('daftar_buku', 'view');
-                    $canPinjamBuku = !$authUser || $authUser->canDo('pinjam_buku', 'view');
-                    $showPerpustakaanGroup = $canDaftarBuku || $canPinjamBuku;
-                    $isPerpustakaanActive = request()->routeIs('perpustakaan.*');
-                @endphp
-                @if($showPerpustakaanGroup)
-                <div class="nav-group {{ $isPerpustakaanActive ? 'open' : '' }}" id="navGroupPerpustakaan">
-                    <button type="button" class="nav-item nav-item-has-sub {{ $isPerpustakaanActive ? 'active' : '' }}" id="togglePerpustakaan" title="Perpustakaan">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
-                                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Perpustakaan</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="sidebar-subnav">
-                        @if($canDaftarBuku)
-                        <a href="{{ route('perpustakaan.buku.index') }}" class="subnav-item {{ request()->routeIs('perpustakaan.buku.*') ? 'active' : '' }}" title="Daftar Buku">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Daftar Buku</span>
-                        </a>
-                        @endif
-                        @if($canPinjamBuku)
-                        <a href="{{ route('perpustakaan.pinjam.index') }}" class="subnav-item {{ request()->routeIs('perpustakaan.pinjam.*') ? 'active' : '' }}" title="Pinjam Buku">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Pinjam Buku</span>
-                        </a>
-                        @endif
-                    </div>
-                </div>
-                @endif
-
-                {{-- Menu Perizinan --}}
-                @php
-                    $canIzinSambang = !$authUser || $authUser->canDo('perizinan_sambang', 'view');
-                    $canIzinSakit   = !$authUser || $authUser->canDo('perizinan_sakit', 'view');
-                    $canIzinHaid    = !$authUser || $authUser->canDo('perizinan_haid', 'view');
-                    $showPerizinanGroup = $canIzinSambang || $canIzinSakit || $canIzinHaid;
-                @endphp
-                @if($showPerizinanGroup)
-                <div class="nav-group {{ request()->routeIs('perizinan.*') ? 'open' : '' }}" id="navGroupPerizinan">
-                    <button type="button" class="nav-item nav-item-has-sub {{ request()->routeIs('perizinan.*') ? 'active' : '' }}" id="togglePerizinan" title="Perizinan">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
-                                <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
-                                <path d="M9 14l2 2 4-4"></path>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Perizinan</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="sidebar-subnav">
-                        @if($canIzinSambang)
-                        <a href="{{ route('perizinan.sambang') }}" class="subnav-item {{ request()->routeIs('perizinan.sambang*') ? 'active' : '' }}" title="Sambang">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Sambang</span>
-                        </a>
-                        @endif
-
-                        @if($canIzinSakit)
-                        <a href="{{ route('perizinan.sakit') }}" class="subnav-item {{ request()->routeIs('perizinan.sakit*') ? 'active' : '' }}" title="Sakit">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Sakit</span>
-                        </a>
-                        @endif
-
-                        @if($canIzinHaid)
-                        <a href="{{ route('perizinan.haid') }}" class="subnav-item {{ request()->routeIs('perizinan.haid*') ? 'active' : '' }}" title="Haid">
-                            <span class="subnav-dot" style="background:#ec4899;"></span>
-                            <span class="subnav-text">Haid</span>
-                        </a>
-                        @endif
-                    </div>
-                </div>
-                @endif
-
-                {{-- Menu Pelanggaran --}}
-                @php
-                    $canPelanggaranInput = !$authUser || $authUser->canDo('pelanggaran_input', 'view') || $authUser->canDo('pelanggaran_input', 'create');
-                    $canPelanggaranRekap = !$authUser || $authUser->canDo('pelanggaran_rekap', 'view');
-                    $showPelanggaranGroup = $canPelanggaranInput || $canPelanggaranRekap;
-                    $isPelanggaranActive = request()->routeIs('pelanggaran.*');
-                @endphp
-                @if($showPelanggaranGroup)
-                <div class="nav-group {{ $isPelanggaranActive ? 'open' : '' }}" id="navGroupPelanggaran">
-                    <button type="button" class="nav-item nav-item-has-sub {{ $isPelanggaranActive ? 'active' : '' }}" id="togglePelanggaran" title="Pelanggaran">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                                <line x1="12" y1="9" x2="12" y2="13"></line>
-                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Pelanggaran</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="sidebar-subnav">
-                        @if($canPelanggaranInput)
-                        <a href="{{ route('pelanggaran.input') }}" class="subnav-item {{ request()->routeIs('pelanggaran.input') ? 'active' : '' }}" title="Input Pelanggaran">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Input Pelanggaran</span>
-                        </a>
-                        @endif
-                        @if($canPelanggaranRekap)
-                        <a href="{{ route('pelanggaran.rekap') }}" class="subnav-item {{ request()->routeIs('pelanggaran.rekap') ? 'active' : '' }}" title="Rekap Pelanggaran">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Rekap Pelanggaran</span>
-                        </a>
-                        @endif
-                    </div>
-                </div>
-                @endif
-
-                @if(!$authUser || $authUser->canDo('pendaftaran', 'view'))
-                @php
-                    $isPendaftaranGroupActive = request()->routeIs('pendaftaran.*') || request()->routeIs('penerimaan.*');
-                @endphp
-                <div class="nav-group {{ $isPendaftaranGroupActive ? 'open' : '' }}" id="navGroupPendaftaran">
-                    <button type="button" class="nav-item nav-item-has-sub {{ $isPendaftaranGroupActive ? 'active' : '' }}" id="togglePendaftaran" title="Pendaftaran">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                <polyline points="14 2 14 8 20 8"></polyline>
-                                <line x1="16" y1="13" x2="8" y2="13"></line>
-                                <line x1="16" y1="17" x2="8" y2="17"></line>
-                                <polyline points="10 9 9 9 8 9"></polyline>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Pendaftaran</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="sidebar-subnav">
-                        <a href="{{ route('penerimaan.index') }}" class="subnav-item {{ request()->routeIs('penerimaan.*') ? 'active' : '' }}" title="Link Penerimaan">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Link Penerimaan</span>
-                        </a>
-                        <a href="{{ route('pendaftaran.index') }}" class="subnav-item {{ request()->routeIs('pendaftaran.*') ? 'active' : '' }}" title="Data Pendaftar">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Data Pendaftar</span>
-                        </a>
-                    </div>
-                </div>
-                @endif
-
-                {{-- Menu Rekap --}}
-                @php
-                    $canRekapSholat    = !$authUser || $authUser->canDo('rekap_sholat', 'view');
-                    $canRekapPengajian = !$authUser || $authUser->canDo('rekap_pengajian', 'view');
-                    $canRekapSekolah   = !$authUser || $authUser->canDo('rekap_sekolah', 'view');
-                    $canRekapGuru      = !$authUser || $authUser->canDo('rekap_guru', 'view');
-                    $canRekapEkskul    = !$authUser || $authUser->canDo('rekap_ekskul', 'view');
-                    $showRekapGroup    = $canRekapSholat || $canRekapPengajian || $canRekapSekolah || $canRekapGuru || $canRekapEkskul;
-                @endphp
-                @if($showRekapGroup)
-                <div class="nav-group {{ request()->routeIs('rekap-absensi.*') || request()->routeIs('rekap.sholat.*') || request()->routeIs('rekap.pengajian.*') || request()->routeIs('pondok.rekap-absensi*') || request()->routeIs('rekap.pondok.*') || request()->routeIs('sekolah.rekap-absensi*') ? 'open' : '' }}" id="navGroupRekapAbsensi">
-                    <button type="button" class="nav-item nav-item-has-sub {{ request()->routeIs('rekap-absensi.*') || request()->routeIs('rekap.sholat.*') || request()->routeIs('rekap.pengajian.*') || request()->routeIs('pondok.rekap-absensi*') || request()->routeIs('rekap.pondok.*') || request()->routeIs('sekolah.rekap-absensi*') ? 'active' : '' }}" id="toggleRekapAbsensi" title="Rekap">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                <polyline points="14 2 14 8 20 8"></polyline>
-                                <line x1="16" y1="13" x2="8" y2="13"></line>
-                                <line x1="16" y1="17" x2="8" y2="17"></line>
-                                <polyline points="10 9 9 9 8 9"></polyline>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Rekap</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="sidebar-subnav">
-                        @if($canRekapSholat)
-                        <a href="{{ route('rekap.sholat.index') }}" class="subnav-item {{ request()->routeIs('rekap.sholat.*') ? 'active' : '' }}" title="Sholat">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Sholat</span>
-                        </a>
-                        @endif
-
-                        @if($canRekapPengajian)
-                        <a href="{{ route('rekap.pengajian.index') }}" class="subnav-item {{ request()->routeIs('rekap.pengajian.*') || request()->routeIs('pondok.rekap-absensi*') ? 'active' : '' }}" title="Pengajian">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Pengajian</span>
-                        </a>
-                        @endif
-
-                        @if($canRekapSekolah)
-                        <a href="{{ route('rekap-absensi.sekolah') }}" class="subnav-item {{ request()->routeIs('rekap-absensi.sekolah*') || request()->routeIs('sekolah.rekap-absensi*') ? 'active' : '' }}" title="Sekolah">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Sekolah</span>
-                        </a>
-                        @endif
-
-                        @if($canRekapGuru)
-                        <a href="{{ route('rekap-absensi.guru') }}" class="subnav-item {{ request()->routeIs('rekap-absensi.guru*') ? 'active' : '' }}" title="Rekap Absensi Guru">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Guru</span>
-                        </a>
-                        @endif
-
-                        @if($canRekapEkskul)
-                        <a href="{{ route('rekap-absensi.ekskul') }}" class="subnav-item {{ request()->routeIs('rekap-absensi.ekskul*') ? 'active' : '' }}" title="Ekstrakurikuler">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Ekstrakurikuler</span>
-                        </a>
-                        @endif
-                    </div>
-                </div>
-                @endif
-
-                {{-- Menu Analisis --}}
-                @php
-                    $canAnalisisKetertiban = !$authUser || $authUser->canDo('analisis_ketertiban', 'view');
-                    $showAnalisisGroup     = $canAnalisisKetertiban;
-                    $isAnalisisActive      = request()->routeIs('analisis.*');
-                @endphp
-                @if($showAnalisisGroup)
-                <div class="nav-group {{ $isAnalisisActive ? 'open' : '' }}" id="navGroupAnalisis">
-                    <button type="button" class="nav-item nav-item-has-sub {{ $isAnalisisActive ? 'active' : '' }}" id="toggleAnalisis" title="Analisis">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <line x1="18" y1="20" x2="18" y2="10"></line>
-                                <line x1="12" y1="20" x2="12" y2="4"></line>
-                                <line x1="6" y1="20" x2="6" y2="14"></line>
-                                <path d="M2 20h20"></path>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Analisis</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="sidebar-subnav">
-                        @if($canAnalisisKetertiban)
-                        <a href="{{ route('analisis.ketertiban.index') }}" class="subnav-item {{ request()->routeIs('analisis.ketertiban.*') ? 'active' : '' }}" title="Ketertiban Siswa">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Ketertiban Siswa</span>
-                        </a>
-                        @endif
-                    </div>
-                </div>
-                @endif
-
-                {{-- Menu Data Master --}}
-                @php
-                    $canMasterJam     = !$authUser || $authUser->canDo('master_jam', 'view');
-                    $canMasterLembaga = !$authUser || $authUser->canDo('master_lembaga', 'view');
-                    $canMasterImport  = !$authUser || $authUser->canDo('master_import_siswa', 'view');
-                    $showMasterGroup  = $canMasterJam || $canMasterLembaga || $canMasterImport;
-                @endphp
-                @if($showMasterGroup)
-                <div class="nav-group {{ request()->routeIs('master.*') ? 'open' : '' }}" id="navGroupDataMaster">
-                    <button type="button" class="nav-item nav-item-has-sub {{ request()->routeIs('master.*') ? 'active' : '' }}" id="toggleDataMaster" title="Data Master">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
-                                <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
-                                <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Data Master</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="sidebar-subnav">
-                        @if($canMasterJam)
-                        <a href="{{ route('master.jam-pelajaran.index') }}" class="subnav-item {{ request()->routeIs('master.jam-pelajaran.*') ? 'active' : '' }}" title="Jam Pelajaran">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Jam Pelajaran</span>
-                        </a>
-                        @endif
-
-                        @if($canMasterLembaga)
-                        <a href="{{ route('master.lembaga.index') }}" class="subnav-item {{ request()->routeIs('master.lembaga.*') ? 'active' : '' }}" title="Lembaga">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Lembaga</span>
-                        </a>
-                        @endif
-
-                        @if($canMasterImport)
-                        <a href="{{ route('master.import-siswa.index') }}" class="subnav-item {{ request()->routeIs('master.import-siswa.*') ? 'active' : '' }}" title="Import Siswa">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Import Siswa</span>
-                        </a>
-                        @endif
-                    </div>
-                </div>
-                @endif
-
-                {{-- Menu Pengaturan Sekolah --}}
-                @php
-                    $canPengaturanSesi = !$authUser || $authUser->canDo('pengaturan_sesi', 'view');
-                    $canMonitorRfid    = !$authUser || $authUser->canDo('monitor_rfid', 'view');
-                    $canGuruSekolah    = !$authUser || $authUser->canDo('guru_sekolah', 'view');
-                    $canPlottingMapel  = !$authUser || $authUser->canDo('plotting_mapel', 'view');
-                    $canPlottingKelas  = !$authUser || $authUser->canDo('plotting_kelas', 'view');
-                    $canPlottingEkskul = !$authUser || $authUser->canDo('plotting_ekskul', 'view');
-                    $showPengaturanSekolahGroup = $canPengaturanSesi || $canMonitorRfid || $canGuruSekolah || $canPlottingMapel || $canPlottingKelas || $canPlottingEkskul;
-                @endphp
-                @if($showPengaturanSekolahGroup)
-                <div class="nav-group {{ request()->routeIs('pengaturan-absensi.*') || request()->routeIs('guru-sekolah.*') || request()->routeIs('plotting-mapel.*') || request()->routeIs('plotting-kelas.*') || request()->routeIs('plotting-ekskul.*') || request()->routeIs('pengaturan.*') || request()->routeIs('dashboard-presensi*') ? 'open' : '' }}" id="navGroupPengaturan">
-                    <button type="button" class="nav-item nav-item-has-sub {{ request()->routeIs('pengaturan-absensi.*') || request()->routeIs('guru-sekolah.*') || request()->routeIs('plotting-mapel.*') || request()->routeIs('plotting-kelas.*') || request()->routeIs('plotting-ekskul.*') || request()->routeIs('pengaturan.*') || request()->routeIs('dashboard-presensi*') ? 'active' : '' }}" id="togglePengaturan" title="Pengaturan Sekolah">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <circle cx="12" cy="12" r="3"></circle>
-                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Pengaturan Sekolah</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="sidebar-subnav">
-                        @if($canPengaturanSesi)
-                        <a href="{{ route('pengaturan.sesi') }}" class="subnav-item {{ request()->routeIs('pengaturan.sesi*') ? 'active' : '' }}" title="Sesi Presensi RFID">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Sesi Presensi RFID</span>
-                        </a>
-                        @endif
-
-                        @if($canMonitorRfid)
-                        <a href="{{ route('dashboard-presensi') }}" class="subnav-item {{ request()->routeIs('dashboard-presensi*') ? 'active' : '' }}" title="Monitor Live RFID">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Monitor Live RFID</span>
-                        </a>
-                        @endif
-
-                        @if($canGuruSekolah)
-                        <a href="{{ route('guru-sekolah.index') }}" class="subnav-item {{ request()->routeIs('guru-sekolah*') ? 'active' : '' }}" title="Guru Sekolah" style="position:relative;">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Guru Sekolah</span>
-                            @php
-                                $scopedSidebarFormal = \App\Models\Lembaga::activeScopedFormal($authUser);
-                                $pendingGuruQuery = \App\Models\User::where('mapel_status', 'menunggu');
-                                if ($scopedSidebarFormal) {
-                                    $pendingGuruQuery->forLembagaModel($scopedSidebarFormal);
-                                }
-                                $pendingGuruCount = $pendingGuruQuery->count();
-                            @endphp
-                            @if($pendingGuruCount > 0)
-                            <span style="margin-left:auto; background:#EF4444; color:#ffffff; font-size:10.5px; font-weight:700; padding:1px 6px; border-radius:10px; line-height:1.2;">{{ $pendingGuruCount }}</span>
-                            @endif
-                        </a>
-                        @endif
-
-                        @if($canPlottingMapel)
-                        <a href="{{ route('plotting-mapel.index') }}" class="subnav-item {{ request()->routeIs('plotting-mapel*') ? 'active' : '' }}" title="Plotting Mata Pelajaran">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Plotting Mata Pelajaran</span>
-                        </a>
-                        @endif
-
-                        @if($canPlottingKelas)
-                        <a href="{{ route('plotting-kelas.index') }}" class="subnav-item {{ request()->routeIs('plotting-kelas*') ? 'active' : '' }}" title="Plotting Kelas">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Plotting Kelas</span>
-                        </a>
-                        @endif
-
-                        @if($canPlottingEkskul)
-                        <a href="{{ route('plotting-ekskul.index') }}" class="subnav-item {{ request()->routeIs('plotting-ekskul*') ? 'active' : '' }}" title="Ekstrakurikuler">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Ekstrakurikuler</span>
-                        </a>
-                        @endif
-                    </div>
-                </div>
-                @endif
-
-                {{-- Menu Pengaturan Pondok --}}
-                @php
-                    $canPlottingKamar     = !$authUser || $authUser->canDo('plotting_kamar', 'view');
-                    $canPlottingPengajian = !$authUser || $authUser->canDo('plotting_pengajian', 'view');
-                    $canGuruPondok        = !$authUser || $authUser->canDo('guru_pondok', 'view');
-                    $showPengaturanPondokGroup = $canPlottingKamar || $canPlottingPengajian || $canGuruPondok;
-                    $isPengaturanPondokActive = request()->routeIs('plotting-kamar.*') || request()->routeIs('plotting-pengajian.*') || request()->routeIs('guru-pondok.*');
-                @endphp
-                @if($showPengaturanPondokGroup)
-                <div class="nav-group {{ $isPengaturanPondokActive ? 'open' : '' }}" id="navGroupPengaturanPondok">
-                    <button type="button" class="nav-item nav-item-has-sub {{ $isPengaturanPondokActive ? 'active' : '' }}" id="togglePengaturanPondok" title="Pengaturan Pondok">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-                                <polyline points="9 22 9 12 15 12 15 22"></polyline>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Pengaturan Pondok</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="sidebar-subnav">
-                        @if($canPlottingKamar)
-                        <a href="{{ route('plotting-kamar.index') }}" class="subnav-item {{ request()->routeIs('plotting-kamar*') ? 'active' : '' }}" title="Plotting Kamar">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Plotting Kamar</span>
-                        </a>
-                        @endif
-
-                        @if($canPlottingPengajian)
-                        <a href="{{ route('plotting-pengajian.index') }}" class="subnav-item {{ request()->routeIs('plotting-pengajian*') ? 'active' : '' }}" title="Plotting Pengajian">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Plotting Pengajian</span>
-                        </a>
-                        @endif
-
-                        @if($canGuruPondok)
-                        <a href="{{ route('guru-pondok.index') }}" class="subnav-item {{ request()->routeIs('guru-pondok*') ? 'active' : '' }}" title="Plotting Guru Pondok">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Plotting Guru Pondok</span>
-                        </a>
-                        @endif
-                    </div>
-                </div>
-                @endif
-
-                @if(!$authUser || $authUser->canDo('pengguna', 'view'))
-                @php
-                    $isPenggunaGroupActive = request()->routeIs('pengguna.*') || request()->routeIs('template-akses.*');
-                @endphp
-                <div class="nav-group {{ $isPenggunaGroupActive ? 'open' : '' }}" id="navGroupPengguna">
-                    <button type="button" class="nav-item nav-item-has-sub {{ $isPenggunaGroupActive ? 'active' : '' }}" id="togglePengguna" title="Pengguna & Akses">
-                        <span class="nav-item-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M12 2a5 5 0 1 0 5 5 5 5 0 0 0-5-5zm0 8a3 3 0 1 1 3-3 3 3 0 0 1-3 3z"></path>
-                                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
-                                <circle cx="19" cy="11" r="2"></circle>
-                                <path d="M22 20v-1a3 3 0 0 0-2-2.8"></path>
-                            </svg>
-                        </span>
-                        <span class="nav-item-text">Pengguna & Akses</span>
-                        <span class="nav-item-arrow">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="6 9 12 15 18 9"></polyline>
-                            </svg>
-                        </span>
-                    </button>
-                    <div class="sidebar-subnav">
-                        <a href="{{ route('pengguna.index') }}" class="subnav-item {{ request()->routeIs('pengguna.*') ? 'active' : '' }}" title="Daftar Pengguna">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Daftar Pengguna</span>
-                        </a>
-                        <a href="{{ route('template-akses.index') }}" class="subnav-item {{ request()->routeIs('template-akses.*') ? 'active' : '' }}" title="Template Hak Akses">
-                            <span class="subnav-dot"></span>
-                            <span class="subnav-text">Template Hak Akses</span>
-                        </a>
-                    </div>
-                </div>
-                @endif
+                            <div class="sidebar-subnav">
+                                @foreach($group['items'] as $subItem)
+                                    <a href="{{ $subItem['url'] }}"
+                                       class="subnav-item {{ !empty($subItem['is_active']) ? 'active' : '' }}"
+                                       title="{{ $subItem['title'] ?? $subItem['label'] }}"
+                                       @if(!empty($subItem['badge'])) style="position:relative;" @endif>
+                                        <span class="subnav-dot" @if(!empty($subItem['dot_color'])) style="background:{{ $subItem['dot_color'] }};" @endif></span>
+                                        <span class="subnav-text">{{ $subItem['label'] }}</span>
+                                        @if(!empty($subItem['badge']))
+                                            <span style="margin-left:auto; background:#EF4444; color:#ffffff; font-size:10.5px; font-weight:700; padding:1px 6px; border-radius:10px; line-height:1.2;">{{ $subItem['badge'] }}</span>
+                                        @endif
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endforeach
+                @endforeach
             </nav>
         </aside>
 
@@ -866,7 +173,7 @@
         <div class="main-wrapper">
             <header class="app-header">
                 <div class="header-left">
-                    <!-- Clean Hamburger Button (Minimalist like Image 2) -->
+                    <!-- Clean Hamburger Button (Hidden on mobile where Bottom Nav is used) -->
                     <button type="button" class="topbar-toggle-btn js-sidebar-toggle" aria-label="Buka/Tutup Menu" title="Buka/Tutup Menu">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -874,6 +181,12 @@
                             <line x1="3" y1="18" x2="21" y2="18"></line>
                         </svg>
                     </button>
+
+                    <!-- Mobile Topbar Brand (Tampil di Mobile <= 768px menggantikan tombol hamburger) -->
+                    <a href="{{ route('beranda') }}" class="mobile-topbar-brand" title="{{ $brandAlt }}">
+                        <img src="{{ $brandLogo }}" alt="Logo {{ $brandAlt }}" class="mobile-topbar-logo">
+                        <span class="mobile-topbar-title">{{ $mobileBrandShort }}</span>
+                    </a>
                 </div>
 
                 <div class="header-right">
@@ -1039,6 +352,204 @@
 
                 @yield('content')
             </main>
+        </div>
+    </div>
+
+    {{-- =====================================================================
+         MOBILE BOTTOM NAVIGATION BAR (Opsi A — Mobile Only <= 768px)
+         5 Tab: Beranda | Sekolah | Pondok | Rekap | Lainnya
+         ===================================================================== --}}
+    @if(!empty($navMobileTabs))
+    <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navigasi Utama Mobile">
+        @foreach($navMobileTabs as $tab)
+            @if($tab['type'] === 'link')
+                <a href="{{ $tab['url'] }}"
+                   class="mbn-item {{ !empty($tab['is_active']) ? 'is-active' : '' }}"
+                   data-mbn-key="{{ $tab['key'] }}">
+                    <span class="mbn-icon-wrap">
+                        {!! \App\Support\NavigationMenu::iconSvg($tab['icon']) !!}
+                        @if(!empty($tab['badge']))
+                            <span class="mbn-badge">{{ $tab['badge'] > 9 ? '9+' : $tab['badge'] }}</span>
+                        @endif
+                    </span>
+                    <span class="mbn-label">{{ $tab['label'] }}</span>
+                </a>
+            @else
+                <button type="button"
+                        class="mbn-item js-open-nav-sheet {{ !empty($tab['is_active']) ? 'is-active' : '' }}"
+                        data-mbn-key="{{ $tab['key'] }}"
+                        data-nav-sheet="{{ $tab['sheet'] }}"
+                        aria-controls="navCategorySheet"
+                        aria-expanded="false">
+                    <span class="mbn-icon-wrap">
+                        {!! \App\Support\NavigationMenu::iconSvg($tab['icon']) !!}
+                        @if(!empty($tab['badge']))
+                            <span class="mbn-badge">{{ $tab['badge'] > 9 ? '9+' : $tab['badge'] }}</span>
+                        @endif
+                    </span>
+                    <span class="mbn-label">{{ $tab['label'] }}</span>
+                </button>
+            @endif
+        @endforeach
+    </nav>
+    @endif
+
+    {{-- =====================================================================
+         SHARED CATEGORY LAUNCHER MODAL (Desktop) / BOTTOM SHEET (Mobile)
+         Dipakai oleh 5 Ikon Kategori di Beranda & Mobile Bottom Bar
+         ===================================================================== --}}
+    <div class="nav-cat-overlay" id="navCategoryOverlay" aria-hidden="true">
+        <div class="nav-cat-sheet" id="navCategorySheet" role="dialog" aria-modal="true" aria-labelledby="navCategorySheetTitle">
+            <div class="nav-cat-handle" aria-hidden="true"><span></span></div>
+
+            <div class="nav-cat-sheet-header">
+                <div class="nav-cat-sheet-head-left">
+                    <div class="nav-cat-sheet-icon" id="navCategorySheetIcon">
+                        {!! \App\Support\NavigationMenu::iconSvg('beranda') !!}
+                    </div>
+                    <div class="nav-cat-sheet-titles">
+                        <h3 class="nav-cat-sheet-title" id="navCategorySheetTitle">Menu</h3>
+                        <p class="nav-cat-sheet-subtitle" id="navCategorySheetSubtitle"></p>
+                    </div>
+                </div>
+                <button type="button" class="nav-cat-close-btn" id="navCategoryCloseBtn" aria-label="Tutup Menu">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="nav-cat-sheet-body">
+                {{-- Panel Per Kategori (dipakai oleh 5 Ikon Beranda + Tab Sekolah/Pondok/Rekap) --}}
+                @foreach($navCategories as $category)
+                    @if(!empty($category['groups']))
+                    <div class="nav-cat-panel"
+                         data-nav-panel="{{ $category['key'] }}"
+                         data-cat-title="{{ $category['label'] }}"
+                         data-cat-subtitle="{{ $category['subtitle'] }}"
+                         data-cat-accent="{{ $category['accent'] }}"
+                         data-cat-soft="{{ $category['accent_soft'] }}"
+                         style="display:none;">
+                        <span class="nav-cat-panel-icon-tpl" style="display:none;">{!! \App\Support\NavigationMenu::iconSvg($category['icon']) !!}</span>
+
+                        @foreach($category['groups'] as $group)
+                            <div class="nav-cat-group-block">
+                                <div class="nav-cat-group-heading">
+                                    <span class="nav-cat-group-icon">{!! \App\Support\NavigationMenu::iconSvg($group['icon']) !!}</span>
+                                    <span>{{ $group['label'] }}</span>
+                                </div>
+                                <div class="nav-cat-items-grid">
+                                    @foreach($group['items'] as $subItem)
+                                        <a href="{{ $subItem['url'] }}" class="nav-cat-item-tile {{ !empty($subItem['is_active']) ? 'is-active' : '' }}">
+                                            <span class="nav-cat-item-dot" @if(!empty($subItem['dot_color'])) style="background:{{ $subItem['dot_color'] }};" @endif></span>
+                                            <span class="nav-cat-item-label">{{ $subItem['label'] }}</span>
+                                            @if(!empty($subItem['badge']))
+                                                <span class="nav-cat-item-badge">{{ $subItem['badge'] }}</span>
+                                            @endif
+                                            <svg class="nav-cat-item-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                <polyline points="9 18 15 12 9 6"></polyline>
+                                            </svg>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    @endif
+                @endforeach
+
+                {{-- Panel Gabungan "Lainnya" (Mobile Bottom Bar Tab 5: Pindah Lembaga + Kesiswaan + Pengaturan) --}}
+                @php
+                    $lainnyaUtama = $navCategoriesByKey['utama'] ?? null;
+                    $lainnyaPengaturan = $navCategoriesByKey['pengaturan'] ?? null;
+                    $showLainnyaPanel = !empty($lainnyaUtama['groups'])
+                        || !empty($lainnyaPengaturan['groups'])
+                        || ($authUser && $currentLembaga && $accessibleLembagas->count() > 1);
+                @endphp
+                @if($showLainnyaPanel)
+                <div class="nav-cat-panel"
+                     data-nav-panel="lainnya"
+                     data-cat-title="Lainnya &amp; Pengaturan"
+                     data-cat-subtitle="Kesiswaan, pengaturan sistem &amp; ruang lembaga"
+                     data-cat-accent="#475569"
+                     data-cat-soft="rgba(71, 85, 105, 0.12)"
+                     style="display:none;">
+                    <span class="nav-cat-panel-icon-tpl" style="display:none;">{!! \App\Support\NavigationMenu::iconSvg('tab_lainnya') !!}</span>
+
+                    @if($authUser && $currentLembaga && $accessibleLembagas->count() > 1)
+                    <div class="mnav-room-switcher" id="mobileRoomSwitcher">
+                        <div class="mnav-room-heading">Ruang Lembaga Aktif</div>
+                        <div class="mnav-room-chips">
+                            @foreach($accessibleLembagas as $lem)
+                                <a href="{{ route('switch-lembaga', ['kode' => $lem->kode]) }}"
+                                   class="mnav-room-chip {{ $currentLembaga->kode === $lem->kode ? 'is-active' : '' }}">
+                                    <span>{{ $lem->brand_title }}</span>
+                                    @if($currentLembaga->kode === $lem->kode)
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                                            <polyline points="20 6 9 17 4 12"></polyline>
+                                        </svg>
+                                    @endif
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+                    @endif
+
+                    @if(!empty($lainnyaUtama['groups']))
+                        <div class="nav-cat-section-divider">Utama &amp; Kesiswaan</div>
+                        @foreach($lainnyaUtama['groups'] as $group)
+                            <div class="nav-cat-group-block">
+                                <div class="nav-cat-group-heading">
+                                    <span class="nav-cat-group-icon">{!! \App\Support\NavigationMenu::iconSvg($group['icon']) !!}</span>
+                                    <span>{{ $group['label'] }}</span>
+                                </div>
+                                <div class="nav-cat-items-grid">
+                                    @foreach($group['items'] as $subItem)
+                                        <a href="{{ $subItem['url'] }}" class="nav-cat-item-tile {{ !empty($subItem['is_active']) ? 'is-active' : '' }}">
+                                            <span class="nav-cat-item-dot" @if(!empty($subItem['dot_color'])) style="background:{{ $subItem['dot_color'] }};" @endif></span>
+                                            <span class="nav-cat-item-label">{{ $subItem['label'] }}</span>
+                                            @if(!empty($subItem['badge']))
+                                                <span class="nav-cat-item-badge">{{ $subItem['badge'] }}</span>
+                                            @endif
+                                            <svg class="nav-cat-item-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                <polyline points="9 18 15 12 9 6"></polyline>
+                                            </svg>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
+                    @endif
+
+                    @if(!empty($lainnyaPengaturan['groups']))
+                        <div class="nav-cat-section-divider">Pengaturan &amp; Sistem</div>
+                        @foreach($lainnyaPengaturan['groups'] as $group)
+                            <div class="nav-cat-group-block">
+                                <div class="nav-cat-group-heading">
+                                    <span class="nav-cat-group-icon">{!! \App\Support\NavigationMenu::iconSvg($group['icon']) !!}</span>
+                                    <span>{{ $group['label'] }}</span>
+                                </div>
+                                <div class="nav-cat-items-grid">
+                                    @foreach($group['items'] as $subItem)
+                                        <a href="{{ $subItem['url'] }}" class="nav-cat-item-tile {{ !empty($subItem['is_active']) ? 'is-active' : '' }}">
+                                            <span class="nav-cat-item-dot" @if(!empty($subItem['dot_color'])) style="background:{{ $subItem['dot_color'] }};" @endif></span>
+                                            <span class="nav-cat-item-label">{{ $subItem['label'] }}</span>
+                                            @if(!empty($subItem['badge']))
+                                                <span class="nav-cat-item-badge">{{ $subItem['badge'] }}</span>
+                                            @endif
+                                            <svg class="nav-cat-item-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                <polyline points="9 18 15 12 9 6"></polyline>
+                                            </svg>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
+                    @endif
+                </div>
+                @endif
+            </div>
         </div>
     </div>
 
@@ -1255,6 +766,115 @@
                 }
                 if (searchWrap && !searchWrap.contains(e.target)) {
                     if (searchDropdown) searchDropdown.style.display = 'none';
+                }
+            });
+
+            // =================================================================
+            // SHARED CATEGORY LAUNCHER MODAL (Desktop) / BOTTOM SHEET (Mobile)
+            // =================================================================
+            var navOverlay = document.getElementById('navCategoryOverlay');
+            var navSheet = document.getElementById('navCategorySheet');
+            var navCloseBtn = document.getElementById('navCategoryCloseBtn');
+            var navSheetTitle = document.getElementById('navCategorySheetTitle');
+            var navSheetSubtitle = document.getElementById('navCategorySheetSubtitle');
+            var navSheetIcon = document.getElementById('navCategorySheetIcon');
+            var navPanels = navOverlay ? navOverlay.querySelectorAll('.nav-cat-panel') : [];
+            var mbnSheetBtns = document.querySelectorAll('.js-open-nav-sheet');
+            var activeNavSheetKey = null;
+
+            function syncMbnSheetState(openKey) {
+                mbnSheetBtns.forEach(function(btn) {
+                    var isThisOpen = Boolean(openKey) && btn.getAttribute('data-nav-sheet') === openKey;
+                    btn.classList.toggle('is-sheet-open', isThisOpen);
+                    btn.setAttribute('aria-expanded', isThisOpen ? 'true' : 'false');
+                });
+            }
+
+            window.closeNavCategory = function() {
+                if (!navOverlay) return;
+                navOverlay.classList.remove('is-open');
+                navOverlay.setAttribute('aria-hidden', 'true');
+                activeNavSheetKey = null;
+                syncMbnSheetState(null);
+                if (!document.querySelector('.app-modal.is-active')) {
+                    document.body.style.overflow = '';
+                }
+            };
+
+            window.openNavCategory = function(catKey, opts) {
+                if (!navOverlay || !catKey) return;
+
+                // Jika tab yang sama diklik ulang saat sheet terbuka -> tutup (toggle)
+                if (opts && opts.toggle && activeNavSheetKey === catKey && navOverlay.classList.contains('is-open')) {
+                    window.closeNavCategory();
+                    return;
+                }
+
+                var targetPanel = null;
+                navPanels.forEach(function(panel) {
+                    var match = panel.getAttribute('data-nav-panel') === catKey;
+                    panel.style.display = match ? 'block' : 'none';
+                    if (match) targetPanel = panel;
+                });
+
+                if (!targetPanel) return;
+
+                closeAllDropdowns();
+
+                var accent = targetPanel.getAttribute('data-cat-accent') || '#2563EB';
+                var soft = targetPanel.getAttribute('data-cat-soft') || 'rgba(37, 99, 235, 0.12)';
+                var title = targetPanel.getAttribute('data-cat-title') || 'Menu';
+                var subtitle = targetPanel.getAttribute('data-cat-subtitle') || '';
+                var iconTpl = targetPanel.querySelector('.nav-cat-panel-icon-tpl');
+
+                if (navSheet) {
+                    navSheet.style.setProperty('--nav-cat-accent', accent);
+                    navSheet.style.setProperty('--nav-cat-soft', soft);
+                }
+                if (navSheetTitle) navSheetTitle.textContent = title;
+                if (navSheetSubtitle) {
+                    navSheetSubtitle.textContent = subtitle;
+                    navSheetSubtitle.style.display = subtitle ? 'block' : 'none';
+                }
+                if (navSheetIcon && iconTpl) {
+                    navSheetIcon.innerHTML = iconTpl.innerHTML;
+                }
+
+                var bodyScroll = navSheet ? navSheet.querySelector('.nav-cat-sheet-body') : null;
+                if (bodyScroll) bodyScroll.scrollTop = 0;
+
+                activeNavSheetKey = catKey;
+                navOverlay.classList.add('is-open');
+                navOverlay.setAttribute('aria-hidden', 'false');
+                document.body.style.overflow = 'hidden';
+                syncMbnSheetState(catKey);
+            };
+
+            // Trigger dari Mobile Bottom Navigation Bar maupun 5 Ikon Kategori di Beranda
+            document.addEventListener('click', function(e) {
+                var trigger = e.target.closest('[data-nav-sheet]');
+                if (!trigger) return;
+                e.preventDefault();
+                var key = trigger.getAttribute('data-nav-sheet');
+                var isFromBottomNav = trigger.classList.contains('mbn-item');
+                window.openNavCategory(key, { toggle: isFromBottomNav });
+            });
+
+            if (navCloseBtn) {
+                navCloseBtn.addEventListener('click', window.closeNavCategory);
+            }
+
+            if (navOverlay) {
+                navOverlay.addEventListener('click', function(e) {
+                    if (e.target === navOverlay) {
+                        window.closeNavCategory();
+                    }
+                });
+            }
+
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && navOverlay && navOverlay.classList.contains('is-open')) {
+                    window.closeNavCategory();
                 }
             });
         });

@@ -419,11 +419,19 @@ html.dark-mode .sidebar-nav::-webkit-scrollbar-thumb:hover {
 }
 
 .sidebar-section-label {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
   color: var(--text-muted);
-  padding: 6px 12px 10px 12px;
-  letter-spacing: 0.02em;
+  padding: 6px 12px 6px 12px;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+}
+
+.sidebar-section-label.sidebar-section-divider {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 /* Nav Item */
@@ -9975,6 +9983,971 @@ html.dark-mode .fi-select-group-label {
     max-height: 88vh;
     overflow-y: auto;
     animation: flDwSlideUp 0.2s ease-out;
+  }
+}
+
+/* ============================================================================
+   NAVIGASI 5 KATEGORI — DESKTOP (SIDEBAR + 5 IKON BERANDA + MODAL)
+   & MOBILE OPSI A (BOTTOM NAVIGATION BAR + FLUTTER BOTTOM SHEET)
+   ============================================================================ */
+
+/* Brand mini topbar khusus mobile (tersembunyi di desktop) */
+.mobile-topbar-brand {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  min-width: 0;
+  max-width: 165px;
+  padding: 4px 6px 4px 2px;
+  border-radius: 10px;
+  transition: background-color 0.15s ease;
+}
+
+.mobile-topbar-brand:active {
+  background-color: var(--nav-hover-bg);
+}
+
+.mobile-topbar-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  object-fit: contain;
+  flex-shrink: 0;
+  background: transparent;
+}
+
+.mobile-topbar-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+/* ----------------------------------------------------------------------------
+   1. BLOK 5 IKON KATEGORI DI HALAMAN BERANDA (Desktop & Mobile)
+   ---------------------------------------------------------------------------- */
+.beranda-menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.beranda-menu-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 2px 0 2px;
+}
+
+.beranda-menu-section-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.beranda-menu-section-title {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+
+.beranda-menu-section-desc {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.beranda-menu-section-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+.beranda-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.beranda-cat-grid[data-cat-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.beranda-cat-grid[data-cat-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.beranda-cat-grid[data-cat-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.beranda-cat-grid[data-cat-count="1"] {
+  grid-template-columns: minmax(220px, 320px);
+}
+
+.beranda-cat-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.2s ease,
+              border-color 0.2s ease,
+              background-color 0.2s ease;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.beranda-cat-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--cat-accent, var(--electric-blue));
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.beranda-cat-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--cat-accent, #2563EB) 40%, var(--card-border));
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+}
+
+.beranda-cat-card:hover::after,
+.beranda-cat-card:focus-visible::after {
+  opacity: 1;
+}
+
+.beranda-cat-card:focus-visible {
+  outline: 2px solid var(--cat-accent, var(--electric-blue));
+  outline-offset: 2px;
+}
+
+.beranda-cat-card:active {
+  transform: translateY(-1px) scale(0.99);
+}
+
+.beranda-cat-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.beranda-cat-icon-box {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: var(--cat-soft, rgba(37, 99, 235, 0.12));
+  color: var(--cat-accent, #2563EB);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.beranda-cat-card:hover .beranda-cat-icon-box {
+  transform: scale(1.05);
+}
+
+.beranda-cat-icon-box svg {
+  width: 22px;
+  height: 22px;
+}
+
+.beranda-cat-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #EF4444;
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--card-bg);
+  line-height: 1;
+}
+
+.beranda-cat-count-chip {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-page);
+  border-radius: 999px;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.beranda-cat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.beranda-cat-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.beranda-cat-title-short {
+  display: none;
+}
+
+.beranda-cat-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+html.dark-mode .beranda-cat-card:hover {
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+
+html.dark-mode .beranda-cat-count-chip {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+}
+
+/* ----------------------------------------------------------------------------
+   2. SHARED CATEGORY MODAL (Desktop) / BOTTOM SHEET (Mobile)
+   ---------------------------------------------------------------------------- */
+.nav-cat-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1040;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.nav-cat-overlay.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.nav-cat-sheet {
+  --nav-cat-accent: #2563EB;
+  --nav-cat-soft: rgba(37, 99, 235, 0.12);
+  width: min(680px, 100%);
+  max-height: 82vh;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: 22px;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translateY(10px) scale(0.97);
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nav-cat-overlay.is-open .nav-cat-sheet {
+  transform: translateY(0) scale(1);
+}
+
+.nav-cat-handle {
+  display: none;
+}
+
+.nav-cat-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 22px 16px 22px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.nav-cat-sheet-head-left {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+
+.nav-cat-sheet-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--nav-cat-soft);
+  color: var(--nav-cat-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nav-cat-sheet-icon svg {
+  width: 21px;
+  height: 21px;
+}
+
+.nav-cat-sheet-titles {
+  min-width: 0;
+}
+
+.nav-cat-sheet-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+  line-height: 1.25;
+}
+
+.nav-cat-sheet-subtitle {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin: 2px 0 0 0;
+  line-height: 1.3;
+}
+
+.nav-cat-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--border-light);
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-cat-close-btn:hover {
+  background: var(--nav-hover-bg);
+  color: var(--text-primary);
+}
+
+.nav-cat-close-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.nav-cat-sheet-body {
+  padding: 18px 22px 22px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.nav-cat-section-divider {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+  margin: 16px 0 10px 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.nav-cat-section-divider:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.nav-cat-group-block {
+  margin-bottom: 18px;
+}
+
+.nav-cat-group-block:last-child {
+  margin-bottom: 0;
+}
+
+.nav-cat-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 9px;
+}
+
+.nav-cat-group-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--nav-cat-soft);
+  color: var(--nav-cat-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nav-cat-group-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.nav-cat-items-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nav-cat-item-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: var(--bg-page);
+  border: 1px solid transparent;
+  color: var(--text-primary);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.nav-cat-item-tile:hover {
+  background: var(--nav-hover-bg);
+  border-color: color-mix(in srgb, var(--nav-cat-accent) 35%, var(--border-light));
+  transform: translateY(-1px);
+}
+
+.nav-cat-item-tile.is-active {
+  background: var(--nav-cat-soft);
+  border-color: color-mix(in srgb, var(--nav-cat-accent) 45%, transparent);
+  color: var(--nav-cat-accent);
+}
+
+.nav-cat-item-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nav-cat-accent);
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.nav-cat-item-tile.is-active .nav-cat-item-dot {
+  opacity: 1;
+}
+
+.nav-cat-item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.nav-cat-item-badge {
+  background: #EF4444;
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+.nav-cat-item-chevron {
+  width: 15px;
+  height: 15px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  opacity: 0.7;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.nav-cat-item-tile:hover .nav-cat-item-chevron {
+  transform: translateX(2px);
+  opacity: 1;
+}
+
+html.dark-mode .nav-cat-overlay {
+  background: rgba(2, 6, 23, 0.68);
+}
+
+html.dark-mode .nav-cat-item-tile {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+html.dark-mode .nav-cat-item-tile:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Pemilih Ruang Lembaga di Sheet "Lainnya" (Mobile Multi-Lembaga) */
+.mnav-room-switcher {
+  background: var(--bg-page);
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.mnav-room-heading {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 9px;
+}
+
+.mnav-room-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mnav-room-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.mnav-room-chip.is-active {
+  background: var(--electric-blue-light);
+  border-color: rgba(0, 82, 255, 0.35);
+  color: var(--electric-blue);
+  font-weight: 700;
+}
+
+.mnav-room-chip svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+html.dark-mode .mnav-room-switcher {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+html.dark-mode .mnav-room-chip.is-active {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(96, 165, 250, 0.4);
+  color: #60A5FA;
+}
+
+/* ----------------------------------------------------------------------------
+   3. MOBILE BOTTOM NAVIGATION BAR (Opsi A — Tersembunyi di Desktop)
+   ---------------------------------------------------------------------------- */
+.mobile-bottom-nav {
+  display: none;
+}
+
+/* Tablet / Desktop agak sempit: 5 kartu jadi 3 kolom agar nyaman dibaca */
+@media (max-width: 1180px) and (min-width: 769px) {
+  .beranda-cat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   4. RESPONSIVE MOBILE (<= 768px) — OPSI A: BOTTOM NAVIGATION ONLY
+   ---------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  /* Hilangkan sidebar drawer & tombol hamburger di mobile */
+  .app-sidebar,
+  .sidebar-overlay,
+  .topbar-toggle-btn {
+    display: none !important;
+  }
+
+  /* Tampilkan brand mini lembaga di topbar kiri mobile */
+  .mobile-topbar-brand {
+    display: inline-flex;
+  }
+
+  /* Rapikan ukuran input cari agar seimbang dengan logo + bell + avatar */
+  .topbar-search-input {
+    width: 120px;
+    height: 35px;
+    font-size: 12.5px;
+    padding-left: 30px;
+  }
+
+  .topbar-search-input:focus {
+    width: 162px;
+  }
+
+  /* Ruang aman bagian bawah konten agar tidak tertutup Bottom Navigation Bar */
+  .app-content {
+    padding: 14px 14px calc(86px + env(safe-area-inset-bottom, 0px)) 14px !important;
+  }
+
+  /* 5 Ikon Kategori di Beranda bergaya Flutter App Launcher */
+  .beranda-menu-section {
+    gap: 10px;
+  }
+
+  .beranda-menu-section-title {
+    font-size: 14.5px;
+  }
+
+  .beranda-menu-section-desc {
+    display: none;
+  }
+
+  .beranda-menu-section-pill {
+    font-size: 11px;
+    padding: 3px 9px;
+  }
+
+  .beranda-cat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .beranda-cat-grid[data-cat-count="4"],
+  .beranda-cat-grid[data-cat-count="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .beranda-cat-grid[data-cat-count="1"] {
+    grid-template-columns: 1fr;
+  }
+
+  .beranda-cat-card {
+    align-items: center;
+    text-align: center;
+    padding: 14px 8px 12px 8px;
+    gap: 9px;
+    border-radius: 16px;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+  }
+
+  .beranda-cat-card:hover {
+    transform: none;
+  }
+
+  .beranda-cat-card:active {
+    transform: scale(0.96);
+  }
+
+  .beranda-cat-top {
+    justify-content: center;
+  }
+
+  .beranda-cat-count-chip,
+  .beranda-cat-subtitle,
+  .beranda-cat-title-full {
+    display: none;
+  }
+
+  .beranda-cat-title-short {
+    display: inline;
+  }
+
+  .beranda-cat-icon-box {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+  }
+
+  .beranda-cat-title {
+    font-size: 12.5px;
+    line-height: 1.25;
+  }
+
+  /* Bottom Navigation Bar Opsi A */
+  .mobile-bottom-nav {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 950;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    border-top: 1px solid rgba(226, 232, 240, 0.92);
+    box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.06);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) 6px;
+  }
+
+  html.dark-mode .mobile-bottom-nav {
+    background: rgba(18, 25, 38, 0.94);
+    border-top-color: rgba(51, 65, 85, 0.85);
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
+  }
+
+  .mbn-item {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 50px;
+    padding: 3px 2px;
+    border: none;
+    background: transparent;
+    color: #64748B;
+    text-decoration: none;
+    font-family: inherit;
+    cursor: pointer;
+    transition: color 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html.dark-mode .mbn-item {
+    color: #94A3B8;
+  }
+
+  .mbn-icon-wrap {
+    position: relative;
+    width: 46px;
+    height: 28px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.18s ease, transform 0.15s ease;
+  }
+
+  .mbn-icon-wrap svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .mbn-item:active .mbn-icon-wrap {
+    transform: scale(0.92);
+  }
+
+  .mbn-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .mbn-item.is-active,
+  .mbn-item.is-sheet-open {
+    color: var(--electric-blue);
+  }
+
+  .mbn-item.is-active .mbn-icon-wrap,
+  .mbn-item.is-sheet-open .mbn-icon-wrap {
+    background: var(--electric-blue-light);
+  }
+
+  .mbn-item.is-active .mbn-label,
+  .mbn-item.is-sheet-open .mbn-label {
+    font-weight: 700;
+  }
+
+  html.dark-mode .mbn-item.is-active,
+  html.dark-mode .mbn-item.is-sheet-open {
+    color: #60A5FA;
+  }
+
+  html.dark-mode .mbn-item.is-active .mbn-icon-wrap,
+  html.dark-mode .mbn-item.is-sheet-open .mbn-icon-wrap {
+    background: rgba(59, 130, 246, 0.18);
+  }
+
+  .mbn-badge {
+    position: absolute;
+    top: -1px;
+    right: 6px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #EF4444;
+    color: #FFFFFF;
+    font-size: 9px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    border: 1.5px solid #FFFFFF;
+  }
+
+  html.dark-mode .mbn-badge {
+    border-color: #121926;
+  }
+
+  /* Category Sheet menjadi Flutter Bottom Sheet di Mobile */
+  .nav-cat-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .nav-cat-sheet {
+    width: 100%;
+    max-width: 100%;
+    max-height: 82vh;
+    border-radius: 24px 24px 0 0;
+    border: none;
+    border-top: 1px solid var(--border-light);
+    transform: translateY(100%);
+  }
+
+  .nav-cat-overlay.is-open .nav-cat-sheet {
+    transform: translateY(0);
+  }
+
+  .nav-cat-handle {
+    display: flex;
+    justify-content: center;
+    padding: 10px 0 2px 0;
+    flex-shrink: 0;
+  }
+
+  .nav-cat-handle span {
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: #CBD5E1;
+  }
+
+  html.dark-mode .nav-cat-handle span {
+    background: #475569;
+  }
+
+  .nav-cat-sheet-header {
+    padding: 10px 18px 14px 18px;
+  }
+
+  .nav-cat-sheet-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+
+  .nav-cat-sheet-title {
+    font-size: 15.5px;
+  }
+
+  .nav-cat-sheet-body {
+    padding: 14px 16px calc(22px + env(safe-area-inset-bottom, 0px)) 16px;
+  }
+
+  /* 1 Kolom List Tile yang lega & tanpa teks terpotong di layar HP */
+  .nav-cat-items-grid {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+
+  .nav-cat-item-tile {
+    min-height: 46px;
+    padding: 10px 14px;
+    border-radius: 13px;
+    font-size: 13.5px;
+  }
+
+  .nav-cat-item-tile:hover {
+    transform: none;
+  }
+
+  .nav-cat-item-tile:active {
+    transform: scale(0.985);
+  }
+
+  /* Posisikan sticky action bar Data Warga tepat di atas Mobile Bottom Nav */
+  .fl-dw-bottom-bar {
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 940 !important;
+    padding: 8px 14px !important;
+  }
+
+  .dw-page-shell.has-mobile-bottom-bar {
+    padding-bottom: 136px !important;
+  }
+}
+
+/* Layar HP sangat kecil (<= 380px): rapikan topbar agar tidak padat */
+@media (max-width: 380px) {
+  .mobile-topbar-brand {
+    max-width: 128px;
+  }
+
+  .mobile-topbar-title {
+    font-size: 12.5px;
+  }
+
+  .topbar-search-input {
+    width: 96px;
+  }
+
+  .topbar-search-input:focus {
+    width: 140px;
+  }
+}
+
+/* Pastikan navigasi mobile & modal kategori tidak pernah ikut tercetak */
+@media print {
+  .mobile-bottom-nav,
+  .nav-cat-overlay {
+    display: none !important;
   }
 }
 

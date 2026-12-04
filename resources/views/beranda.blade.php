@@ -156,6 +156,50 @@
         </div>
     </div>
 
+    {{-- Grid Ikon 5 Kategori Menu (Desktop & Mobile) --}}
+    @php
+        $berandaLauncherCats = \App\Support\NavigationMenu::forCurrentRequest($authUser)['launcher_categories'] ?? [];
+    @endphp
+    @if(!empty($berandaLauncherCats))
+    <section class="beranda-menu-section" id="berandaCategoryMenu" aria-label="Menu Kategori">
+        <div class="beranda-menu-section-head">
+            <div class="beranda-menu-section-title-wrap">
+                <h2 class="beranda-menu-section-title">Menu Layanan</h2>
+                <span class="beranda-menu-section-desc">Pilih kategori untuk membuka menu terkait</span>
+            </div>
+            <span class="beranda-menu-section-pill">{{ count($berandaLauncherCats) }} Kategori</span>
+        </div>
+
+        <div class="beranda-cat-grid" data-cat-count="{{ count($berandaLauncherCats) }}">
+            @foreach($berandaLauncherCats as $cat)
+                <button type="button"
+                        class="beranda-cat-card"
+                        data-nav-sheet="{{ $cat['key'] }}"
+                        data-beranda-cat="{{ $cat['key'] }}"
+                        aria-controls="navCategorySheet"
+                        style="--cat-accent: {{ $cat['accent'] }}; --cat-soft: {{ $cat['accent_soft'] }};">
+                    <div class="beranda-cat-top">
+                        <div class="beranda-cat-icon-box">
+                            {!! \App\Support\NavigationMenu::iconSvg($cat['icon']) !!}
+                            @if(!empty($cat['badge_count']))
+                                <span class="beranda-cat-badge">{{ $cat['badge_count'] > 9 ? '9+' : $cat['badge_count'] }}</span>
+                            @endif
+                        </div>
+                        <span class="beranda-cat-count-chip">{{ $cat['item_count'] }} menu</span>
+                    </div>
+                    <div class="beranda-cat-body">
+                        <span class="beranda-cat-title">
+                            <span class="beranda-cat-title-full">{{ $cat['label'] }}</span>
+                            <span class="beranda-cat-title-short">{{ $cat['short_label'] }}</span>
+                        </span>
+                        <span class="beranda-cat-subtitle">{{ $cat['subtitle'] }}</span>
+                    </div>
+                </button>
+            @endforeach
+        </div>
+    </section>
+    @endif
+
 </div>
 
 @if(!empty($pengumumanList) && count($pengumumanList) > 1)
