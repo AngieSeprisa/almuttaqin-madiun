@@ -209,5 +209,16 @@ class NavigationCategoryMenuTest extends TestCase
         $guruSekolahRes->assertStatus(200);
         $guruSekolahRes->assertSee('class="nav-group open" id="navGroupPengaturan"', false);
         $guruSekolahRes->assertSee('subnav-item active', false);
+
+        // 5. Halaman Pengaturan Sesi & Monitor Live RFID -> memakai layout utama (sidebar 5 kategori + floating dock mobile)
+        foreach ([route('pengaturan.sesi'), route('dashboard-presensi')] as $rfidUrl) {
+            $rfidRes = $this->actingAs($yayasan)->get($rfidUrl);
+            $rfidRes->assertStatus(200);
+            $rfidRes->assertSee('class="nav-group open" id="navGroupRfid"', false);
+            $rfidRes->assertSee('data-category-key="presensi"', false);
+            $rfidRes->assertSee('id="mobileBottomNav"', false);
+            $rfidRes->assertSee('class="mbn-dock-notch"', false);
+            $rfidRes->assertSee('class="mbn-center-fab"', false);
+        }
     }
 }

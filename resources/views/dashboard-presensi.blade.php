@@ -7,90 +7,143 @@
 
 @section('title', 'Monitoring NFC Tap Real-Time')
 
-@section('body-attrs')
-x-data="dashboardApp()" x-init="initApp()" @nfc-tab-switch.window="changeTab($event.detail.tab)"
-@endsection
-
 @section('content')
-<div class="space-y-6">
+<div class="nfc-tw-scope space-y-5"
+     x-data="dashboardApp()"
+     x-init="initApp()"
+     @nfc-tab-switch.window="changeTab($event.detail.tab)">
 
     <!-- ======================================================= -->
-    <!-- FILAMENT V4 PAGE HEADER: BREADCRUMB + TITLE + BLUE CTA  -->
+    <!-- FILAMENT V4 PAGE HEADER: BREADCRUMB + TITLE + ACTIONS   -->
     <!-- ======================================================= -->
-    <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-        <div>
-            <!-- Breadcrumb -->
-            <nav class="flex items-center gap-2 text-[13px] font-medium text-gray-500 mb-1.5" aria-label="Breadcrumb">
-                <span>Monitoring NFC Tap</span>
-                <svg class="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-                <span class="text-gray-700 font-semibold" x-text="tabLabel()">Pondok / Asrama</span>
-            </nav>
+    <div class="flex flex-col gap-4">
+        <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3.5">
+            <div class="min-w-0">
+                <!-- Breadcrumb -->
+                <nav class="flex items-center gap-2 text-[13px] font-medium text-gray-500 mb-1.5" aria-label="Breadcrumb">
+                    <span>Monitoring NFC Tap</span>
+                    <svg class="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                    </svg>
+                    <span class="text-gray-700 font-semibold" x-text="tabLabel()">Pondok / Asrama</span>
+                </nav>
 
-            <!-- Page Heading -->
-            <h1 class="text-2xl sm:text-[28px] font-extrabold tracking-tight text-gray-950 leading-tight"
-                x-text="tabHeading()">
-                Presensi Pondok / Asrama
-            </h1>
+                <!-- Page Heading -->
+                <h1 class="text-2xl sm:text-[26px] font-extrabold tracking-tight text-gray-950 leading-tight"
+                    x-text="tabHeading()">
+                    Presensi Pondok / Asrama
+                </h1>
 
-            <!-- Active Session Live Status -->
-            <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-gray-500">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#EFF4FF] text-[#0052FF] border border-[#0052FF]/15 font-semibold">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#0052FF] animate-ping"></span>
-                    <span>Live 3s</span>
-                </span>
-                <span>Sesi Aktif:</span>
-                <strong class="text-gray-900 font-semibold" x-text="sesiAktif.nama || 'Memuat Sesi...'"></strong>
-                <span class="font-mono text-xs text-gray-500"
-                      x-show="sesiAktif.jam_mulai && sesiAktif.jam_selesai"
-                      x-text="'(' + (sesiAktif.jam_mulai || '').substring(0, 5) + ' - ' + (sesiAktif.jam_selesai || '').substring(0, 5) + ' WIB)'"></span>
-                <span class="hidden sm:inline text-gray-300">•</span>
-                <span class="hidden sm:inline text-gray-500" x-text="currentDate"></span>
+                <!-- Active Session Live Status -->
+                <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs sm:text-[13px] text-gray-500">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#EFF4FF] text-[#0052FF] border border-[#0052FF]/15 font-semibold">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#0052FF] animate-ping"></span>
+                        <span>Live 3s</span>
+                    </span>
+                    <span>Sesi Aktif:</span>
+                    <strong class="text-gray-900 font-semibold" x-text="sesiAktif.nama || 'Memuat Sesi...'"></strong>
+                    <span class="font-mono text-xs text-gray-500"
+                          x-show="sesiAktif.jam_mulai && sesiAktif.jam_selesai"
+                          x-text="'(' + (sesiAktif.jam_mulai || '').substring(0, 5) + ' - ' + (sesiAktif.jam_selesai || '').substring(0, 5) + ' WIB)'"></span>
+                    <span class="hidden sm:inline text-gray-300">•</span>
+                    <span class="hidden sm:inline text-gray-500" x-text="currentDate"></span>
+                </div>
+            </div>
+
+            <!-- Right Quick Actions & Clock -->
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <div class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-gray-200 text-xs font-medium text-gray-600 shadow-[0_1px_2px_rgba(0,0,0,0.03)] whitespace-nowrap">
+                    <span class="w-2 h-2 rounded-full bg-[#0052FF]"></span>
+                    <span class="hidden sm:inline">Waktu:</span>
+                    <span class="font-mono font-bold text-gray-900" x-text="clock">00:00:00</span>
+                    <span class="px-1.5 py-0.5 rounded bg-[#EFF4FF] text-[#0052FF] font-bold text-[10px]">WIB</span>
+                </div>
+
+                <a href="{{ route('pengaturan.sesi', ['tab' => 'devices']) }}"
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 text-xs sm:text-[13px] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition whitespace-nowrap">
+                    <svg class="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                        <rect x="9" y="9" width="6" height="6"></rect>
+                    </svg>
+                    <span>Perangkat ESP32</span>
+                </a>
+
+                <a href="{{ route('pengaturan.sesi') }}"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0052FF] hover:bg-[#0043D4] active:bg-[#0038B3] text-white text-xs sm:text-[13px] font-semibold shadow-sm shadow-[#0052FF]/20 transition whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <polyline points="12 7 12 12 15 15"></polyline>
+                    </svg>
+                    <span>Jadwal Sesi</span>
+                </a>
             </div>
         </div>
 
-        <!-- Right Controls & Electric Blue Primary Action -->
-        <div class="flex flex-wrap items-center gap-2.5">
-            <!-- Filter Sesi -->
-            <div class="inline-flex items-center bg-white border border-gray-200 rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.03)] px-3 py-2 text-xs sm:text-sm">
-                <span class="text-gray-500 font-medium mr-2">Sesi:</span>
-                <select x-model="selectedSesi"
-                        @change="currentPage = 1; fetchData()"
-                        class="bg-transparent text-gray-900 font-semibold outline-none cursor-pointer pr-1">
-                    <option value="">Otomatis (Sesi Saat Ini)</option>
-                    @foreach($allSesis as $sesi)
-                        <option value="{{ $sesi->id }}">{{ $sesi->nama_sesi }}</option>
-                    @endforeach
-                </select>
+        <!-- Baris 2: Segmented Area Switcher (Pondok | Sekolah | Pegawai) + Filter Sesi & Kamar -->
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <!-- Segmented Tabs -->
+            <div class="inline-flex items-center p-1 rounded-xl bg-white border border-gray-200 shadow-[0_1px_2px_rgba(0,0,0,0.03)] gap-1 overflow-x-auto max-w-full">
+                <button type="button"
+                        @click="changeTab('pondok')"
+                        :class="currentTab === 'pondok' ? 'bg-[#0052FF] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-[13px] font-semibold transition whitespace-nowrap">
+                    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5M5 9.5V19a2 2 0 002 2h10a2 2 0 002-2V9.5" />
+                    </svg>
+                    <span>Pondok / Asrama</span>
+                </button>
+                <button type="button"
+                        @click="changeTab('sekolah')"
+                        :class="currentTab === 'sekolah' ? 'bg-[#0052FF] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-[13px] font-semibold transition whitespace-nowrap">
+                    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 12v5c3 3 9 3 12 0v-5" />
+                    </svg>
+                    <span>Sekolah (SMP/SMA)</span>
+                </button>
+                <button type="button"
+                        @click="changeTab('pegawai')"
+                        :class="currentTab === 'pegawai' ? 'bg-[#0052FF] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-[13px] font-semibold transition whitespace-nowrap">
+                    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                    </svg>
+                    <span>Pegawai &amp; Guru</span>
+                </button>
             </div>
 
-            <!-- Filter Kamar (Khusus Tab Pondok) -->
-            <div x-show="currentTab === 'pondok'"
-                 class="inline-flex items-center bg-white border border-gray-200 rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.03)] px-3 py-2 text-xs sm:text-sm">
-                <span class="text-gray-500 font-medium mr-2">Kamar:</span>
-                <select x-model="selectedKamar"
-                        @change="currentPage = 1; fetchData()"
-                        class="bg-transparent text-[#0052FF] font-bold outline-none cursor-pointer pr-1">
-                    <option value="Reguler" class="text-gray-900">Kamar Reguler</option>
-                    <option value="all" class="text-gray-900">Semua Kamar Asrama</option>
-                    @foreach($kamars as $kmr)
-                        @if($kmr !== 'Reguler')
-                            <option value="{{ $kmr }}" class="text-gray-900">Kamar {{ $kmr }}</option>
-                        @endif
-                    @endforeach
-                </select>
-            </div>
+            <!-- Filter Sesi & Kamar (Sejajar 1 Baris Rapi) -->
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="inline-flex items-center bg-white border border-gray-200 rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.03)] px-3 py-2 text-xs sm:text-[13px] flex-1 sm:flex-none min-w-[200px]">
+                    <span class="text-gray-500 font-medium mr-2 whitespace-nowrap">Sesi:</span>
+                    <select x-model="selectedSesi"
+                            @change="currentPage = 1; fetchData()"
+                            class="bg-transparent text-gray-900 font-semibold outline-none cursor-pointer pr-1 w-full">
+                        <option value="">Otomatis (Sesi Saat Ini)</option>
+                        @foreach($allSesis as $sesi)
+                            <option value="{{ $sesi->id }}">{{ $sesi->nama_sesi }}</option>
+                        @endforeach
+                    </select>
+                </div>
 
-            <!-- Primary CTA Button: Electric Blue (#0052FF) -->
-            <a href="{{ route('pengaturan.sesi') }}"
-               class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0052FF] hover:bg-[#0043D4] active:bg-[#0038B3] text-white text-xs sm:text-sm font-semibold shadow-sm shadow-[#0052FF]/20 transition">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <span>Pengaturan Sesi</span>
-            </a>
+                <div x-show="currentTab === 'pondok'"
+                     class="inline-flex items-center bg-white border border-gray-200 rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.03)] px-3 py-2 text-xs sm:text-[13px] flex-1 sm:flex-none min-w-[180px]">
+                    <span class="text-gray-500 font-medium mr-2 whitespace-nowrap">Kamar:</span>
+                    <select x-model="selectedKamar"
+                            @change="currentPage = 1; fetchData()"
+                            class="bg-transparent text-[#0052FF] font-bold outline-none cursor-pointer pr-1 w-full">
+                        <option value="Reguler" class="text-gray-900">Kamar Reguler</option>
+                        <option value="all" class="text-gray-900">Semua Kamar Asrama</option>
+                        @foreach($kamars as $kmr)
+                            @if($kmr !== 'Reguler')
+                                <option value="{{ $kmr }}" class="text-gray-900">Kamar {{ $kmr }}</option>
+                            @endif
+                        @endforeach
+                    </select>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -291,7 +344,7 @@ x-data="dashboardApp()" x-init="initApp()" @nfc-tab-switch.window="changeTab($ev
                             <th class="py-3 pl-4 pr-2 w-10 text-center">
                                 <input type="checkbox" disabled class="rounded border-gray-300 text-blue-600 focus:ring-0 cursor-default">
                             </th>
-                            <th class="py-3 px-4 cursor-pointer select-none hover:text-gray-950" @click="toggleSort('nama')">
+                            <th class="py-3 px-4 cursor-pointer select-none hover:text-gray-950 whitespace-nowrap" @click="toggleSort('nama')">
                                 <div class="inline-flex items-center gap-1.5">
                                     <span>Nama Lengkap</span>
                                     <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -299,8 +352,8 @@ x-data="dashboardApp()" x-init="initApp()" @nfc-tab-switch.window="changeTab($ev
                                     </svg>
                                 </div>
                             </th>
-                            <th class="py-3 px-4" x-show="columns.kamar">Kamar / Unit</th>
-                            <th class="py-3 px-4 cursor-pointer select-none hover:text-gray-950" x-show="columns.status" @click="toggleSort('status')">
+                            <th class="py-3 px-4 whitespace-nowrap" x-show="columns.kamar">Kamar / Unit</th>
+                            <th class="py-3 px-4 cursor-pointer select-none hover:text-gray-950 whitespace-nowrap" x-show="columns.status" @click="toggleSort('status')">
                                 <div class="inline-flex items-center gap-1.5">
                                     <span>Status</span>
                                     <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -308,10 +361,10 @@ x-data="dashboardApp()" x-init="initApp()" @nfc-tab-switch.window="changeTab($ev
                                     </svg>
                                 </div>
                             </th>
-                            <th class="py-3 px-4" x-show="columns.rfid">Kartu RFID</th>
+                            <th class="py-3 px-4 whitespace-nowrap" x-show="columns.rfid">Kartu RFID</th>
                             <!-- Tab Pegawai: Pisah Kolom Jam Masuk & Jam Pulang -->
                             <template x-if="currentTab === 'pegawai'">
-                                <th class="py-3 px-4 cursor-pointer select-none hover:text-gray-950" x-show="columns.waktu" @click="toggleSort('jam_masuk')">
+                                <th class="py-3 px-4 cursor-pointer select-none hover:text-gray-950 whitespace-nowrap" x-show="columns.waktu" @click="toggleSort('jam_masuk')">
                                     <div class="inline-flex items-center gap-1.5">
                                         <span>Jam Masuk</span>
                                         <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -321,7 +374,7 @@ x-data="dashboardApp()" x-init="initApp()" @nfc-tab-switch.window="changeTab($ev
                                 </th>
                             </template>
                             <template x-if="currentTab === 'pegawai'">
-                                <th class="py-3 px-4 cursor-pointer select-none hover:text-gray-950" x-show="columns.waktu" @click="toggleSort('jam_pulang')">
+                                <th class="py-3 px-4 cursor-pointer select-none hover:text-gray-950 whitespace-nowrap" x-show="columns.waktu" @click="toggleSort('jam_pulang')">
                                     <div class="inline-flex items-center gap-1.5">
                                         <span>Jam Pulang</span>
                                         <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -332,7 +385,7 @@ x-data="dashboardApp()" x-init="initApp()" @nfc-tab-switch.window="changeTab($ev
                             </template>
                             <!-- Tab Pondok & Tab Sekolah: Waktu Tap Tunggal -->
                             <template x-if="currentTab !== 'pegawai'">
-                                <th class="py-3 px-4 cursor-pointer select-none hover:text-gray-950" x-show="columns.waktu" @click="toggleSort('waktu')">
+                                <th class="py-3 px-4 cursor-pointer select-none hover:text-gray-950 whitespace-nowrap" x-show="columns.waktu" @click="toggleSort('waktu')">
                                     <div class="inline-flex items-center gap-1.5">
                                         <span>Waktu Tap</span>
                                         <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -352,65 +405,37 @@ x-data="dashboardApp()" x-init="initApp()" @nfc-tab-switch.window="changeTab($ev
                                     <input type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-0 cursor-pointer">
                                 </td>
 
-                                <!-- Nama Lengkap (dengan Penanda Belum Tap / Hadir seperti Badge Siswa) -->
+                                <!-- Nama Lengkap (Bersih tanpa duplikasi badge/kamar saat kolomnya aktif) -->
                                 <td class="py-3 px-4">
                                     <div class="flex items-center gap-2 flex-wrap">
                                         <span class="font-bold text-gray-900 text-xs sm:text-[13px]" x-text="item.nama"></span>
 
-                                        <!-- Khusus Pegawai -->
-                                        <template x-if="currentTab === 'pegawai'">
-                                            <span class="inline-flex items-center gap-1">
-                                                <template x-if="item.is_pulang">
-                                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-700 border border-blue-200">
-                                                        <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                                                        </svg>
-                                                        <span>Pulang</span>
-                                                    </span>
-                                                </template>
-                                                <template x-if="!item.is_pulang && item.jam_masuk">
-                                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200">
-                                                        <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                                                        </svg>
-                                                        <span>Masuk</span>
-                                                    </span>
-                                                </template>
-                                                <template x-if="!item.jam_masuk && !item.is_pulang">
-                                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-700 border border-rose-200">
-                                                        <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                            <circle cx="12" cy="12" r="10"></circle>
-                                                            <line x1="12" y1="8" x2="12" y2="12"></line>
-                                                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                                                        </svg>
-                                                        <span>Belum Tap</span>
-                                                    </span>
-                                                </template>
-                                            </span>
-                                        </template>
-
-                                        <!-- Selain Pegawai (Pondok & Sekolah) -->
-                                        <template x-if="currentTab !== 'pegawai' && !item.is_hadir">
-                                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-700 border border-rose-200">
-                                                <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                    <circle cx="12" cy="12" r="10"></circle>
-                                                    <line x1="12" y1="8" x2="12" y2="12"></line>
-                                                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                                                </svg>
-                                                <span>Belum Tap</span>
-                                            </span>
-                                        </template>
+                                        <!-- Fallback badge status hanya bila kolom Status disembunyikan -->
+                                        <span x-show="!columns.status" class="inline-flex items-center gap-1">
+                                            <template x-if="currentTab === 'pegawai' && item.is_pulang">
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-700 border border-blue-200">Pulang</span>
+                                            </template>
+                                            <template x-if="currentTab === 'pegawai' && !item.is_pulang && item.jam_masuk">
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200">Masuk</span>
+                                            </template>
+                                            <template x-if="currentTab === 'pegawai' && !item.jam_masuk && !item.is_pulang">
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-700 border border-rose-200">Belum Tap</span>
+                                            </template>
+                                            <template x-if="currentTab !== 'pegawai' && !item.is_hadir">
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-700 border border-rose-200">Belum Tap</span>
+                                            </template>
+                                        </span>
                                     </div>
-                                    <div class="text-[11px] text-gray-500 mt-0.5 flex items-center gap-2">
-                                        <span x-text="item.sub || '-'"></span>
+                                    <div x-show="!columns.kamar || item.is_hadir" class="text-[11px] text-gray-500 mt-0.5 flex items-center gap-1.5">
+                                        <span x-show="!columns.kamar" x-text="item.sub || '-'"></span>
                                         <template x-if="item.is_hadir">
-                                            <span class="text-emerald-600 font-medium">• Presensi tercatat</span>
+                                            <span class="text-emerald-600 font-medium">Presensi tercatat</span>
                                         </template>
                                     </div>
                                 </td>
 
                                 <!-- Kamar / Unit -->
-                                <td class="py-3 px-4 text-gray-700 font-medium" x-show="columns.kamar" x-text="item.sub || '-'"></td>
+                                <td class="py-3 px-4 text-gray-700 font-medium whitespace-nowrap" x-show="columns.kamar" x-text="item.sub || '-'"></td>
 
                                 <!-- Status Badge (Aktif / Hadir vs Terlambat vs Belum Tap) -->
                                 <td class="py-3 px-4 whitespace-nowrap" x-show="columns.status">
@@ -586,15 +611,15 @@ x-data="dashboardApp()" x-init="initApp()" @nfc-tab-switch.window="changeTab($ev
 
             <div class="p-3.5 space-y-2.5 max-h-[540px] overflow-y-auto custom-scroll divide-y divide-gray-100">
                 <template x-for="(feed, index) in liveFeeds" :key="feed.id">
-                    <div class="pt-2.5 first:pt-0 flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 border"
+                    <div class="pt-2.5 first:pt-0 flex items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-[11px] shrink-0 border"
                                  :class="index === 0 ? 'bg-[#0052FF] text-white border-[#0052FF]' : 'bg-gray-50 text-gray-700 border-gray-200'"
                                  x-text="feed.nama ? feed.nama.substring(0, 2).toUpperCase() : 'NF'">
                             </div>
                             <div class="min-w-0">
-                                <div class="text-sm font-semibold text-gray-900 truncate" x-text="feed.nama"></div>
-                                <div class="text-xs text-gray-500 truncate">
+                                <div class="text-[13px] font-semibold text-gray-900 truncate leading-snug" x-text="feed.nama" :title="feed.nama"></div>
+                                <div class="text-[11px] text-gray-500 truncate leading-snug">
                                     <span class="font-medium text-[#0052FF]" x-text="feed.kamar_or_role"></span>
                                     <span>•</span>
                                     <span x-text="feed.sesi"></span>
@@ -602,8 +627,8 @@ x-data="dashboardApp()" x-init="initApp()" @nfc-tab-switch.window="changeTab($ev
                             </div>
                         </div>
                         <div class="text-right shrink-0">
-                            <div class="text-xs font-mono font-bold text-gray-900" x-text="feed.waktu"></div>
-                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold mt-0.5"
+                            <div class="text-[11.5px] font-mono font-bold text-gray-900 whitespace-nowrap" x-text="feed.waktu"></div>
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold mt-0.5 whitespace-nowrap"
                                   :class="feed.status === 'pulang' ? 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20' : (feed.status === 'terlambat' ? 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20' : 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20')"
                                   x-text="feed.status === 'pulang' ? 'Sudah Pulang' : (feed.status === 'terlambat' ? 'Terlambat' : 'Berhasil Tap')">
                             </span>
@@ -691,6 +716,15 @@ x-data="dashboardApp()" x-init="initApp()" @nfc-tab-switch.window="changeTab($ev
                 this.currentTab = tab;
                 this.currentPage = 1;
                 window.dispatchEvent(new CustomEvent('nfc-sync-sidebar', { detail: { tab } }));
+                try {
+                    const url = new URL(window.location.href);
+                    if (tab === 'pondok') {
+                        url.searchParams.delete('tab');
+                    } else {
+                        url.searchParams.set('tab', tab);
+                    }
+                    window.history.replaceState({}, '', url.pathname + url.search);
+                } catch (e) {}
                 this.fetchData();
             },
 

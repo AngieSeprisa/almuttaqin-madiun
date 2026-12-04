@@ -59,7 +59,7 @@
             display: none !important;
         }
         .ps-page-shell {
-            padding-bottom: 92px;
+            padding-bottom: 16px;
         }
         .ps-page-shell > .ps-mobile-only {
             margin-top: 0 !important;
@@ -421,63 +421,107 @@
 </style>
 @endpush
 
-@section('body-attrs')
-x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTab($event.detail.tab)"
-@endsection
-
 @section('content')
-<div class="ps-page-shell space-y-6">
+<div class="nfc-tw-scope ps-page-shell space-y-5"
+     x-data="pengaturanSesiApp()"
+     x-init="initApp()"
+     @nfc-tab-switch.window="switchTab($event.detail.tab)">
 
     <!-- ======================================================= -->
     <!-- FILAMENT V4 PAGE HEADER: BREADCRUMB + TITLE + BLUE CTA  -->
     <!-- ======================================================= -->
-    <div class="ps-desktop-only flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-        <div>
-            <!-- Breadcrumb -->
-            <nav class="flex items-center gap-2 text-[13px] font-medium text-gray-500 mb-1.5" aria-label="Breadcrumb">
-                <span>Pengaturan NFC</span>
-                <svg class="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-                <span class="text-gray-700 font-semibold"
-                      x-text="activeTab === 'devices' ? 'Perangkat ESP32' : 'Jadwal Sesi'">Jadwal Sesi</span>
-            </nav>
+    <div class="ps-desktop-only flex flex-col gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+            <div class="min-w-0">
+                <!-- Breadcrumb -->
+                <nav class="flex items-center gap-2 text-[13px] font-medium text-gray-500 mb-1.5" aria-label="Breadcrumb">
+                    <span>Perangkat &amp; RFID</span>
+                    <svg class="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                    </svg>
+                    <span class="text-gray-700 font-semibold"
+                          x-text="activeTab === 'devices' ? 'Perangkat ESP32' : 'Jadwal Sesi'">Jadwal Sesi</span>
+                </nav>
 
-            <!-- Bold Page Title -->
-            <h1 class="text-2xl sm:text-[28px] font-extrabold tracking-tight text-gray-950 leading-tight">
-                <span x-show="activeTab === 'sesi'">Pengaturan Sesi &amp; Perangkat Presensi</span>
-                <span x-show="activeTab === 'devices'" x-cloak>Perangkat Mesin NFC (ESP32)</span>
-            </h1>
+                <!-- Bold Page Title -->
+                <h1 class="text-2xl sm:text-[26px] font-extrabold tracking-tight text-gray-950 leading-tight">
+                    <span x-show="activeTab === 'sesi'">Pengaturan Sesi &amp; Perangkat Presensi</span>
+                    <span x-show="activeTab === 'devices'" x-cloak>Perangkat Mesin NFC (ESP32)</span>
+                </h1>
 
-            <p class="text-xs sm:text-[13px] text-gray-500 mt-1"
-               x-text="activeTab === 'sesi'
-                   ? 'Kelola jadwal presensi otomatis, toleransi keterlambatan, alokasi mesin ESP32, dan target peserta.'
-                   : 'Kelola nomor seri hardware ESP32 yang terdeteksi otomatis dan tetapkan nama lokasi pemasangannya.'">
-                Kelola jadwal presensi otomatis, toleransi keterlambatan, alokasi mesin ESP32, dan target peserta.
-            </p>
+                <p class="text-xs sm:text-[13px] text-gray-500 mt-1"
+                   x-text="activeTab === 'sesi'
+                       ? 'Kelola jadwal presensi otomatis, toleransi keterlambatan, alokasi mesin ESP32, dan target peserta.'
+                       : 'Kelola nomor seri hardware ESP32 yang terdeteksi otomatis dan tetapkan nama lokasi pemasangannya.'">
+                    Kelola jadwal presensi otomatis, toleransi keterlambatan, alokasi mesin ESP32, dan target peserta.
+                </p>
+            </div>
+
+            <!-- Primary Action Button: Electric Blue (#0052FF) -->
+            <div class="flex items-center gap-2.5 shrink-0">
+                <a href="{{ route('dashboard-presensi') }}"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 text-xs sm:text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition whitespace-nowrap">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span>Monitor Live RFID</span>
+                </a>
+
+                <a href="{{ route('pengaturan.sesi.create') }}"
+                   x-show="activeTab === 'sesi'"
+                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0052FF] hover:bg-[#0043D4] active:bg-[#0038B3] text-white text-sm font-semibold shadow-sm shadow-[#0052FF]/20 transition whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Tambah Sesi Baru</span>
+                </a>
+
+                <button type="button"
+                        x-show="activeTab === 'devices'"
+                        x-cloak
+                        @click="openCreateDeviceModal()"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0052FF] hover:bg-[#0043D4] active:bg-[#0038B3] text-white text-sm font-semibold shadow-sm shadow-[#0052FF]/20 transition whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+                    </svg>
+                    <span>Deteksi / Daftarkan ESP32</span>
+                </button>
+            </div>
         </div>
 
-        <!-- Primary Action Button: Electric Blue (#0052FF) -->
-        <div class="flex items-center gap-2.5 shrink-0">
-            <a href="{{ route('pengaturan.sesi.create') }}"
-               x-show="activeTab === 'sesi'"
-               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0052FF] hover:bg-[#0043D4] active:bg-[#0038B3] text-white text-sm font-semibold shadow-sm shadow-[#0052FF]/20 transition">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-                </svg>
-                <span>Tambah Sesi Baru</span>
-            </a>
+        <!-- Sub-Tab Switcher (Jadwal Sesi | Perangkat ESP32) + Waktu Sistem Real-Time -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="inline-flex items-center p-1 rounded-xl bg-white border border-gray-200 shadow-[0_1px_2px_rgba(0,0,0,0.03)] gap-1">
+                <button type="button"
+                        @click="switchTab('sesi')"
+                        :class="activeTab === 'sesi' ? 'bg-[#0052FF] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'"
+                        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-[13px] font-semibold transition whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <polyline points="12 7 12 12 15 15"></polyline>
+                    </svg>
+                    <span>Jadwal Sesi</span>
+                    <span :class="activeTab === 'sesi' ? 'bg-white/20 text-white' : 'bg-[#EFF4FF] text-[#0052FF]'"
+                          class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold">{{ $sesis->count() }}</span>
+                </button>
+                <button type="button"
+                        @click="switchTab('devices')"
+                        :class="activeTab === 'devices' ? 'bg-[#0052FF] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'"
+                        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-[13px] font-semibold transition whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                        <rect x="9" y="9" width="6" height="6"></rect>
+                    </svg>
+                    <span>Perangkat ESP32</span>
+                    <span :class="activeTab === 'devices' ? 'bg-white/20 text-white' : 'bg-[#EFF4FF] text-[#0052FF]'"
+                          class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold">{{ $allDevices->count() }}</span>
+                </button>
+            </div>
 
-            <button type="button"
-                    x-show="activeTab === 'devices'"
-                    x-cloak
-                    @click="openCreateDeviceModal()"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0052FF] hover:bg-[#0043D4] active:bg-[#0038B3] text-white text-sm font-semibold shadow-sm shadow-[#0052FF]/20 transition">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
-                </svg>
-                <span>Deteksi / Daftarkan ESP32</span>
-            </button>
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-medium text-gray-600 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                <span class="w-2 h-2 rounded-full bg-[#0052FF]"></span>
+                <span>Waktu Sistem:</span>
+                <span class="font-mono font-bold text-gray-900" x-text="clock">00:00:00</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#EFF4FF] text-[#0052FF] font-bold text-[10px]">WIB</span>
+            </div>
         </div>
     </div>
 
@@ -818,7 +862,7 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                                    class="w-4 h-4 rounded border-gray-300 text-[#0052FF] accent-[#0052FF] focus:ring-[#0052FF]/25 cursor-pointer"
                                    aria-label="Pilih semua sesi di halaman ini">
                         </th>
-                        <th class="py-3 px-4" x-show="sesiCols.nama">
+                        <th class="py-3 px-4 whitespace-nowrap" x-show="sesiCols.nama">
                             <div class="inline-flex items-center gap-1">
                                 <span>Nama &amp; Kode Sesi</span>
                                 <svg class="w-3.5 h-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -826,10 +870,10 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                                 </svg>
                             </div>
                         </th>
-                        <th class="py-3 px-4" x-show="sesiCols.perangkat">Perangkat ESP32</th>
-                        <th class="py-3 px-4" x-show="sesiCols.kategori">Kategori</th>
-                        <th class="py-3 px-4 text-center" x-show="sesiCols.aktif">Aktif Jam Ini</th>
-                        <th class="py-3 px-4" x-show="sesiCols.jadwal">
+                        <th class="py-3 px-4 whitespace-nowrap" x-show="sesiCols.perangkat">Perangkat ESP32</th>
+                        <th class="py-3 px-4 whitespace-nowrap" x-show="sesiCols.kategori">Kategori</th>
+                        <th class="py-3 px-4 text-center whitespace-nowrap" x-show="sesiCols.aktif">Aktif Jam Ini</th>
+                        <th class="py-3 px-4 whitespace-nowrap" x-show="sesiCols.jadwal">
                             <div class="inline-flex items-center gap-1">
                                 <span>Jadwal &amp; Target</span>
                                 <svg class="w-3.5 h-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -837,7 +881,7 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                                 </svg>
                             </div>
                         </th>
-                        <th class="py-3 pl-4 pr-5 text-right" x-show="sesiCols.aksi">Aksi</th>
+                        <th class="py-3 pl-4 pr-5 text-right whitespace-nowrap" x-show="sesiCols.aksi">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-sm bg-white">
@@ -871,25 +915,25 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                             </td>
 
                             <!-- Nama Sesi & Kode -->
-                            <td class="py-3.5 px-4" x-show="sesiCols.nama">
+                            <td class="py-3.5 px-4 min-w-[190px]" x-show="sesiCols.nama">
                                 <div class="font-semibold text-gray-900">{{ $s->nama_sesi }}</div>
                                 <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
-                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 font-mono text-[11px] font-semibold">
+                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 font-mono text-[11px] font-semibold whitespace-nowrap">
                                         {{ $s->kode_sesi }}
                                     </span>
                                     <span>•</span>
                                     @if(($s->toleransi_menit ?? 0) > 0)
-                                        <span>Toleransi {{ $s->toleransi_menit }} menit</span>
-                                     @else
-                                        <span>Tanpa batas terlambat</span>
+                                        <span class="whitespace-nowrap">Toleransi {{ $s->toleransi_menit }} menit</span>
+                                    @else
+                                        <span class="whitespace-nowrap">Tanpa batas terlambat</span>
                                     @endif
                                 </div>
                             </td>
 
                             <!-- Perangkat ESP32 -->
-                            <td class="py-3.5 px-4" x-show="sesiCols.perangkat">
+                            <td class="py-3.5 px-4 min-w-[200px]" x-show="sesiCols.perangkat">
                                 @if(isset($s->allocations) && $s->allocations->isNotEmpty())
-                                    <div class="flex flex-col gap-1.5">
+                                    <div class="flex flex-wrap gap-1.5">
                                         @foreach($s->allocations as $alloc)
                                             @php
                                                 $genderTag = '';
@@ -905,6 +949,10 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                                                     default => 'bg-gray-100 text-gray-800 border-gray-200',
                                                 };
 
+                                                $devLabel = trim((string) ($alloc->device_id ?: 'Semua Mesin'));
+                                                $locLabel = trim((string) ($alloc->device?->nama_lokasi ?? ''));
+                                                $showLocDiff = $locLabel !== '' && strcasecmp($locLabel, $devLabel) !== 0;
+
                                                 $targetDetail = '';
                                                 if ($alloc->target_kategori === 'kamar' && $alloc->target_filter) {
                                                     $targetDetail = 'Kamar: ' . \Illuminate\Support\Str::limit($alloc->target_filter, 18);
@@ -914,29 +962,37 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                                                     $targetDetail = 'Sekolah: ' . $alloc->target_filter;
                                                 }
                                             @endphp
-                                            <div class="flex items-center gap-1.5 flex-wrap">
-                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[11px] font-bold border {{ $badgeColor }}">
-                                                    <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <div class="inline-flex items-center gap-1.5 flex-wrap">
+                                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold border whitespace-nowrap {{ $badgeColor }}">
+                                                    <svg class="w-3.5 h-3.5 shrink-0 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                                         <rect x="4" y="4" width="16" height="16" rx="2"></rect>
                                                         <rect x="9" y="9" width="6" height="6"></rect>
                                                     </svg>
-                                                    <span>{{ $alloc->device_id ?: 'Semua Mesin' }}{{ $genderTag }}</span>
+                                                    <span>{{ $devLabel }}{{ $genderTag }}</span>
                                                 </span>
-                                                @if($alloc->device && $alloc->device->nama_lokasi)
-                                                    <span class="text-[11px] text-gray-500 font-medium">({{ $alloc->device->nama_lokasi }})</span>
+                                                @if($showLocDiff)
+                                                    <span class="text-[11px] text-gray-500 font-medium whitespace-nowrap">({{ $locLabel }})</span>
                                                 @endif
                                                 @if($targetDetail)
-                                                    <span class="text-[10.5px] text-gray-400">• {{ $targetDetail }}</span>
+                                                    <span class="text-[10.5px] text-gray-400 whitespace-nowrap">• {{ $targetDetail }}</span>
                                                 @endif
                                             </div>
                                         @endforeach
                                     </div>
                                 @elseif($s->device_id_target)
-                                    <div class="font-mono text-xs font-semibold text-[#0052FF]">{{ $s->device_id_target }}</div>
-                                    <div class="text-xs text-gray-500 mt-0.5">{{ $s->nama_lokasi ?? 'Lokasi belum diatur' }}</div>
+                                    @php
+                                        $devTarget = trim((string) $s->device_id_target);
+                                        $locTarget = trim((string) ($s->nama_lokasi ?? ''));
+                                    @endphp
+                                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#EFF4FF] text-[#0052FF] border border-[#0052FF]/20 font-mono text-[11px] font-semibold whitespace-nowrap">
+                                        {{ $devTarget }}
+                                    </div>
+                                    @if($locTarget !== '' && strcasecmp($locTarget, $devTarget) !== 0)
+                                        <div class="text-xs text-gray-500 mt-1">{{ $locTarget }}</div>
+                                    @endif
                                 @else
-                                    <span class="text-gray-700 font-medium">Semua Perangkat</span>
-                                    <div class="text-xs text-gray-400">Lintas lokasi (Global)</div>
+                                    <span class="text-gray-700 font-medium whitespace-nowrap">Semua Perangkat</span>
+                                    <div class="text-xs text-gray-400 whitespace-nowrap">Lintas lokasi (Global)</div>
                                 @endif
                             </td>
 
@@ -1171,12 +1227,12 @@ x-data="pengaturanSesiApp()" x-init="initApp()" @nfc-tab-switch.window="switchTa
                         <th class="py-3 pl-4 pr-2 w-10">
                             <span class="inline-block w-4 h-4 rounded border border-gray-300 bg-white"></span>
                         </th>
-                        <th class="py-3 px-4">Serial Hardware ESP32</th>
-                        <th class="py-3 px-4">Nama Lokasi</th>
-                        <th class="py-3 px-4">Area</th>
-                        <th class="py-3 px-4 text-center">Aktif</th>
-                        <th class="py-3 px-4">Koneksi &amp; Sesi</th>
-                        <th class="py-3 pl-4 pr-5 text-right">Aksi</th>
+                        <th class="py-3 px-4 whitespace-nowrap">Serial Hardware ESP32</th>
+                        <th class="py-3 px-4 whitespace-nowrap">Nama Lokasi</th>
+                        <th class="py-3 px-4 whitespace-nowrap">Area</th>
+                        <th class="py-3 px-4 text-center whitespace-nowrap">Aktif</th>
+                        <th class="py-3 px-4 whitespace-nowrap">Koneksi &amp; Sesi</th>
+                        <th class="py-3 pl-4 pr-5 text-right whitespace-nowrap">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-sm bg-white">
