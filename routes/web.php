@@ -72,6 +72,10 @@ Route::prefix('spmb')->name('spmb.')->group(function () {
 */
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+Route::post('/register', [AuthController::class, 'register'])
+    ->middleware('throttle:15,1')
+    ->name('register.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 /*
@@ -925,6 +929,10 @@ Route::get('/siswa/{id}/cetak-identitas', [SiswaController::class, 'cetakIdentit
             ->middleware('permission:pengguna,create')
             ->name('store');
 
+        Route::post('/approvers', [UserController::class, 'updateApprovers'])
+            ->middleware('permission:pengguna,edit')
+            ->name('approvers.update');
+
         Route::get('/{pengguna}/edit', [UserController::class, 'edit'])
             ->middleware('permission:pengguna,edit')
             ->name('edit');
@@ -932,6 +940,14 @@ Route::get('/siswa/{id}/cetak-identitas', [SiswaController::class, 'cetakIdentit
         Route::put('/{pengguna}', [UserController::class, 'update'])
             ->middleware('permission:pengguna,edit')
             ->name('update');
+
+        Route::post('/{pengguna}/approve', [UserController::class, 'approveRegistration'])
+            ->middleware('permission:pengguna,edit')
+            ->name('approve');
+
+        Route::post('/{pengguna}/reject', [UserController::class, 'rejectRegistration'])
+            ->middleware('permission:pengguna,edit')
+            ->name('reject');
 
         Route::post('/{pengguna}/reset-password', [UserController::class, 'resetPassword'])
             ->middleware('permission:pengguna,edit')

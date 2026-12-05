@@ -235,24 +235,37 @@
                     <div class="topbar-notif-wrap" id="topbarNotifWrap">
                         @php
                             $pendingGuruCount = \App\Models\User::where('mapel_status', 'menunggu')->count();
+                            $pendingAccountCount = ($authUser && $authUser->canApproveUserRegistrations())
+                                ? \App\Models\User::pendingRegistrationsCount()
+                                : 0;
+                            $totalNotifCount = $pendingGuruCount + $pendingAccountCount;
                         @endphp
                         <button type="button" class="topbar-icon-btn" id="topbarNotifToggle" aria-label="Notifikasi" title="Notifikasi">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                                 <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
                             </svg>
-                            @if($pendingGuruCount > 0)
+                            @if($totalNotifCount > 0)
                                 <span class="topbar-notif-badge"></span>
                             @endif
                         </button>
                         <div class="topbar-notif-menu" id="topbarNotifMenu" style="display:none;">
                             <div class="topbar-notif-header">
                                 <span style="font-weight:700; font-size:13px; color:var(--text-primary);">Notifikasi</span>
-                                @if($pendingGuruCount > 0)
-                                    <span class="topbar-notif-count">{{ $pendingGuruCount }} Baru</span>
+                                @if($totalNotifCount > 0)
+                                    <span class="topbar-notif-count">{{ $totalNotifCount }} Baru</span>
                                 @endif
                             </div>
                             <div class="topbar-notif-body">
+                                @if($pendingAccountCount > 0)
+                                    <a href="{{ route('pengguna.index') }}#antreanPersetujuan" class="topbar-notif-link">
+                                        <div class="topbar-notif-dot" style="background:#F59E0B;"></div>
+                                        <div>
+                                            <div style="font-weight:600; font-size:12.5px; color:var(--text-primary);">Persetujuan Akun Baru</div>
+                                            <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">Ada {{ $pendingAccountCount }} pendaftar akun menunggu persetujuan Anda.</div>
+                                        </div>
+                                    </a>
+                                @endif
                                 @if($pendingGuruCount > 0)
                                     <a href="{{ route('guru-sekolah.index') }}" class="topbar-notif-link">
                                         <div class="topbar-notif-dot"></div>
@@ -261,7 +274,8 @@
                                             <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">Ada {{ $pendingGuruCount }} pengajuan mapel menunggu verifikasi.</div>
                                         </div>
                                     </a>
-                                @else
+                                @endif
+                                @if($totalNotifCount === 0)
                                     <div style="padding:16px; text-align:center; color:var(--text-muted); font-size:12.5px;">
                                         Tidak ada notifikasi baru saat ini.
                                     </div>
@@ -285,7 +299,7 @@
                         <div class="user-dropdown" id="userDropdownMenu" style="display:none;">
                             <div class="user-dropdown-info">
                                 <div style="font-weight:700;font-size:13.5px;color:var(--text-primary);">{{ $authUser->name }}</div>
-                                <div class="user-dropdown-email">{{ $authUser->email }}</div>
+                                <div class="user-dropdown-email">{{ $authUser->email ?: ($authUser->jabatan ?: 'ID Login: ' . $authUser->name) }}</div>
                                 <div style="margin-top:6px;">
                                     <span class="badge-lembaga badge-lembaga-{{ $authUser->role === 'yayasan' ? 'yayasan' : 'smp' }}">
                                         {{ str_replace('_', ' ', $authUser->role) }}

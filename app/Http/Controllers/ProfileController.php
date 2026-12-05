@@ -52,9 +52,15 @@ class ProfileController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
+        $normalizedName = User::normalizeLoginName((string) $request->input('name', ''));
+        $request->merge([
+            'name'  => $normalizedName,
+            'email' => $request->filled('email') ? trim((string) $request->input('email')) : null,
+        ]);
+
         $validated = $request->validate([
-            'name'          => 'required|string|max:255',
-            'email'         => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'name'          => 'required|string|min:3|max:255',
+            'email'         => ['nullable', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
             'foto'          => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
             'hapus_foto'    => 'nullable|boolean',
             'nip'           => 'nullable|string|max:50',
@@ -66,13 +72,22 @@ class ProfileController extends Controller
             'alamat'        => 'nullable|string|max:1000',
         ], [
             'name.required'      => 'Nama lengkap wajib diisi.',
-            'email.required'     => 'Email wajib diisi.',
+            'name.min'           => 'Nama lengkap minimal 3 karakter.',
             'email.unique'       => 'Email sudah digunakan akun lain.',
             'email.email'        => 'Format email tidak valid.',
             'foto.image'         => 'File foto profil harus berupa gambar.',
             'foto.max'           => 'Ukuran foto profil maksimal 5MB.',
             'tanggal_lahir.date' => 'Format tanggal lahir tidak valid.',
         ]);
+
+        $duplicateName = User::where('id', '!=', $user->id)
+            ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($normalizedName, 'UTF-8')])
+            ->exists();
+        if ($duplicateName) {
+            return back()
+                ->withErrors(['name' => 'Nama lengkap ini sudah digunakan oleh akun lain.'])
+                ->withInput();
+        }
 
         if ($request->boolean('hapus_foto')) {
             if ($user->foto && \Illuminate\Support\Facades\Storage::disk('public')->exists($user->foto)) {
@@ -169,12 +184,12 @@ class ProfileController extends Controller
 
         $request->validate([
             'current_password' => 'required|current_password',
-            'password'         => 'required|string|min:6|confirmed',
+            'password'         => 'required|string|min:8|confirmed',
         ], [
             'current_password.required'         => 'Kata sandi saat ini wajib diisi.',
             'current_password.current_password' => 'Kata sandi saat ini tidak sesuai.',
             'password.required'                 => 'Kata sandi baru wajib diisi.',
-            'password.min'                      => 'Kata sandi baru minimal 6 karakter.',
+            'password.min'                      => 'Kata sandi baru minimal 8 karakter.',
             'password.confirmed'                => 'Konfirmasi kata sandi baru tidak cocok.',
         ]);
 

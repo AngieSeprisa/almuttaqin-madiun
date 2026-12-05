@@ -53,18 +53,18 @@
 
             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
                 <div class="login-field">
-                    <label for="name" class="login-label">Nama Lengkap <span style="color:#EF4444;">*</span></label>
+                    <label for="name" class="login-label">Nama Lengkap (ID Login) <span style="color:#EF4444;">*</span></label>
                     <input type="text" name="name" id="name" class="wizard-input" value="{{ old('name', $pengguna->name) }}" required>
                 </div>
 
                 <div class="login-field">
-                    <label for="email" class="login-label">Alamat Email <span style="color:#EF4444;">*</span></label>
-                    <input type="email" name="email" id="email" class="wizard-input" value="{{ old('email', $pengguna->email) }}" required>
+                    <label for="email" class="login-label">Alamat Email <span style="color:var(--text-muted); font-weight:500;">(Opsional)</span></label>
+                    <input type="email" name="email" id="email" class="wizard-input" value="{{ old('email', $pengguna->email) }}" placeholder="Opsional — login cukup pakai Nama Lengkap">
                 </div>
 
                 <div class="login-field">
                     <label for="password" class="login-label">Kata Sandi Baru</label>
-                    <input type="password" name="password" id="password" class="wizard-input" placeholder="Kosongkan jika tidak diubah">
+                    <input type="password" name="password" id="password" class="wizard-input" minlength="8" placeholder="Kosongkan jika tidak diubah (min. 8 karakter)">
                 </div>
 
                 <div class="login-field">

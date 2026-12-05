@@ -293,6 +293,46 @@
             flex-shrink: 0;
         }
 
+        .login-alert-success {
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+            color: #065f46;
+        }
+
+        .login-register-box {
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid #eef2f6;
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .login-register-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 8px;
+            width: 100%;
+            height: 44px;
+            border-radius: 9999px;
+            border: 1.5px solid #e2e8f0;
+            background: #f8fafc;
+            color: #4f46e5;
+            font-weight: 700;
+            font-size: 13.5px;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .login-register-link:hover {
+            border-color: #6366f1;
+            background: #eef2ff;
+            color: #4338ca;
+            transform: translateY(-1px);
+        }
+
         /* Input Controls (Pill Shaped per reference image) */
         .input-group-pill {
             position: relative;
@@ -603,6 +643,29 @@
                 color: #ffe4e6;
             }
 
+            .login-alert-success {
+                background: rgba(16, 185, 129, 0.24);
+                border-color: rgba(110, 231, 183, 0.45);
+                color: #d1fae5;
+            }
+
+            .login-register-box {
+                border-top-color: rgba(255, 255, 255, 0.18);
+                color: rgba(243, 240, 255, 0.85);
+            }
+
+            .login-register-link {
+                background: rgba(255, 255, 255, 0.14);
+                border-color: rgba(255, 255, 255, 0.30);
+                color: #ffffff;
+            }
+
+            .login-register-link:hover {
+                background: rgba(255, 255, 255, 0.24);
+                border-color: rgba(255, 255, 255, 0.55);
+                color: #ffffff;
+            }
+
             .form-input-pill {
                 background-color: rgba(255, 255, 255, 0.14);
                 border: 1.5px solid rgba(255, 255, 255, 0.24);
@@ -805,8 +868,18 @@
 
                 <div class="form-heading">
                     <h3 class="form-title">USER LOGIN</h3>
-                    <p class="form-subtitle">Masukkan akun Anda untuk melanjutkan</p>
+                    <p class="form-subtitle">Masuk menggunakan Nama Lengkap atau Email Anda</p>
                 </div>
+
+                @if(session('register_success'))
+                <div class="login-alert login-alert-success">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                    </svg>
+                    <div>{{ session('register_success') }}</div>
+                </div>
+                @endif
 
                 @if($errors->any())
                 <div class="login-alert">
@@ -822,14 +895,14 @@
                 <form action="{{ route('login.post') }}" method="POST">
                     @csrf
 
-                    <!-- Input Alamat Email / Username -->
+                    <!-- Input Nama Lengkap (ID) atau Email -->
                     <div class="input-group-pill">
-                        <input type="email"
-                               name="email"
-                               id="email"
+                        <input type="text"
+                               name="login"
+                               id="login"
                                class="form-input-pill"
-                               value="{{ old('email') }}"
-                               placeholder="Email Pengguna"
+                               value="{{ old('login', old('email')) }}"
+                               placeholder="Nama Lengkap atau Email"
                                required
                                autofocus
                                autocomplete="username">
@@ -878,6 +951,19 @@
                         <span>LOGIN</span>
                     </button>
                 </form>
+
+                <div class="login-register-box">
+                    <span>Belum memiliki akun?</span>
+                    <a href="{{ route('register') }}" class="login-register-link" id="btnGoRegister">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="8.5" cy="7" r="4"></circle>
+                            <line x1="20" y1="8" x2="20" y2="14"></line>
+                            <line x1="23" y1="11" x2="17" y2="11"></line>
+                        </svg>
+                        <span>Daftar Akun Baru</span>
+                    </a>
+                </div>
             </div>
         </div>
 

@@ -52,13 +52,13 @@
 
             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
                 <div class="login-field">
-                    <label for="name" class="login-label">Nama Lengkap <span style="color:#EF4444;">*</span></label>
+                    <label for="name" class="login-label">Nama Lengkap (ID Login) <span style="color:#EF4444;">*</span></label>
                     <input type="text" name="name" id="name" class="wizard-input" value="{{ old('name') }}" placeholder="Contoh: Ustadz Ahmad, S.Pd." required>
                 </div>
 
                 <div class="login-field">
-                    <label for="email" class="login-label">Alamat Email <span style="color:#EF4444;">*</span></label>
-                    <input type="email" name="email" id="email" class="wizard-input" value="{{ old('email') }}" placeholder="nama@almuttaqin.id" required>
+                    <label for="email" class="login-label">Alamat Email <span style="color:var(--text-muted); font-weight:500;">(Opsional)</span></label>
+                    <input type="email" name="email" id="email" class="wizard-input" value="{{ old('email') }}" placeholder="Opsional — login cukup pakai Nama Lengkap">
                 </div>
 
                 <div class="login-field">
@@ -73,7 +73,7 @@
                             </button>
                         </div>
                     </div>
-                    <input type="text" name="password" id="password" class="wizard-input" value="{{ old('password', 'Muttaqin2026!') }}" placeholder="Minimal 6 karakter" required>
+                    <input type="text" name="password" id="password" class="wizard-input" value="{{ old('password', 'Muttaqin2026!') }}" minlength="8" placeholder="Minimal 8 karakter" required>
                     <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:12px; font-weight:500; color:var(--text-secondary); margin-top:6px;">
                         <input type="checkbox" name="must_change_password" value="1" {{ old('must_change_password', '1') == '1' ? 'checked' : '' }} style="accent-color:var(--electric-blue); width:14px; height:14px;">
                         Wajibkan guru/pengguna ganti kata sandi saat login pertama

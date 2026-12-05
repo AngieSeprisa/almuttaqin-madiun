@@ -355,7 +355,7 @@
 
                 <div class="profile-biodata-grid">
                     <div class="clean-input-group">
-                        <label for="name" class="clean-input-label">Nama Lengkap <span style="color:#EF4444;">*</span></label>
+                        <label for="name" class="clean-input-label">Nama Lengkap (ID Login) <span style="color:#EF4444;">*</span></label>
                         <input type="text" name="name" id="name" class="clean-input-control" value="{{ old('name', $user->name) }}" required placeholder="Nama lengkap beserta gelar jika ada">
                     </div>
 
@@ -401,8 +401,8 @@
 
                 <div class="profile-kontak-grid">
                     <div class="clean-input-group">
-                        <label for="email" class="clean-input-label">Alamat Email <span style="color:#EF4444;">*</span></label>
-                        <input type="email" name="email" id="email" class="clean-input-control" value="{{ old('email', $user->email) }}" required placeholder="email@almuttaqin.id">
+                        <label for="email" class="clean-input-label">Alamat Email <span style="color:var(--text-muted); font-weight:500;">(Opsional)</span></label>
+                        <input type="email" name="email" id="email" class="clean-input-control" value="{{ old('email', $user->email) }}" placeholder="Opsional — login cukup pakai Nama Lengkap">
                     </div>
 
                     <div class="clean-input-group">

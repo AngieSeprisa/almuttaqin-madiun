@@ -152,6 +152,8 @@ class UserController extends Controller
 
         $query = User::with(['primaryLembaga', 'lembagas']);
 
+        $approvalFilter = (string) $request->input('status', '');
+
         if ($authUser && !$authUser->isYayasan()) {
             if ($scopedFormal) {
                 $query->forLembagaModel($scopedFormal);
@@ -164,7 +166,10 @@ class UserController extends Controller
                       ->orWhereHas('lembagas', fn ($l) => $l->whereIn('lembagas.id', $allowedIds));
                 });
             }
-            $query->where('role', '!=', 'yayasan');
+            $query->where('role', '!=', 'yayasan')
+                  ->where(function ($q) {
+                      $q->where('approval_status', 'approved')->orWhereNull('approval_status');
+                  });
         } else {
             $lembagas = Lembaga::where('is_active', true)->orderBy('urutan')->get();
             if ($request->filled('lembaga_id')) {
@@ -175,6 +180,22 @@ class UserController extends Controller
                       });
                 });
             }
+
+            if ($approvalFilter === 'pending') {
+                $query->where('approval_status', 'pending');
+            } elseif ($approvalFilter === 'rejected') {
+                $query->where('approval_status', 'rejected');
+            } elseif ($approvalFilter === 'approved') {
+                $query->where(function ($q) {
+                    $q->where('approval_status', 'approved')->orWhereNull('approval_status');
+                });
+            } elseif (!$request->filled('search')) {
+                // Default tampilkan akun yang sudah disetujui / ditolak di tabel utama;
+                // pendaftar berstatus pending disorot pada panel Antrean Persetujuan di bagian atas.
+                $query->where(function ($q) {
+                    $q->where('approval_status', '!=', 'pending')->orWhereNull('approval_status');
+                });
+            }
         }
 
         if ($request->filled('search')) {
@@ -182,7 +203,8 @@ class UserController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('jabatan', 'like', "%{$search}%");
+                  ->orWhere('jabatan', 'like', "%{$search}%")
+                  ->orWhere('telepon', 'like', "%{$search}%");
             });
         }
 
@@ -192,7 +214,40 @@ class UserController extends Controller
 
         $users = $query->latest('id')->paginate(15)->withQueryString();
 
-        return view('pengguna.index', compact('users', 'lembagas'));
+        $pendingUsers = collect();
+        $yayasanCandidates = collect();
+        $designatedApprovers = collect();
+        $permissionTemplates = collect();
+        $canApproveRegistrations = $authUser ? $authUser->canApproveUserRegistrations() : false;
+
+        if ($authUser && $authUser->isYayasan()) {
+            $pendingUsers = User::with(['primaryLembaga', 'lembagas'])
+                ->where('approval_status', 'pending')
+                ->latest('id')
+                ->get();
+
+            $yayasanCandidates = User::whereIn('role', ['yayasan', 'super_admin'])
+                ->where('is_active', true)
+                ->where(function ($q) {
+                    $q->where('approval_status', 'approved')->orWhereNull('approval_status');
+                })
+                ->orderBy('name')
+                ->get();
+
+            $designatedApprovers = $yayasanCandidates->where('can_approve_users', true)->values();
+            $permissionTemplates = PermissionTemplate::orderBy('nama')->get();
+        }
+
+        return view('pengguna.index', compact(
+            'users',
+            'lembagas',
+            'pendingUsers',
+            'yayasanCandidates',
+            'designatedApprovers',
+            'permissionTemplates',
+            'canApproveRegistrations',
+            'approvalFilter'
+        ));
     }
 
     /**
@@ -227,24 +282,38 @@ class UserController extends Controller
 
         $allowedRoles = ($authUser && !$authUser->isYayasan()) ? 'admin_lembaga,guru' : 'yayasan,admin_lembaga,guru';
 
+        $normalizedName = User::normalizeLoginName((string) $request->input('name', ''));
+        $request->merge([
+            'name'  => $normalizedName,
+            'email' => $request->filled('email') ? trim((string) $request->input('email')) : null,
+        ]);
+
         $validated = $request->validate([
-            'name'        => 'required|string|max:255',
-            'email'       => 'required|email|unique:users,email|max:255',
-            'password'    => 'required|string|min:6',
+            'name'        => 'required|string|min:3|max:255',
+            'email'       => 'nullable|email|unique:users,email|max:255',
+            'password'    => 'required|string|min:8',
             'role'        => "required|in:{$allowedRoles}",
             'jabatan'     => 'nullable|string|max:100',
             'lembagas'    => 'required|array|min:1',
             'lembagas.*'  => 'exists:lembagas,id',
             'is_active'   => 'nullable|boolean',
         ], [
-            'name.required'       => 'Nama pengguna wajib diisi.',
-            'email.required'      => 'Email wajib diisi.',
+            'name.required'       => 'Nama lengkap wajib diisi sebagai ID login.',
+            'name.min'            => 'Nama lengkap minimal 3 karakter.',
+            'email.email'         => 'Format alamat email tidak valid.',
             'email.unique'        => 'Email sudah digunakan oleh akun lain.',
             'password.required'   => 'Kata sandi wajib diisi.',
-            'password.min'        => 'Kata sandi minimal 6 karakter.',
+            'password.min'        => 'Kata sandi minimal 8 karakter.',
             'role.required'       => 'Peran pengguna wajib dipilih.',
             'lembagas.required'   => 'Pilih minimal satu lembaga.',
         ]);
+
+        $duplicateName = User::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($normalizedName, 'UTF-8')])->exists();
+        if ($duplicateName) {
+            return back()
+                ->withErrors(['name' => 'Nama lengkap ini sudah digunakan oleh akun lain.'])
+                ->withInput();
+        }
 
         if ($authUser && !$authUser->isYayasan()) {
             $allowedLembagaIds = $scopedFormal
@@ -282,12 +351,15 @@ class UserController extends Controller
 
         $user = User::create([
             'name'                 => $validated['name'],
-            'email'                => $validated['email'],
+            'email'                => $validated['email'] ?? null,
             'password'             => Hash::make($validated['password']),
             'role'                 => $validated['role'],
             'jabatan'              => $validated['jabatan'] ?? null,
             'primary_lembaga_id'   => $primaryLembagaId,
             'is_active'            => $request->boolean('is_active', true),
+            'approval_status'      => 'approved',
+            'approved_by'          => $authUser?->id,
+            'approved_at'          => now(),
             'must_change_password' => $request->boolean('must_change_password', true),
         ]);
 
@@ -367,23 +439,39 @@ class UserController extends Controller
         $scopedFormal = Lembaga::activeScopedFormal($authUser);
         $allowedRoles = ($authUser && !$authUser->isYayasan()) ? 'admin_lembaga,guru' : 'yayasan,admin_lembaga,guru';
 
+        $normalizedName = User::normalizeLoginName((string) $request->input('name', ''));
+        $request->merge([
+            'name'  => $normalizedName,
+            'email' => $request->filled('email') ? trim((string) $request->input('email')) : null,
+        ]);
+
         $validated = $request->validate([
-            'name'        => 'required|string|max:255',
-            'email'       => ['required', 'email', 'max:255', Rule::unique('users')->ignore($pengguna->id)],
-            'password'    => 'nullable|string|min:6',
+            'name'        => 'required|string|min:3|max:255',
+            'email'       => ['nullable', 'email', 'max:255', Rule::unique('users')->ignore($pengguna->id)],
+            'password'    => 'nullable|string|min:8',
             'role'        => "required|in:{$allowedRoles}",
             'jabatan'     => 'nullable|string|max:100',
             'lembagas'    => 'required|array|min:1',
             'lembagas.*'  => 'exists:lembagas,id',
             'is_active'   => 'nullable|boolean',
         ], [
-            'name.required'       => 'Nama pengguna wajib diisi.',
-            'email.required'      => 'Email wajib diisi.',
+            'name.required'       => 'Nama lengkap wajib diisi sebagai ID login.',
+            'name.min'            => 'Nama lengkap minimal 3 karakter.',
+            'email.email'         => 'Format alamat email tidak valid.',
             'email.unique'        => 'Email sudah digunakan akun lain.',
-            'password.min'        => 'Kata sandi minimal 6 karakter.',
+            'password.min'        => 'Kata sandi minimal 8 karakter.',
             'role.required'       => 'Peran pengguna wajib dipilih.',
             'lembagas.required'   => 'Pilih minimal satu lembaga.',
         ]);
+
+        $duplicateName = User::where('id', '!=', $pengguna->id)
+            ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($normalizedName, 'UTF-8')])
+            ->exists();
+        if ($duplicateName) {
+            return back()
+                ->withErrors(['name' => 'Nama lengkap ini sudah digunakan oleh akun lain.'])
+                ->withInput();
+        }
 
         if ($authUser && !$authUser->isYayasan()) {
             $allowedLembagaIds = $scopedFormal
@@ -421,12 +509,16 @@ class UserController extends Controller
 
         $updateData = [
             'name'               => $validated['name'],
-            'email'              => $validated['email'],
+            'email'              => $validated['email'] ?? null,
             'role'               => $validated['role'],
             'jabatan'            => $validated['jabatan'] ?? null,
             'primary_lembaga_id' => $primaryLembagaId,
             'is_active'          => $request->boolean('is_active'),
         ];
+
+        if ($validated['role'] !== 'yayasan' && $pengguna->can_approve_users) {
+            $updateData['can_approve_users'] = false;
+        }
 
         if (!empty($validated['password'])) {
             $updateData['password'] = Hash::make($validated['password']);
@@ -438,6 +530,153 @@ class UserController extends Controller
         $this->savePermissions($pengguna, $request->input('permissions', []));
 
         return redirect()->route('pengguna.index')->with('success', 'Data pengguna berhasil diperbarui.');
+    }
+
+    /**
+     * Perbarui daftar Admin Yayasan yang ditunjuk sebagai Pengapprove Akun Baru
+     */
+    public function updateApprovers(Request $request)
+    {
+        /** @var User|null $authUser */
+        $authUser = Auth::user();
+        if (!$authUser || !$authUser->isYayasan()) {
+            abort(403, 'Hanya Admin Yayasan yang dapat mengatur pengapprove pendaftaran akun.');
+        }
+
+        $validated = $request->validate([
+            'approver_ids'   => 'nullable|array',
+            'approver_ids.*' => 'integer|exists:users,id',
+        ]);
+
+        $requestedIds = array_values(array_unique(array_map('intval', $validated['approver_ids'] ?? [])));
+
+        $validIds = User::whereIn('id', $requestedIds)
+            ->whereIn('role', ['yayasan', 'super_admin'])
+            ->where('is_active', true)
+            ->where(function ($q) {
+                $q->where('approval_status', 'approved')->orWhereNull('approval_status');
+            })
+            ->pluck('id')
+            ->all();
+
+        User::where('can_approve_users', true)->update(['can_approve_users' => false]);
+        if (!empty($validIds)) {
+            User::whereIn('id', $validIds)->update(['can_approve_users' => true]);
+        }
+
+        $msg = !empty($validIds)
+            ? 'Pengapprove pendaftaran akun berhasil disimpan (' . count($validIds) . ' Admin Yayasan ditunjuk).'
+            : 'Penunjukan pengapprove khusus dikosongkan. Sementara ini seluruh Admin Yayasan aktif dapat menyetujui pendaftaran akun.';
+
+        return redirect()->route('pengguna.index')->with('success', $msg);
+    }
+
+    /**
+     * Setujui pengajuan akun mandiri oleh Pengapprove yang ditunjuk
+     */
+    public function approveRegistration(Request $request, User $pengguna)
+    {
+        /** @var User|null $authUser */
+        $authUser = Auth::user();
+        if (!$authUser || !$authUser->canApproveUserRegistrations()) {
+            abort(403, 'Anda tidak ditunjuk sebagai pengapprove pendaftaran akun baru.');
+        }
+
+        $validated = $request->validate([
+            'role'                   => 'required|in:yayasan,admin_lembaga,guru',
+            'lembagas'               => 'required|array|min:1',
+            'lembagas.*'             => 'integer|exists:lembagas,id',
+            'permission_template_id' => 'nullable|integer|exists:permission_templates,id',
+            'approval_note'          => 'nullable|string|max:500',
+        ], [
+            'role.required'     => 'Peran sistem wajib dipilih.',
+            'lembagas.required' => 'Pilih minimal satu lembaga untuk pengguna ini.',
+        ]);
+
+        $lembagaIds = array_values(array_unique(array_map('intval', $validated['lembagas'])));
+        $primaryLembagaId = $lembagaIds[0] ?? null;
+
+        if (!empty($pengguna->jabatan)) {
+            $jab = strtolower((string) $pengguna->jabatan);
+            foreach ($lembagaIds as $lemId) {
+                $lem = Lembaga::find($lemId);
+                if (!$lem) {
+                    continue;
+                }
+                $tokens = array_unique(array_filter([
+                    strtolower(trim((string) ($lem->kode ?? ''))),
+                    strtolower(trim((string) ($lem->singkatan ?? ''))),
+                ]));
+                foreach ($tokens as $tok) {
+                    if (preg_match('/(?<![a-z0-9])' . preg_quote($tok, '/') . '(?![a-z0-9])/i', $jab)) {
+                        $primaryLembagaId = $lem->id;
+                        break 2;
+                    }
+                }
+            }
+        }
+
+        $pengguna->update([
+            'role'                 => $validated['role'],
+            'primary_lembaga_id'   => $primaryLembagaId,
+            'is_active'            => true,
+            'approval_status'      => 'approved',
+            'approved_by'          => $authUser->id,
+            'approved_at'          => now(),
+            'approval_note'        => !empty($validated['approval_note']) ? trim((string) $validated['approval_note']) : null,
+            'must_change_password' => false,
+        ]);
+
+        $pengguna->lembagas()->sync($lembagaIds);
+
+        if (!empty($validated['permission_template_id'])) {
+            $template = PermissionTemplate::find($validated['permission_template_id']);
+            if ($template && is_array($template->permissions)) {
+                $permissionsInput = [];
+                foreach ($template->permissions as $menuCode => $actions) {
+                    if (!is_array($actions)) {
+                        continue;
+                    }
+                    $permissionsInput[$menuCode] = [
+                        'view'   => in_array('view', $actions, true),
+                        'create' => in_array('create', $actions, true),
+                        'edit'   => in_array('edit', $actions, true),
+                        'delete' => in_array('delete', $actions, true),
+                    ];
+                }
+                $this->savePermissions($pengguna, $permissionsInput);
+            }
+        }
+
+        return redirect()->route('pengguna.index')
+            ->with('success', 'Akun "' . $pengguna->name . '" berhasil disetujui dan sekarang sudah aktif.');
+    }
+
+    /**
+     * Tolak pengajuan akun mandiri oleh Pengapprove yang ditunjuk
+     */
+    public function rejectRegistration(Request $request, User $pengguna)
+    {
+        /** @var User|null $authUser */
+        $authUser = Auth::user();
+        if (!$authUser || !$authUser->canApproveUserRegistrations()) {
+            abort(403, 'Anda tidak ditunjuk sebagai pengapprove pendaftaran akun baru.');
+        }
+
+        $validated = $request->validate([
+            'approval_note' => 'nullable|string|max:500',
+        ]);
+
+        $pengguna->update([
+            'is_active'       => false,
+            'approval_status' => 'rejected',
+            'approved_by'     => $authUser->id,
+            'approved_at'     => now(),
+            'approval_note'   => !empty($validated['approval_note']) ? trim((string) $validated['approval_note']) : null,
+        ]);
+
+        return redirect()->route('pengguna.index')
+            ->with('success', 'Pengajuan akun "' . $pengguna->name . '" telah ditolak.');
     }
 
     /**
@@ -462,10 +701,10 @@ class UserController extends Controller
     {
         $this->ensureManagedUserInRoom(Auth::user(), $pengguna);
         $validated = $request->validate([
-            'password' => 'required|string|min:6',
+            'password' => 'required|string|min:8',
         ], [
             'password.required' => 'Kata sandi baru wajib diisi.',
-            'password.min'      => 'Kata sandi baru minimal 6 karakter.',
+            'password.min'      => 'Kata sandi baru minimal 8 karakter.',
         ]);
 
         $pengguna->password = Hash::make($validated['password']);

@@ -89,7 +89,7 @@
                 <div class="clean-input-group">
                     <label for="password" class="clean-input-label">Kata Sandi Baru <span style="color:#EF4444;">*</span></label>
                     <div class="password-field-wrapper">
-                        <input type="password" name="password" id="password" class="clean-input-control" required placeholder="Minimal 6 karakter">
+                        <input type="password" name="password" id="password" class="clean-input-control" minlength="8" required placeholder="Minimal 8 karakter">
                         <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('password', this)" aria-label="Lihat kata sandi">
                             <svg class="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
                                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>

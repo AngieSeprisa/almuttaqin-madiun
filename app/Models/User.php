@@ -45,6 +45,11 @@ class User extends Authenticatable
         'pondok_materi',
         'pondok_catatan',
         'is_active',
+        'approval_status',
+        'approved_by',
+        'approved_at',
+        'approval_note',
+        'can_approve_users',
         'must_change_password',
     ];
 
@@ -69,10 +74,12 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'can_approve_users' => 'boolean',
             'is_guru_sekolah' => 'boolean',
             'is_guru_pondok' => 'boolean',
             'pondok_kelas_ids' => 'array',
             'must_change_password' => 'boolean',
+            'approved_at' => 'datetime',
             'mapel_diajukan_at' => 'datetime',
             'mapel_diverifikasi_at' => 'datetime',
         ];
@@ -116,6 +123,109 @@ class User extends Authenticatable
     public function mapelDiverifikasiBy()
     {
         return $this->belongsTo(User::class, 'mapel_diverifikasi_by');
+    }
+
+    /**
+     * Relasi ke user yayasan yang menyetujui / menolak pendaftaran akun
+     */
+    public function approvedBy()
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /**
+     * Normalisasi nama lengkap yang dijadikan ID login (rapikan spasi berlebih).
+     */
+    public static function normalizeLoginName(string $name): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', trim($name)));
+    }
+
+    /**
+     * Cek apakah sudah ada minimal satu akun Yayasan aktif yang ditunjuk sebagai Pengapprove Akun.
+     */
+    public static function hasDesignatedApprovers(): bool
+    {
+        return static::whereIn('role', ['yayasan', 'super_admin'])
+            ->where('is_active', true)
+            ->where(function ($q) {
+                $q->where('approval_status', 'approved')->orWhereNull('approval_status');
+            })
+            ->where('can_approve_users', true)
+            ->exists();
+    }
+
+    /**
+     * Cek apakah user ini berhak menyetujui/menolak pendaftaran akun mandiri.
+     * Jika belum ada satupun Pengapprove yang ditunjuk, seluruh akun Yayasan aktif menjadi fallback sementara.
+     */
+    public function canApproveUserRegistrations(): bool
+    {
+        if (!$this->isYayasan() || !$this->is_active || !$this->isApprovedAccount()) {
+            return false;
+        }
+
+        if (static::hasDesignatedApprovers()) {
+            return (bool) $this->can_approve_users;
+        }
+
+        return true;
+    }
+
+    /**
+     * Jumlah pendaftaran akun baru yang sedang menunggu persetujuan.
+     */
+    public static function pendingRegistrationsCount(): int
+    {
+        return static::where('approval_status', 'pending')->count();
+    }
+
+    public function isPendingApproval(): bool
+    {
+        return $this->approval_status === 'pending';
+    }
+
+    public function isRejectedApproval(): bool
+    {
+        return $this->approval_status === 'rejected';
+    }
+
+    public function isApprovedAccount(): bool
+    {
+        return empty($this->approval_status) || $this->approval_status === 'approved';
+    }
+
+    /**
+     * Temukan akun berdasarkan Nama Lengkap (ID login baru, case-insensitive) atau Email (kompatibilitas akun lama).
+     */
+    public static function findByLoginIdentifier(string $identifier): ?self
+    {
+        $raw = trim($identifier);
+        if ($raw === '') {
+            return null;
+        }
+
+        $normalized = static::normalizeLoginName($raw);
+        $lowerRaw = mb_strtolower($raw, 'UTF-8');
+        $lowerNorm = mb_strtolower($normalized, 'UTF-8');
+
+        $findByEmail = function () use ($lowerRaw) {
+            return static::whereNotNull('email')
+                ->whereRaw('LOWER(email) = ?', [$lowerRaw])
+                ->first();
+        };
+
+        $findByName = function () use ($lowerRaw, $lowerNorm) {
+            return static::whereRaw('LOWER(TRIM(name)) = ?', [$lowerNorm])
+                ->orWhereRaw('LOWER(TRIM(name)) = ?', [$lowerRaw])
+                ->first();
+        };
+
+        if (str_contains($raw, '@')) {
+            return $findByEmail() ?? $findByName();
+        }
+
+        return $findByName() ?? $findByEmail();
     }
 
     /**
