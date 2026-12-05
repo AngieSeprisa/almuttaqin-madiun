@@ -384,7 +384,7 @@
     }
     .fi-ta-search-btn {
         position: absolute;
-        left: 8px;
+        left: 10px;
         top: 50%;
         transform: translateY(-50%);
         background: transparent;
@@ -410,7 +410,7 @@
     .fi-ta-search-input {
         width: 100%;
         height: 38px;
-        padding: 7px 32px 7px 32px;
+        padding: 7px 34px 7px 38px;
         font-size: 13px;
         border: 1px solid #d1d5db;
         border-radius: 8px;
@@ -420,6 +420,17 @@
         outline: none;
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
         box-sizing: border-box;
+    }
+    .rp-search-highlight {
+        background: #fef08a;
+        color: #111827;
+        border-radius: 3px;
+        padding: 0 2px;
+        font-weight: 700;
+    }
+    html.dark-mode .rp-search-highlight {
+        background: #854d0e;
+        color: #fef9c3;
     }
     .fi-ta-search-input:focus {
         border-color: #6366f1;
@@ -1431,7 +1442,7 @@
         <div class="fi-ta-toolbar">
             <div class="fi-ta-title-wrap">
                 <h3 class="fi-ta-title">{{ $tableTitle ?? 'Data Presensi Pondok' }}</h3>
-                <span class="fi-ta-badge">{{ $stats['total_target'] }} Santri</span>
+                <span class="fi-ta-badge" id="rpSantriCountBadge">{{ $stats['total_target'] }} Santri</span>
             </div>
 
             <div class="fi-ta-actions">
@@ -1475,6 +1486,7 @@
 
                 {{-- Unduh Rekap Excel / CSV --}}
                 <a href="{{ route(($routeBase ?? 'rekap.pondok') . '.export', array_merge(request()->query(), ['format' => 'excel'])) }}"
+                   id="btnUnduhRekap"
                    class="fi-btn-secondary"
                    title="Unduh Rekap Excel / CSV">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
@@ -1487,6 +1499,7 @@
 
                 {{-- Cetak / PDF --}}
                 <a href="{{ route(($routeBase ?? 'rekap.pondok') . '.export', array_merge(request()->query(), ['format' => 'pdf'])) }}"
+                   id="btnCetakPdf"
                    target="_blank"
                    class="fi-btn-secondary"
                    title="Cetak Laporan / Simpan PDF">
@@ -1523,7 +1536,7 @@
                         <th class="rp-col-aksi" style="text-align:center;width:16%;">Aksi</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="rpTableBody">
                     @forelse($paginatedRows as $row)
                     @php
                         $izinTotal = (int) $row['total_i'] + (int) $row['total_s'];
@@ -1595,7 +1608,7 @@
 
         {{-- FOOTER PAGINATION --}}
         <div class="fi-ta-footer">
-            <div>
+            <div id="rpPaginationInfo">
                 @php
                     $from = $paginatedRows->total() > 0 ? ($paginatedRows->currentPage() - 1) * $paginatedRows->perPage() + 1 : 0;
                     $to = min($paginatedRows->currentPage() * $paginatedRows->perPage(), $paginatedRows->total());
@@ -1603,7 +1616,7 @@
                 Showing {{ $from }} to {{ $to }} of {{ $paginatedRows->total() }} results
             </div>
 
-            <div class="rp-footer-controls" style="display:flex;align-items:center;gap:16px;">
+            <div class="rp-footer-controls" id="rpFooterControls" style="display:flex;align-items:center;gap:16px;">
                 {{-- Per Page Dropdown --}}
                 <div style="display:flex;align-items:center;gap:6px;">
                     <span>Per page</span>
@@ -1864,6 +1877,10 @@
 
 <script>
     window.REKAP_PONDOK_DATA = {!! json_encode($santriMap, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!};
+    window.REKAP_PONDOK_ORDER = {!! json_encode(collect($rows)->pluck('siswa_id')->values()->all()) !!};
+    window.REKAP_PAGE_ORDER = {!! json_encode(collect($paginatedRows->items())->pluck('siswa_id')->values()->all()) !!};
+    window.REKAP_INITIAL_SEARCH = {!! json_encode((string) $search) !!};
+    window.REKAP_PER_PAGE = {{ (int) $perPage }};
     window.REKAP_SHOLAT_DATA = window.REKAP_PONDOK_DATA; // Kompatibilitas alias
     window.WA_SESSIONS_DATA = {!! json_encode($waSessions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!};
     window.WA_DATE_FORMATTED = {!! json_encode($waDateFormatted) !!};
@@ -2491,11 +2508,115 @@
         }
     });
 
-    // Server-side live search with debounce & instant triggers
+    // Instant client-side live search (tanpa reload halaman & kursor tetap aktif saat mengetik)
     var searchInput = document.getElementById('filamentLiveSearch');
     var clearBtn = document.getElementById('btnSearchClear');
     var searchBtn = document.getElementById('btnExecuteSearch');
-    var searchTimer = null;
+    var tableBodyEl = document.getElementById('rpTableBody');
+    var countBadgeEl = document.getElementById('rpSantriCountBadge');
+    var paginationInfoEl = document.getElementById('rpPaginationInfo');
+    var footerControlsEl = document.getElementById('rpFooterControls');
+    var hiddenSearchEl = document.getElementById('filterHiddenSearch');
+    var btnUnduhRekapEl = document.getElementById('btnUnduhRekap');
+    var btnCetakPdfEl = document.getElementById('btnCetakPdf');
+
+    var initialServerSearch = (window.REKAP_INITIAL_SEARCH || '').trim().toLowerCase();
+    var initialPaginationText = paginationInfoEl ? paginationInfoEl.textContent : '';
+    var fullDatasetLoading = false;
+    var fullDatasetLoaded = (initialServerSearch === '');
+
+    function escapeHtmlRp(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function escapeRegexRp(str) {
+        return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function highlightTextRp(text, tokens) {
+        var safe = escapeHtmlRp(text);
+        if (!tokens || tokens.length === 0) return safe;
+        var validTokens = tokens.filter(function (t) { return t.length > 0; });
+        if (validTokens.length === 0) return safe;
+        try {
+            var pattern = validTokens.map(escapeRegexRp).join('|');
+            var regex = new RegExp('(' + pattern + ')', 'gi');
+            return safe.replace(regex, '<mark class="rp-search-highlight">$1</mark>');
+        } catch (e) {
+            return safe;
+        }
+    }
+
+    function buildSantriRowHtml(item, tokens) {
+        var id = item.siswa_id;
+        var hadir = Number(item.hadir || 0);
+        var telat = Number(item.terlambat || 0);
+        var izinTotal = Number(item.izin || 0) + Number(item.sakit || 0);
+        var alfa = Number(item.alpa || 0);
+        var searchHaystack = ((item.nama || '') + ' ' + (item.nisn || '') + ' ' + (item.kamar || '') + ' ' + (item.kelas || '')).toLowerCase();
+        var namaHtml = highlightTextRp(item.nama || '', tokens);
+
+        return '<tr class="fi-row-santri js-trigger-detail" data-siswa-id="' + id + '" data-search="' + escapeHtmlRp(searchHaystack) + '">' +
+            '<td>' +
+                '<a href="javascript:void(0)" class="fi-nama-link js-trigger-detail" data-siswa-id="' + id + '">' + namaHtml + '</a>' +
+            '</td>' +
+            '<td class="rp-col-num" style="text-align:center;">' +
+                '<span id="colHadir-' + id + '" class="rp-num-val num-h ' + (hadir === 0 ? 'is-zero' : '') + '" style="color:#15803d;">' + hadir + '</span>' +
+            '</td>' +
+            '<td class="rp-col-num" style="text-align:center;">' +
+                '<span id="colTelat-' + id + '" class="rp-num-val num-t ' + (telat === 0 ? 'is-zero' : '') + '" style="color:#b45309;">' + telat + '</span>' +
+            '</td>' +
+            '<td class="rp-col-num" style="text-align:center;">' +
+                '<span id="colIzin-' + id + '" class="rp-num-val num-i ' + (izinTotal === 0 ? 'is-zero' : '') + '" style="color:#4338ca;">' + izinTotal + '</span>' +
+            '</td>' +
+            '<td class="rp-col-num rp-col-alfa" style="text-align:center;">' +
+                '<span id="colAlfa-' + id + '" class="rp-num-val num-a ' + (alfa === 0 ? 'is-zero' : '') + '" style="color:#dc2626;">' + alfa + '</span>' +
+            '</td>' +
+            '<td class="rp-col-aksi" style="text-align:center;">' +
+                '<button type="button" class="btn-detail-pill js-trigger-detail" data-siswa-id="' + id + '" title="Lihat Rincian Kehadiran Siswa">' +
+                    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                        '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>' +
+                        '<circle cx="12" cy="12" r="3"></circle>' +
+                    '</svg>' +
+                    '<span>Detail</span>' +
+                '</button>' +
+            '</td>' +
+        '</tr>';
+    }
+
+    function syncSearchUrls(q) {
+        if (hiddenSearchEl) {
+            hiddenSearchEl.value = q;
+        }
+        try {
+            var currUrl = new URL(window.location.href);
+            if (q) {
+                currUrl.searchParams.set('search', q);
+                currUrl.searchParams.set('page', '1');
+            } else {
+                currUrl.searchParams.delete('search');
+            }
+            window.history.replaceState({}, '', currUrl.toString());
+        } catch (e) {}
+
+        [btnUnduhRekapEl, btnCetakPdfEl].forEach(function (linkEl) {
+            if (!linkEl) return;
+            try {
+                var u = new URL(linkEl.href, window.location.origin);
+                if (q) {
+                    u.searchParams.set('search', q);
+                } else {
+                    u.searchParams.delete('search');
+                }
+                linkEl.href = u.toString();
+            } catch (e) {}
+        });
+    }
 
     function updateClearBtn() {
         if (clearBtn && searchInput) {
@@ -2503,37 +2624,157 @@
         }
     }
 
-    function executeSearch(query) {
-        var url = new URL(window.location.href);
-        var q = (query || '').trim();
-        if (q) {
-            url.searchParams.set('search', q);
-        } else {
-            url.searchParams.delete('search');
+    function loadFullDatasetIfNeeded(callback) {
+        if (fullDatasetLoaded) {
+            if (callback) callback();
+            return;
         }
-        url.searchParams.set('page', 1);
-        window.location.href = url.toString();
+        if (fullDatasetLoading) return;
+        fullDatasetLoading = true;
+
+        var fetchUrl = new URL(window.location.href);
+        fetchUrl.searchParams.delete('search');
+        fetchUrl.searchParams.delete('page');
+        fetchUrl.searchParams.set('live_search_json', '1');
+
+        fetch(fetchUrl.toString(), {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(function (res) { return res.json(); })
+        .then(function (payload) {
+            if (payload && payload.data && Array.isArray(payload.order)) {
+                // Pertahankan perubahan status terbaru yang mungkin baru saja diedit user
+                var existing = window.REKAP_PONDOK_DATA || {};
+                Object.keys(payload.data).forEach(function (k) {
+                    if (!existing[k]) {
+                        existing[k] = payload.data[k];
+                    }
+                });
+                window.REKAP_PONDOK_DATA = existing;
+                window.REKAP_SHOLAT_DATA = existing;
+                window.REKAP_PONDOK_ORDER = payload.order;
+                window.REKAP_PAGE_ORDER = payload.order.slice(0, window.REKAP_PER_PAGE || 10);
+                initialServerSearch = '';
+                initialPaginationText = payload.order.length > 0
+                    ? ('Showing 1 to ' + Math.min(window.REKAP_PAGE_ORDER.length, payload.order.length) + ' of ' + payload.order.length + ' results')
+                    : 'Showing 0 to 0 of 0 results';
+                fullDatasetLoaded = true;
+            }
+        })
+        .catch(function () {})
+        .finally(function () {
+            fullDatasetLoading = false;
+            if (callback) callback();
+        });
+    }
+
+    function applyInstantSearch(rawQuery) {
+        if (!tableBodyEl) return;
+
+        var q = (rawQuery || '').trim();
+        var qLower = q.toLowerCase();
+        syncSearchUrls(q);
+
+        // Jika halaman awalnya dibuka dengan ?search=ro, lalu user menghapus atau mengganti ke kata lain,
+        // muat seluruh daftar santri sekali via AJAX ringan tanpa reload & tanpa hilangkan kursor
+        if (!fullDatasetLoaded && (!qLower || qLower.indexOf(initialServerSearch) === -1)) {
+            loadFullDatasetIfNeeded(function () {
+                applyInstantSearch(searchInput ? searchInput.value : '');
+            });
+            return;
+        }
+
+        var allOrder = Array.isArray(window.REKAP_PONDOK_ORDER) ? window.REKAP_PONDOK_ORDER : [];
+        var dataMap = window.REKAP_PONDOK_DATA || {};
+
+        if (!qLower) {
+            // Kosong -> kembalikan ke tampilan halaman aktif menggunakan data terbaru di memori
+            var pageOrder = Array.isArray(window.REKAP_PAGE_ORDER) ? window.REKAP_PAGE_ORDER : allOrder.slice(0, window.REKAP_PER_PAGE || 10);
+            var htmlReset = '';
+            pageOrder.forEach(function (id) {
+                var item = dataMap[id] || dataMap[String(id)];
+                if (item) htmlReset += buildSantriRowHtml(item, []);
+            });
+            if (!htmlReset) {
+                htmlReset = '<tr><td colspan="6" style="text-align:center;padding:48px 16px;color:#9ca3af;">Tidak ada data presensi pondok santri yang ditemukan sesuai filter.</td></tr>';
+            }
+            tableBodyEl.innerHTML = htmlReset;
+
+            if (countBadgeEl) countBadgeEl.textContent = allOrder.length + ' Santri';
+            if (paginationInfoEl) {
+                paginationInfoEl.textContent = initialPaginationText || 'Showing 0 to 0 of 0 results';
+            }
+            if (footerControlsEl) footerControlsEl.style.display = 'flex';
+            return;
+        }
+
+        // Filter instan seluruh santri (mendukung pencarian multi-kata)
+        var tokens = qLower.split(/\s+/).filter(Boolean);
+        var matchedItems = [];
+        for (var i = 0; i < allOrder.length; i++) {
+            var sid = allOrder[i];
+            var rowItem = dataMap[sid] || dataMap[String(sid)];
+            if (!rowItem) continue;
+            var hay = (
+                (rowItem.nama || '') + ' ' +
+                (rowItem.nama_bersih || '') + ' ' +
+                (rowItem.nisn || '') + ' ' +
+                (rowItem.kamar || '') + ' ' +
+                (rowItem.kelas || '')
+            ).toLowerCase();
+
+            var isMatch = true;
+            for (var t = 0; t < tokens.length; t++) {
+                if (hay.indexOf(tokens[t]) === -1) {
+                    isMatch = false;
+                    break;
+                }
+            }
+            if (isMatch) {
+                matchedItems.push(rowItem);
+            }
+        }
+
+        if (matchedItems.length > 0) {
+            var rowsHtml = '';
+            for (var m = 0; m < matchedItems.length; m++) {
+                rowsHtml += buildSantriRowHtml(matchedItems[m], tokens);
+            }
+            tableBodyEl.innerHTML = rowsHtml;
+        } else {
+            tableBodyEl.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:48px 16px;color:#9ca3af;">Tidak ada santri yang cocok dengan kata kunci <strong>&ldquo;' + escapeHtmlRp(q) + '&rdquo;</strong>.</td></tr>';
+        }
+
+        if (countBadgeEl) countBadgeEl.textContent = matchedItems.length + ' Santri';
+        if (paginationInfoEl) {
+            paginationInfoEl.textContent = matchedItems.length > 0
+                ? ('Menampilkan ' + matchedItems.length + ' santri yang cocok dengan "' + q + '"')
+                : ('0 hasil ditemukan untuk "' + q + '"');
+        }
+        if (footerControlsEl) footerControlsEl.style.display = 'none';
     }
 
     if (searchInput) {
         updateClearBtn();
 
-        // Otomatis cari ke server setelah user berhenti mengetik 500ms
+        // Langsung saring nama secara instan setiap kali mengetik tanpa reload & kursor tetap aktif
         searchInput.addEventListener('input', function () {
             updateClearBtn();
-            clearTimeout(searchTimer);
-            var q = this.value;
-            searchTimer = setTimeout(function () {
-                executeSearch(q);
-            }, 500);
+            applyInstantSearch(this.value);
         });
 
-        // Tekan Enter untuk langsung cari tanpa menunggu jeda 500ms
+        // Tekan Enter tetap menyaring instan tanpa me-reload halaman
         searchInput.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
-                clearTimeout(searchTimer);
-                executeSearch(this.value);
+                applyInstantSearch(this.value);
+            } else if (e.key === 'Escape' && this.value) {
+                this.value = '';
+                updateClearBtn();
+                applyInstantSearch('');
             }
         });
     }
@@ -2541,8 +2782,8 @@
     if (searchBtn) {
         searchBtn.addEventListener('click', function () {
             if (searchInput) {
-                clearTimeout(searchTimer);
-                executeSearch(searchInput.value);
+                searchInput.focus();
+                applyInstantSearch(searchInput.value);
             }
         });
     }
@@ -2552,8 +2793,8 @@
             if (searchInput) {
                 searchInput.value = '';
                 updateClearBtn();
-                clearTimeout(searchTimer);
-                executeSearch('');
+                applyInstantSearch('');
+                searchInput.focus();
             }
         });
     }

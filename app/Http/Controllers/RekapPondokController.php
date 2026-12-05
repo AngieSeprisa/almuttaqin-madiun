@@ -177,6 +177,11 @@ class RekapPondokController extends Controller
     public function sholat(Request $request)
     {
         $data = $this->buildRekapData($request, 'sholat');
+
+        if ($request->boolean('live_search_json')) {
+            return $this->liveSearchJsonResponse($data);
+        }
+
         $data['pageTitle'] = 'Rekap Presensi Sholat';
         $data['tableTitle'] = 'Data Presensi Sholat';
         $data['routeBase'] = 'rekap.sholat';
@@ -273,11 +278,53 @@ class RekapPondokController extends Controller
         }
 
         $data = $this->buildRekapData($request);
+
+        if ($request->boolean('live_search_json')) {
+            return $this->liveSearchJsonResponse($data);
+        }
+
         $data['pageTitle'] = 'Rekap Presensi Pondok (Sholat & Pengajian)';
         $data['tableTitle'] = 'Data Presensi Pondok';
         $data['routeBase'] = 'rekap.pondok';
 
         return view('rekap-absensi.pondok', $data);
+    }
+
+    /**
+     * Respons JSON ringan untuk memuat daftar lengkap baris Rekap Sholat/Pondok tanpa reload halaman.
+     */
+    private function liveSearchJsonResponse(array $data): JsonResponse
+    {
+        $rows = $data['rows'] ?? [];
+        $santriMap = [];
+        $order = [];
+
+        foreach ($rows as $item) {
+            $id = $item['siswa_id'];
+            $order[] = $id;
+            $santriMap[$id] = [
+                'siswa_id'        => $id,
+                'nama'            => $item['nama_lengkap'],
+                'nama_bersih'     => $item['nama_bersih'] ?? self::cleanStudentName($item['nama_lengkap']),
+                'nisn'            => $item['nisn'],
+                'kamar'           => $item['kamar'],
+                'kelas'           => $item['kelas'],
+                'jenjang'         => $item['jenjang'],
+                'hadir'           => $item['total_h'],
+                'terlambat'       => $item['total_t'],
+                'izin'            => $item['total_i'],
+                'sakit'           => $item['total_s'],
+                'alpa'            => $item['total_a'],
+                'riwayat'         => $item['riwayat'],
+                'status_per_sesi' => $item['status_per_sesi'] ?? [],
+            ];
+        }
+
+        return response()->json([
+            'order' => $order,
+            'data'  => $santriMap,
+            'total' => count($order),
+        ]);
     }
 
     /**

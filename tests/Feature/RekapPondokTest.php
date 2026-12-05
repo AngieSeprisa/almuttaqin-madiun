@@ -938,4 +938,37 @@ class RekapPondokTest extends TestCase
         $this->assertSame(0, $rows['Santri Belum Diabsen']['total_i']);
         $this->assertSame(0, $rows['Santri Belum Diabsen']['total_s']);
     }
+
+    public function test_pencarian_rekap_sholat_menggunakan_live_search_instan_tanpa_reload_dan_endpoint_json(): void
+    {
+        $s1 = $this->createSantriWithPendaftaran(['nama_lengkap' => 'Rodhiya Nisfa Layla']);
+        $s2 = $this->createSantriWithPendaftaran(['nama_lengkap' => 'Ahmad Danish Zafron']);
+
+        // 1. Halaman Rekap Sholat memuat struktur live search instan (tanpa auto-reload executeSearch)
+        $res = $this->actingAs($this->admin)->get(route('rekap.sholat.index'));
+        $res->assertStatus(200);
+        $res->assertSee('window.REKAP_PONDOK_ORDER', false);
+        $res->assertSee('applyInstantSearch', false);
+        $res->assertSee('id="rpTableBody"', false);
+        $res->assertSee('id="rpSantriCountBadge"', false);
+        $res->assertDontSee('executeSearch(', false);
+
+        // 2. Endpoint JSON ringan mengembalikan seluruh daftar santri untuk fallback tanpa reload
+        $jsonRes = $this->actingAs($this->admin)->getJson(route('rekap.sholat.index', [
+            'live_search_json' => 1,
+        ]));
+        $jsonRes->assertStatus(200)
+            ->assertJsonStructure(['order', 'data', 'total'])
+            ->assertJsonPath('total', 2);
+
+        $order = $jsonRes->json('order');
+        $this->assertContains($s1->id, $order);
+        $this->assertContains($s2->id, $order);
+
+        // 3. Filter pencarian server via URL ?search= tetap bekerja akurat
+        $searchRes = $this->actingAs($this->admin)->get(route('rekap.sholat.index', ['search' => 'rodhiya']));
+        $searchRes->assertStatus(200);
+        $searchRes->assertSee('Rodhiya Nisfa Layla');
+        $searchRes->assertDontSee('Ahmad Danish Zafron');
+    }
 }
