@@ -3,411 +3,364 @@
 @section('title', 'Rekap Presensi Pengajian')
 
 @section('content')
-<style>
-    .pj-container {
-        display: flex;
-        flex-direction: column;
-        gap: 18px;
-    }
+@php
+    $tz = config('app.timezone') ?: 'Asia/Jakarta';
+    $todayStr = now()->timezone($tz)->format('Y-m-d');
+    $namaBulanList = [
+        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+    ];
+    $activeFilterCount = 0;
+    if (($rentang ?? 'harian') !== 'harian') $activeFilterCount++;
+    if (($rentang ?? 'harian') !== 'bulanan' && !empty($tanggal) && $tanggal !== $todayStr) $activeFilterCount++;
+    if ($selectedKelas && $kelasList->isNotEmpty() && (string) $selectedKelas->id !== (string) $kelasList->first()->id) $activeFilterCount++;
+@endphp
 
-    /* Top Filter Bar */
-    .pj-filter-card {
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        border-radius: 14px;
-        padding: 16px 22px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    }
-    .pj-filter-grid {
-        display: flex;
-        align-items: flex-end;
-        gap: 16px;
-        flex-wrap: wrap;
-    }
-    .pj-filter-group {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        flex: 1;
-        min-width: 220px;
-    }
-    .pj-filter-label {
-        font-size: 12.5px;
-        font-weight: 600;
-        color: #374151;
-    }
-    .pj-select, .pj-input {
-        width: 100%;
-        height: 42px;
-        padding: 8px 14px;
-        font-size: 13.5px;
-        color: #111827;
-        background: #ffffff;
-        border: 1.5px solid #111827;
-        border-radius: 10px;
-        outline: none;
-        transition: border-color 0.15s ease, box-shadow 0.15s ease;
-        box-sizing: border-box;
-    }
-    .pj-select:focus, .pj-input:focus {
-        border-color: #2563eb;
-        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
-    }
-    .pj-btn-wa {
-        height: 42px;
-        padding: 0 24px;
-        border-radius: 10px;
-        background: #00875a;
-        color: #ffffff;
-        font-size: 13.5px;
-        font-weight: 600;
-        border: none;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        transition: background 0.15s ease;
-        text-decoration: none;
-        white-space: nowrap;
-    }
-    .pj-btn-wa:hover {
-        background: #006644;
-        color: #ffffff;
-    }
+<div class="rkp-page-container">
 
-    /* Matrix Table Card */
-    .pj-table-card {
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        border-radius: 14px;
-        overflow: hidden;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    }
-    .pj-table-scroll {
-        overflow-x: auto;
-        width: 100%;
-    }
-    .pj-matrix-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 12.5px;
-        white-space: nowrap;
-    }
-    .pj-matrix-table th {
-        background: #f8fafc;
-        color: #475569;
-        font-weight: 700;
-        padding: 10px 8px;
-        border: 1px solid #e2e8f0;
-        text-align: center;
-    }
-    .pj-matrix-table th.th-fixed-no {
-        width: 44px;
-        min-width: 44px;
-        font-size: 11.5px;
-        letter-spacing: 0.5px;
-    }
-    .pj-matrix-table th.th-fixed-nama {
-        text-align: left;
-        padding-left: 16px;
-        min-width: 220px;
-        font-size: 11.5px;
-        letter-spacing: 0.5px;
-    }
-    .pj-matrix-table th.th-date {
-        font-size: 12.5px;
-        color: #0f172a;
-        padding: 8px 10px;
-    }
-    .pj-matrix-table th.th-session {
-        font-size: 9.5px;
-        color: #64748b;
-        font-weight: 700;
-        letter-spacing: 0.3px;
-        padding: 6px 8px;
-        min-width: 42px;
-    }
-    .pj-matrix-table td {
-        padding: 10px 8px;
-        border: 1px solid #f1f5f9;
-        text-align: center;
-        color: #334155;
-    }
-    .pj-matrix-table td.td-nama {
-        text-align: left;
-        padding-left: 16px;
-        font-weight: 600;
-        color: #1e293b;
-    }
-    .pj-matrix-table tr:hover td {
-        background-color: #f8fafc;
-    }
+    {{-- Tombol buka panel filter (tertutup default agar tampilan langsung fokus ke data) --}}
+    <button type="button"
+            id="btnBukaPanelFilter"
+            class="rkp-filter-reopen-btn"
+            onclick="togglePanelFilter()"
+            aria-controls="panelFilterRekap"
+            aria-expanded="false"
+            style="display:inline-flex;">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="21" x2="4" y2="14"></line>
+            <line x1="4" y1="10" x2="4" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12" y2="3"></line>
+            <line x1="20" y1="21" x2="20" y2="16"></line>
+            <line x1="20" y1="12" x2="20" y2="3"></line>
+            <line x1="1" y1="14" x2="7" y2="14"></line>
+            <line x1="9" y1="8" x2="15" y2="8"></line>
+            <line x1="17" y1="16" x2="23" y2="16"></line>
+        </svg>
+        <span>Tampilkan Filter Rekap</span>
+        @if($activeFilterCount > 0)
+            <span class="rkp-filter-count-pill">{{ $activeFilterCount }}</span>
+        @endif
+    </button>
 
-    /* Badges Status (Sesuai Gambar 1) */
-    .status-badge-h {
-        display: inline-block;
-        padding: 3px 8px;
-        border-radius: 6px;
-        background: #dcfce7;
-        color: #16a34a;
-        font-weight: 700;
-        font-size: 11px;
-        min-width: 14px;
-        text-align: center;
-    }
-    .status-badge-i {
-        display: inline-block;
-        padding: 3px 8px;
-        border-radius: 6px;
-        background: #e0e7ff;
-        color: #4f46e5;
-        font-weight: 700;
-        font-size: 11px;
-        min-width: 14px;
-        text-align: center;
-    }
-    .status-badge-s {
-        display: inline-block;
-        padding: 3px 8px;
-        border-radius: 6px;
-        background: #e0f2fe;
-        color: #0284c7;
-        font-weight: 700;
-        font-size: 11px;
-        min-width: 14px;
-        text-align: center;
-    }
-    .status-badge-t {
-        display: inline-block;
-        padding: 3px 8px;
-        border-radius: 6px;
-        background: #fef3c7;
-        color: #b45309;
-        font-weight: 700;
-        font-size: 11px;
-        min-width: 14px;
-        text-align: center;
-    }
-    .status-badge-a {
-        display: inline-block;
-        padding: 3px 8px;
-        border-radius: 6px;
-        background: #fee2e2;
-        color: #dc2626;
-        font-weight: 700;
-        font-size: 11px;
-        min-width: 14px;
-        text-align: center;
-    }
-    .status-badge-empty {
-        color: #cbd5e1;
-        font-weight: 600;
-    }
-
-    /* Modal Backdrop */
-    .rp-modal-backdrop {
-        position: fixed;
-        top: 0; left: 0; right: 0; bottom: 0;
-        background: rgba(15, 23, 42, 0.45);
-        backdrop-filter: blur(3px);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 9999;
-    }
-    .rp-modal-dialog {
-        background: #ffffff;
-        border-radius: 16px;
-        width: 100%;
-        max-width: 580px;
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-        overflow: hidden;
-    }
-    .rp-modal-header {
-        padding: 16px 20px;
-        border-bottom: 1px solid #e2e8f0;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-    }
-    .rp-modal-title {
-        font-size: 15px;
-        font-weight: 700;
-        color: #0f172a;
-        margin: 0;
-    }
-    .rp-modal-close-btn {
-        background: transparent;
-        border: none;
-        font-size: 20px;
-        cursor: pointer;
-        color: #94a3b8;
-    }
-    .rp-modal-body {
-        padding: 18px 20px;
-    }
-    .rp-wa-textarea {
-        width: 100%;
-        height: 260px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 12.5px;
-        padding: 12px;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        background: #f8fafc;
-        box-sizing: border-box;
-        outline: none;
-        white-space: pre-wrap;
-    }
-    .rp-modal-footer {
-        padding: 14px 20px;
-        border-top: 1px solid #e2e8f0;
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 10px;
-    }
-    .btn-secondary {
-        padding: 8px 16px;
-        background: #f1f5f9;
-        color: #334155;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        font-weight: 600;
-        font-size: 13px;
-        cursor: pointer;
-        text-decoration: none;
-    }
-</style>
-
-<div class="pj-container">
-
-    {{-- 1. TOP FILTER BAR (PERSIS GAMBAR 1) --}}
-    <div class="pj-filter-card">
+    {{-- 1. PANEL FILTER REKAP PENGAJIAN (Tertutup default, dibuka via tombol di atas) --}}
+    <div class="rkp-filter-card" id="panelFilterRekap" style="display:none;">
         <form action="{{ route('rekap.pengajian.index') }}" method="GET" id="formPengajianFilter">
-            <div class="pj-filter-grid">
-                {{-- Dropdown Kelas Pengajian --}}
-                <div class="pj-filter-group">
-                    <label class="pj-filter-label">Kelas Pengajian</label>
-                    <select name="kelas_pengajian_id" class="pj-select" onchange="this.form.submit()">
+            <div class="rkp-filter-head">
+                <div class="rkp-filter-head-left">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#6366f1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="4" y1="21" x2="4" y2="14"></line>
+                        <line x1="4" y1="10" x2="4" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12" y2="3"></line>
+                        <line x1="20" y1="21" x2="20" y2="16"></line>
+                        <line x1="20" y1="12" x2="20" y2="3"></line>
+                        <line x1="1" y1="14" x2="7" y2="14"></line>
+                        <line x1="9" y1="8" x2="15" y2="8"></line>
+                        <line x1="17" y1="16" x2="23" y2="16"></line>
+                    </svg>
+                    <h4 class="rkp-filter-heading">Filter Rekap Pengajian</h4>
+                </div>
+                <a href="{{ route('rekap.pengajian.index') }}" class="rkp-filter-reset-link">Atur ulang filter &times;</a>
+            </div>
+
+            <div class="rkp-filter-grid">
+                {{-- Periode --}}
+                <div class="rkp-filter-item">
+                    <label class="rkp-filter-label">Periode</label>
+                    <select name="rentang" class="fi-select" onchange="this.form.submit()">
+                        <option value="harian" {{ ($rentang ?? 'harian') === 'harian' ? 'selected' : '' }}>Harian</option>
+                        <option value="mingguan" {{ ($rentang ?? '') === 'mingguan' ? 'selected' : '' }}>Mingguan</option>
+                        <option value="bulanan" {{ ($rentang ?? '') === 'bulanan' ? 'selected' : '' }}>Bulanan</option>
+                    </select>
+                </div>
+
+                {{-- Tanggal atau Bulan & Tahun --}}
+                <div class="rkp-filter-item">
+                    @if(($rentang ?? 'harian') !== 'bulanan')
+                        <label class="rkp-filter-label">Tanggal</label>
+                        <input type="date" name="tanggal" value="{{ $tanggal }}" class="rkp-input" onchange="this.form.submit()">
+                    @else
+                        <label class="rkp-filter-label">Bulan &amp; Tahun</label>
+                        <div style="display:flex; gap:8px;">
+                            <select name="bulan" class="fi-select" style="flex:1.3;" onchange="this.form.submit()">
+                                @foreach($namaBulanList as $num => $lbl)
+                                    <option value="{{ $num }}" {{ (int) $bulan === (int) $num ? 'selected' : '' }}>{{ $lbl }}</option>
+                                @endforeach
+                            </select>
+                            <select name="tahun" class="fi-select" style="flex:1;" onchange="this.form.submit()">
+                                @for($y = date('Y') + 1; $y >= 2023; $y--)
+                                    <option value="{{ $y }}" {{ (int) $tahun === (int) $y ? 'selected' : '' }}>{{ $y }}</option>
+                                @endfor
+                            </select>
+                        </div>
+                    @endif
+                </div>
+
+                {{-- Kelas Pengajian --}}
+                <div class="rkp-filter-item">
+                    <label class="rkp-filter-label">Kelas Pengajian</label>
+                    <select name="kelas_pengajian_id" class="fi-select" onchange="this.form.submit()">
                         @foreach($kelasList as $kp)
                             <option value="{{ $kp->id }}" {{ (string) $selectedKelasId === (string) $kp->id ? 'selected' : '' }}>
-                                {{ strtolower($kp->nama_kelas) }}
+                                {{ $kp->nama_kelas }}
                             </option>
                         @endforeach
                     </select>
                 </div>
+            </div>
 
-                {{-- Datepicker Bulan --}}
-                <div class="pj-filter-group" style="max-width: 320px;">
-                    <label class="pj-filter-label">Bulan</label>
-                    <div style="position: relative;">
-                        <input type="month"
-                               name="bulan_tahun"
-                               value="{{ sprintf('%04d-%02d', $tahun, $bulan) }}"
-                               class="pj-input"
-                               onchange="handleMonthChange(this.value)">
-                        <input type="hidden" name="bulan" id="hiddenBulan" value="{{ $bulan }}">
-                        <input type="hidden" name="tahun" id="hiddenTahun" value="{{ $tahun }}">
-                    </div>
-                </div>
-
-                {{-- Tombol Laporan WA (Hijau Sesuai Gambar 1) --}}
-                <div style="margin-left: auto;">
-                    <button type="button" class="pj-btn-wa" onclick="openWaModal()">
-                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-                            <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.41 1.56 1.56 2.41 3.63 2.41 5.83s-.85 4.27-2.41 5.83c-1.55 1.55-3.62 2.41-5.82 2.41-1.5 0-2.97-.39-4.27-1.13l-.3-.17-3.17.83.85-3.09-.2-.31c-.81-1.33-1.25-2.88-1.25-4.47 0-2.2 0.86-4.27 2.42-5.83 1.56-1.55 3.63-2.41 5.82-2.41m-2.64 5.34c-.16 0-.39.06-.6.28-.2.22-.79.77-.79 1.88s.81 2.18.92 2.33c.12.16 1.57 2.4 3.82 3.37.53.23.95.37 1.28.47.54.17 1.03.15 1.42.09.43-.06 1.33-.54 1.52-1.07.19-.52.19-.97.13-1.07-.06-.09-.22-.16-.47-.28-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.65.81-.8 1-.15.19-.3.21-.55.09-.25-.12-1.07-.39-2.04-1.25-.75-.67-1.26-1.5-1.41-1.75-.15-.25-.02-.39.11-.51.11-.11.25-.28.37-.42.12-.15.16-.25.25-.42.08-.16.04-.31-.02-.43s-.56-1.36-.77-1.86c-.2-.48-.41-.42-.56-.43h-.48z"/>
-                        </svg>
-                        <span>Laporan WA</span>
-                    </button>
-
-                    <a href="{{ route('rekap.pengajian.export', request()->query()) }}" class="btn-secondary" style="margin-left: 8px; height: 42px; display: inline-flex; align-items: center; box-sizing: border-box;" title="Unduh CSV">
-                        <span>Unduh CSV</span>
-                    </a>
-                </div>
+            <div class="rkp-filter-actions">
+                <button type="submit" class="rkp-btn-primary">Terapkan Filter</button>
+                <button type="button" onclick="togglePanelFilter()" class="rkp-btn-close-filter">Tutup Panel Filter &times;</button>
             </div>
         </form>
     </div>
 
-    {{-- 2. TABEL MATRIKS BULANAN (PERSIS GAMBAR 1) --}}
-    <div class="pj-table-card">
-        <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid #e5e7eb; background:#ffffff;">
-            <div style="display:flex; align-items:center; gap:10px;">
-                <h2 style="font-size:14.5px; font-weight:700; color:#111827; margin:0;">Data Presensi Pengajian</h2>
-                <span style="display:inline-flex; align-items:center; padding:2px 10px; border-radius:9999px; font-size:12px; font-weight:600; background:#f3f4f6; color:#4b5563; border:1px solid #e5e7eb;">
-                    {{ $totalSantri }} Santri
-                </span>
+    {{-- 2. CARD UTAMA DATA PRESENSI PENGAJIAN --}}
+    <div class="rkp-table-card no-flutter-mobile" data-no-flutter-mobile="true">
+
+        {{-- Toolbar --}}
+        <div class="rkp-toolbar">
+            <div class="rkp-title-block">
+                <div class="rkp-title-row">
+                    <h2 class="rkp-title">Data Presensi Pengajian</h2>
+                    <span class="rkp-count-badge" id="pjSantriCountBadge">{{ $totalSantri }} Santri</span>
+                </div>
+                <div class="rkp-meta-row">
+                    <span class="rkp-meta-pill">{{ $selectedKelas ? $selectedKelas->nama_kelas : 'Semua Kelas' }}</span>
+                    <span class="rkp-meta-dot">&bull;</span>
+                    <span class="rkp-meta-text">{{ $periodeLabel ?? $monthName }}</span>
+                </div>
+                <div class="rkp-sesi-legend">Sesi Pengajian: Bada Subuh, Pagi 1, Pagi 2, Siang, Bada Maghrib, Malam</div>
             </div>
-            <div style="font-size:12px; color:#6b7280; font-weight:500;">
-                Sesi Pengajian: Bada Subuh, Pagi 1, Pagi 2, Siang, Bada Maghrib, Malam
+
+            <div class="rkp-actions">
+                {{-- Pencarian Nama Instan (Tanpa Reload) --}}
+                <div class="rkp-search-wrap">
+                    <svg class="rkp-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text"
+                           id="pjLiveSearch"
+                           value="{{ $search ?? '' }}"
+                           placeholder="Cari nama atau NISN..."
+                           class="rkp-search-input"
+                           autocomplete="off">
+                    <button type="button" id="pjSearchClear" class="rkp-search-clear" title="Hapus pencarian" style="{{ empty($search) ? 'display:none;' : 'display:flex;' }}">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+
+                {{-- Refresh / Reset --}}
+                <a href="{{ route('rekap.pengajian.index') }}" class="rkp-btn-icon" title="Reset / Reload">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="23 4 23 10 17 10"></polyline>
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                    </svg>
+                </a>
+
+                {{-- Laporan WhatsApp --}}
+                <button type="button" class="rkp-btn-wa" onclick="openWaModal()" title="Buka &amp; Salin Format Laporan WhatsApp">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                        <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.41 1.56 1.56 2.41 3.63 2.41 5.83s-.85 4.27-2.41 5.83c-1.55 1.55-3.62 2.41-5.82 2.41-1.5 0-2.97-.39-4.27-1.13l-.3-.17-3.17.83.85-3.09-.2-.31c-.81-1.33-1.25-2.88-1.25-4.47 0-2.2 0.86-4.27 2.42-5.83 1.56-1.55 3.63-2.41 5.82-2.41m-2.64 5.34c-.16 0-.39.06-.6.28-.2.22-.79.77-.79 1.88s.81 2.18.92 2.33c.12.16 1.57 2.4 3.82 3.37.53.23.95.37 1.28.47.54.17 1.03.15 1.42.09.43-.06 1.33-.54 1.52-1.07.19-.52.19-.97.13-1.07-.06-.09-.22-.16-.47-.28-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.65.81-.8 1-.15.19-.3.21-.55.09-.25-.12-1.07-.39-2.04-1.25-.75-.67-1.26-1.5-1.41-1.75-.15-.25-.02-.39.11-.51.11-.11.25-.28.37-.42.12-.15.16-.25.25-.42.08-.16.04-.31-.02-.43s-.56-1.36-.77-1.86c-.2-.48-.41-.42-.56-.43h-.48z"/>
+                    </svg>
+                    <span>Laporan WhatsApp</span>
+                </button>
+
+                {{-- Unduh CSV --}}
+                <a href="{{ route('rekap.pengajian.export', request()->query()) }}" class="rkp-btn-secondary" title="Unduh Rekap CSV">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Unduh CSV</span>
+                </a>
             </div>
         </div>
-        <div class="pj-table-scroll">
-            @if(empty($dateColumns))
-                <div style="padding: 42px 20px; color: #64748b; text-align: center; font-size: 13.5px;">
-                    Belum ada absensi jurnal mengajar pengajian yang dimasukkan untuk kelas dan bulan ini.
-                </div>
-            @else
-            <table class="pj-matrix-table">
-                <thead>
-                    {{-- Baris 1: Angka Tanggal --}}
-                    <tr>
-                        <th rowspan="2" class="th-fixed-no">NO</th>
-                        <th rowspan="2" class="th-fixed-nama">NAMA SANTRI</th>
-                        @foreach($dateColumns as $col)
-                            <th colspan="{{ count($col['sessions']) }}" class="th-date">
-                                {{ $col['day_num'] }}
-                            </th>
-                        @endforeach
-                    </tr>
 
-                    {{-- Baris 2: Sub-sesi di bawah tiap tanggal --}}
-                    <tr>
-                        @foreach($dateColumns as $col)
-                            @foreach($col['sessions'] as $sess)
-                                <th class="th-session" title="{{ $sess['label'] }}">
-                                    {{ $sess['short'] }}
+        {{-- A. TAMPILAN RINGKAS MOBILE (<= 768px — Persis Rekap Sholat: Nama | Hadir | Telat | Izin | Alfa tanpa geser) --}}
+        <div class="rkp-mobile-summary" id="pjMobileSummary">
+            <div class="rkp-tap-hint">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+                <span>Ketuk nama santri untuk melihat detail kehadiran</span>
+            </div>
+
+            @if(empty($dateColumns))
+                <div class="rkp-empty-banner">
+                    Belum ada jurnal mengajar pengajian pada periode ini. Ketuk nama santri atau ubah periode di <strong>Filter Rekap</strong>.
+                </div>
+            @endif
+
+            <div class="rkp-m-header">
+                <span class="rkp-m-col-nama">Nama</span>
+                <span class="rkp-m-col-num">Hadir</span>
+                <span class="rkp-m-col-num">Telat</span>
+                <span class="rkp-m-col-num">Izin</span>
+                <span class="rkp-m-col-num">Alfa</span>
+            </div>
+
+            <div class="rkp-m-list" id="pjMobileList">
+                @forelse($matrixRows as $row)
+                    @php
+                        $mIzinTotal = (int) ($row['total_izin_sakit'] ?? (($row['total_i'] ?? 0) + ($row['total_s'] ?? 0)));
+                        $searchBlob = mb_strtolower($row['nama_lengkap'] . ' ' . ($row['nisn'] ?? '') . ' ' . ($row['kamar'] ?? ''));
+                    @endphp
+                    <button type="button"
+                            class="rkp-m-row"
+                            data-rkp-row
+                            data-rkp-search="{{ $searchBlob }}"
+                            onclick="openPengajianDetail({{ (int) $row['siswa_id'] }})">
+                        <span class="rkp-m-name">{{ $row['nama_lengkap'] }}</span>
+                        <span class="rkp-num-pill {{ $row['total_h'] > 0 ? 'is-h' : 'is-zero' }}">{{ $row['total_h'] }}</span>
+                        <span class="rkp-num-pill {{ $row['total_t'] > 0 ? 'is-t' : 'is-zero' }}">{{ $row['total_t'] }}</span>
+                        <span class="rkp-num-pill {{ $mIzinTotal > 0 ? 'is-i' : 'is-zero' }}">{{ $mIzinTotal }}</span>
+                        <span class="rkp-num-pill {{ $row['total_a'] > 0 ? 'is-a' : 'is-zero' }}">{{ $row['total_a'] }}</span>
+                    </button>
+                @empty
+                    <div class="rkp-empty-state">Tidak ada data santri pada kelas pengajian ini.</div>
+                @endforelse
+                <div class="rkp-empty-state" id="pjMobileNoMatch" style="display:none;">Tidak ada santri yang cocok dengan pencarian Anda.</div>
+            </div>
+        </div>
+
+        {{-- B. TAMPILAN MATRIKS DESKTOP (> 768px — Matriks tanggal/sesi lengkap + klik nama buka detail) --}}
+        <div class="rkp-desktop-matrix">
+            <div class="rkp-matrix-scroll">
+                @if(empty($dateColumns))
+                    <div class="rkp-empty-state">
+                        Belum ada absensi jurnal mengajar pengajian yang dimasukkan untuk kelas dan {{ ($rentang ?? 'harian') === 'bulanan' ? 'bulan' : 'periode' }} ini.
+                    </div>
+                @else
+                <table class="rkp-matrix-table">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" class="th-fixed-no">NO</th>
+                            <th rowspan="2" class="th-fixed-nama">NAMA SANTRI</th>
+                            @foreach($dateColumns as $col)
+                                <th colspan="{{ count($col['sessions']) }}" class="th-date">
+                                    {{ $col['day_num'] }}
                                 </th>
                             @endforeach
-                        @endforeach
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($matrixRows as $row)
-                    <tr>
-                        <td class="th-fixed-no">{{ $row['no'] }}</td>
-                        <td class="td-nama">{{ $row['nama_lengkap'] }}</td>
-                        @foreach($dateColumns as $dStr => $col)
-                            @foreach($col['sessions'] as $sess)
-                                @php
-                                    $cellKey = "{$dStr}_{$sess['key']}";
-                                    $cell = $row['cells'][$cellKey] ?? ['code' => '-', 'badge' => 'status-badge-empty'];
-                                @endphp
-                                <td>
-                                    <span class="{{ $cell['badge'] }}">{{ $cell['code'] }}</span>
-                                </td>
+                            <th rowspan="2" class="th-stat th-stat-h" title="Hadir">H</th>
+                            <th rowspan="2" class="th-stat th-stat-t" title="Terlambat">T</th>
+                            <th rowspan="2" class="th-stat th-stat-i" title="Izin &amp; Sakit">I</th>
+                            <th rowspan="2" class="th-stat th-stat-a" title="Alfa">A</th>
+                            <th rowspan="2" class="th-aksi">AKSI</th>
+                        </tr>
+                        <tr>
+                            @foreach($dateColumns as $col)
+                                @foreach($col['sessions'] as $sess)
+                                    <th class="th-session" title="{{ $sess['label'] }}">{{ $sess['short'] }}</th>
+                                @endforeach
                             @endforeach
-                        @endforeach
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="{{ 2 + max(1, count($dateColumns)) }}" style="padding: 40px; color: #94a3b8; text-align: center;">
-                            Tidak ada data santri pada kelas pengajian ini.
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
-            @endif
+                        </tr>
+                    </thead>
+                    <tbody id="pjDesktopTbody">
+                        @forelse($matrixRows as $row)
+                            @php
+                                $dIzinTotal = (int) ($row['total_izin_sakit'] ?? (($row['total_i'] ?? 0) + ($row['total_s'] ?? 0)));
+                                $searchBlob = mb_strtolower($row['nama_lengkap'] . ' ' . ($row['nisn'] ?? '') . ' ' . ($row['kamar'] ?? ''));
+                            @endphp
+                            <tr data-rkp-desktop-row data-rkp-search="{{ $searchBlob }}">
+                                <td class="th-fixed-no">{{ $row['no'] }}</td>
+                                <td class="td-nama">
+                                    <button type="button" class="rkp-name-link" onclick="openPengajianDetail({{ (int) $row['siswa_id'] }})">
+                                        {{ $row['nama_lengkap'] }}
+                                    </button>
+                                </td>
+                                @foreach($dateColumns as $dStr => $col)
+                                    @foreach($col['sessions'] as $sess)
+                                        @php
+                                            $cellKey = "{$dStr}_{$sess['key']}";
+                                            $cell = $row['cells'][$cellKey] ?? ['code' => '-', 'badge' => 'status-badge-empty'];
+                                        @endphp
+                                        <td><span class="{{ $cell['badge'] }}">{{ $cell['code'] }}</span></td>
+                                    @endforeach
+                                @endforeach
+                                <td class="td-stat-h">{{ $row['total_h'] }}</td>
+                                <td class="td-stat-t">{{ $row['total_t'] }}</td>
+                                <td class="td-stat-i">{{ $dIzinTotal }}</td>
+                                <td class="td-stat-a">{{ $row['total_a'] }}</td>
+                                <td>
+                                    <button type="button" class="rkp-btn-detail" onclick="openPengajianDetail({{ (int) $row['siswa_id'] }})">
+                                        Detail
+                                    </button>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="10" class="rkp-empty-state">Tidak ada data santri pada kelas pengajian ini.</td>
+                            </tr>
+                        @endforelse
+                        <tr id="pjDesktopNoMatch" style="display:none;">
+                            <td colspan="99" class="rkp-empty-state">Tidak ada santri yang cocok dengan pencarian Anda.</td>
+                        </tr>
+                    </tbody>
+                </table>
+                @endif
+            </div>
         </div>
     </div>
 
 </div>
 
-{{-- Modal Laporan WhatsApp (Persis Gambar 3 dengan Filter Kelas & Kamar) --}}
-<div id="modalLaporanWA" class="rp-modal-backdrop" style="display:none;">
-    <div class="rp-modal-dialog" style="max-width: 620px;">
-        <div class="rp-modal-header" style="padding:16px 20px; border-bottom:1px solid #e5e7eb; display:flex; align-items:center; justify-content:space-between;">
+{{-- MODAL / BOTTOM SHEET DETAIL KEHADIRAN PER SANTRI --}}
+<div id="modalDetailPengajian" class="rkp-modal-backdrop" style="display:none;">
+    <div class="rkp-modal-dialog">
+        <div class="rkp-sheet-handle"><span></span></div>
+        <div class="rkp-modal-header">
+            <div>
+                <h3 class="rkp-modal-title" id="pjDetailTitle">Detail Kehadiran Santri</h3>
+                <div class="rkp-modal-sub" id="pjDetailSub">-</div>
+            </div>
+            <button type="button" class="rkp-modal-close-btn" onclick="closePengajianDetail()">&times;</button>
+        </div>
+
+        <div class="rkp-modal-body">
+            <div class="rkp-detail-metrics">
+                <div class="rkp-detail-metric is-h">
+                    <span class="rkp-dm-label">Hadir</span>
+                    <span class="rkp-dm-val" id="pjDetailH">0</span>
+                </div>
+                <div class="rkp-detail-metric is-t">
+                    <span class="rkp-dm-label">Telat</span>
+                    <span class="rkp-dm-val" id="pjDetailT">0</span>
+                </div>
+                <div class="rkp-detail-metric is-i">
+                    <span class="rkp-dm-label">Izin / Sakit</span>
+                    <span class="rkp-dm-val" id="pjDetailI">0</span>
+                </div>
+                <div class="rkp-detail-metric is-a">
+                    <span class="rkp-dm-label">Alfa</span>
+                    <span class="rkp-dm-val" id="pjDetailA">0</span>
+                </div>
+            </div>
+
+            <div class="rkp-detail-list" id="pjDetailList"></div>
+        </div>
+
+        <div class="rkp-modal-footer">
+            <button type="button" class="rkp-btn-secondary" onclick="closePengajianDetail()">Tutup</button>
+        </div>
+    </div>
+</div>
+
+{{-- MODAL LAPORAN WHATSAPP PENGAJIAN --}}
+<div id="modalLaporanWA" class="rkp-modal-backdrop" style="display:none;">
+    <div class="rkp-modal-dialog" style="max-width: 620px;">
+        <div class="rkp-sheet-handle"><span></span></div>
+        <div class="rkp-modal-header">
             <div style="display:flex; align-items:center; gap:12px;">
                 <div style="width:38px; height:38px; border-radius:10px; background:#dcfce7; display:flex; align-items:center; justify-content:center; color:#16a34a; flex-shrink:0;">
                     <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
@@ -415,32 +368,32 @@
                     </svg>
                 </div>
                 <div>
-                    <h3 class="rp-modal-title" style="font-size:16px; font-weight:700; color:#0f172a; margin:0;">Preview Laporan WhatsApp</h3>
-                    <div style="font-size:12px; color:#64748b; margin-top:2px;">
-                        Laporan absensi harian kelas {{ strtolower($selectedKelas ? $selectedKelas->nama_kelas : 'pengajian') }}
+                    <h3 class="rkp-modal-title">Preview Laporan WhatsApp</h3>
+                    <div class="rkp-modal-sub">
+                        Laporan absensi kelas {{ strtolower($selectedKelas ? $selectedKelas->nama_kelas : 'pengajian') }}
                     </div>
                 </div>
             </div>
-            <button type="button" class="rp-modal-close-btn" onclick="closeWaModal()">&times;</button>
+            <button type="button" class="rkp-modal-close-btn" onclick="closeWaModal()">&times;</button>
         </div>
 
-        <div class="rp-modal-body" style="padding:18px 20px;">
-            {{-- Filter Grid (Tanggal & Filter Kamar Sesuai Gambar Mockup) --}}
-            <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:14px; margin-bottom:14px;">
+        <div class="rkp-modal-body">
+            <div class="rkp-wa-filters">
                 <div>
-                    <label style="display:block; font-size:10.5px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:5px;">PILIH TANGGAL LAPORAN</label>
-                    <select id="waDateSelect" class="pj-select" style="height:38px; font-size:12px; padding:6px 10px;" onchange="renderPengajianWaPreview()">
-                        @foreach($dateList as $dItem)
+                    <label class="rkp-filter-label">Pilih Tanggal Laporan</label>
+                    <select id="waDateSelect" class="fi-select" onchange="renderPengajianWaPreview()">
+                        @forelse($dateList as $dItem)
                             <option value="{{ $dItem['date'] }}" {{ $loop->last ? 'selected' : '' }}>
                                 {{ $dItem['formatted'] }}
                             </option>
-                        @endforeach
+                        @empty
+                            <option value="{{ $tanggal }}">{{ $periodeLabel ?? $tanggal }}</option>
+                        @endforelse
                     </select>
                 </div>
-
                 <div>
-                    <label style="display:block; font-size:10.5px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:5px;">FILTER KAMAR</label>
-                    <select id="waKamarSelect" class="pj-select" style="height:38px; font-size:12px; padding:6px 10px;" onchange="renderPengajianWaPreview()">
+                    <label class="rkp-filter-label">Filter Kamar</label>
+                    <select id="waKamarSelect" class="fi-select" onchange="renderPengajianWaPreview()">
                         <option value="semua">-- Semua Kamar --</option>
                         @foreach($kamarList as $kmr)
                             <option value="{{ $kmr }}">{{ $kmr }}</option>
@@ -449,38 +402,25 @@
                 </div>
             </div>
 
-            {{-- Textarea Preview Teks --}}
             <div>
-                <label style="display:block; font-size:10.5px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:5px;">TEKS PESAN WHATSAPP</label>
-                <textarea id="waTextarea" class="rp-wa-textarea" spellcheck="false" style="height:270px; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:12.5px; line-height:1.6; border-radius:10px;"></textarea>
+                <label class="rkp-filter-label">Teks Pesan WhatsApp</label>
+                <textarea id="waTextarea" class="rkp-wa-textarea" spellcheck="false"></textarea>
             </div>
 
-            <div id="copyNotif" style="display:none;margin-top:8px;padding:8px;background:#dcfce7;color:#15803d;font-size:12px;font-weight:600;border-radius:6px;text-align:center;">
+            <div id="copyNotif" style="display:none;margin-top:8px;padding:8px;background:#dcfce7;color:#15803d;font-size:12px;font-weight:600;border-radius:8px;text-align:center;">
                 Format WhatsApp berhasil disalin ke clipboard!
             </div>
         </div>
 
-        <div class="rp-modal-footer" style="display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-top:1px solid #e5e7eb; background:#f8fafc; border-bottom-left-radius:16px; border-bottom-right-radius:16px;">
-            <div style="font-size:11.5px; color:#64748b;">
-                Gunakan tombol di kanan untuk menyalin teks pesan absensi.
-            </div>
+        <div class="rkp-modal-footer" style="justify-content:space-between;">
+            <span style="font-size:12px; color:var(--text-muted);">Salin atau kirim langsung ke WhatsApp.</span>
             <div style="display:flex; align-items:center; gap:8px;">
-                <button type="button" class="btn-secondary" onclick="closeWaModal()" style="height:38px; padding:0 16px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer;">
-                    Tutup
-                </button>
-                <button type="button" class="pj-btn-wa" onclick="copyWaText()" id="btnSalinWa" style="height:38px; padding:0 18px; border-radius:8px; font-size:13px; font-weight:600; display:inline-flex; align-items:center; gap:6px;">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                    </svg>
+                <button type="button" class="rkp-btn-secondary" onclick="closeWaModal()">Tutup</button>
+                <button type="button" class="rkp-btn-wa" onclick="copyWaText()" id="btnSalinWa">
                     <span id="btnSalinWaText">Salin Teks</span>
                 </button>
-                <button type="button" class="btn-secondary" onclick="openWaWeb()" title="Buka WhatsApp Web" style="height:38px; padding:0 12px; border-radius:8px; display:inline-flex; align-items:center; color:#16a34a; border-color:#86efac; background:#f0fdf4;">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                        <polyline points="15 3 21 3 21 9"></polyline>
-                        <line x1="10" y1="14" x2="21" y2="3"></line>
-                    </svg>
+                <button type="button" class="rkp-btn-secondary" onclick="openWaWeb()" title="Buka WhatsApp Web" style="color:#16a34a; border-color:#86efac;">
+                    WA Web
                 </button>
             </div>
         </div>
@@ -492,14 +432,132 @@
     window.PENGAJIAN_DATE_LIST = {!! json_encode($dateList) !!};
     window.PENGAJIAN_DATE_COLS = {!! json_encode($dateColumns) !!};
     window.PENGAJIAN_KELAS_NAME = {!! json_encode($selectedKelas ? strtoupper($selectedKelas->nama_kelas) : 'PENGAJIAN') !!};
+    window.PENGAJIAN_PERIODE_LABEL = {!! json_encode($periodeLabel ?? $monthName) !!};
 
-    function handleMonthChange(val) {
-        if (!val) return;
-        var parts = val.split('-');
-        if (parts.length === 2) {
-            document.getElementById('hiddenTahun').value = parts[0];
-            document.getElementById('hiddenBulan').value = parseInt(parts[1], 10);
-            document.getElementById('formPengajianFilter').submit();
+    var PENGAJIAN_BY_ID = {};
+    (window.PENGAJIAN_MATRIX_ROWS || []).forEach(function(r) {
+        PENGAJIAN_BY_ID[String(r.siswa_id)] = r;
+    });
+
+    function togglePanelFilter() {
+        var panel = document.getElementById('panelFilterRekap');
+        var btnReopen = document.getElementById('btnBukaPanelFilter');
+        if (!panel) return;
+        if (panel.style.display === 'none') {
+            panel.style.display = 'block';
+            if (btnReopen) {
+                btnReopen.style.display = 'none';
+                btnReopen.setAttribute('aria-expanded', 'true');
+            }
+        } else {
+            panel.style.display = 'none';
+            if (btnReopen) {
+                btnReopen.style.display = 'inline-flex';
+                btnReopen.setAttribute('aria-expanded', 'false');
+            }
+        }
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        var map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+        return String(text).replace(/[&<>"']/g, function(m) { return map[m]; });
+    }
+
+    function openPengajianDetail(siswaId) {
+        var row = PENGAJIAN_BY_ID[String(siswaId)];
+        var modal = document.getElementById('modalDetailPengajian');
+        if (!row || !modal) return;
+
+        if (modal.parentElement !== document.body) {
+            document.body.appendChild(modal);
+        }
+
+        var izinTotal = (row.total_izin_sakit !== undefined) ? row.total_izin_sakit : ((row.total_i || 0) + (row.total_s || 0));
+        document.getElementById('pjDetailTitle').textContent = row.nama_lengkap || 'Detail Santri';
+        document.getElementById('pjDetailSub').textContent =
+            'NISN: ' + (row.nisn || '-') + ' • Kamar: ' + (row.kamar || '-') + ' • ' + (window.PENGAJIAN_PERIODE_LABEL || '');
+
+        document.getElementById('pjDetailH').textContent = row.total_h || 0;
+        document.getElementById('pjDetailT').textContent = row.total_t || 0;
+        document.getElementById('pjDetailI').textContent = izinTotal;
+        document.getElementById('pjDetailA').textContent = row.total_a || 0;
+
+        var listEl = document.getElementById('pjDetailList');
+        var riwayat = row.riwayat || [];
+        if (riwayat.length === 0) {
+            listEl.innerHTML = '<div class="rkp-detail-empty">Belum ada catatan jurnal pengajian pada periode ini.</div>';
+        } else {
+            var html = '';
+            riwayat.forEach(function(item) {
+                var badgeCls = 'rkp-st-empty';
+                if (item.code === 'H') badgeCls = 'rkp-st-h';
+                else if (item.code === 'T') badgeCls = 'rkp-st-t';
+                else if (item.code === 'I') badgeCls = 'rkp-st-i';
+                else if (item.code === 'S') badgeCls = 'rkp-st-s';
+                else if (item.code === 'A') badgeCls = 'rkp-st-a';
+
+                html += '<div class="rkp-detail-item">' +
+                    '<div class="rkp-detail-item-main">' +
+                        '<div class="rkp-detail-item-title">' + escapeHtml(item.sesi || '-') + '</div>' +
+                        '<div class="rkp-detail-item-meta">' + escapeHtml(item.tanggal || '') +
+                            (item.materi && item.materi !== '-' ? ' • ' + escapeHtml(item.materi) : '') +
+                            (item.pengajar && item.pengajar !== '-' ? ' • ' + escapeHtml(item.pengajar) : '') +
+                        '</div>' +
+                        (item.keterangan ? '<div class="rkp-detail-item-note">Ket: ' + escapeHtml(item.keterangan) + '</div>' : '') +
+                    '</div>' +
+                    '<span class="rkp-st-badge ' + badgeCls + '">' + escapeHtml(item.status || '-') + '</span>' +
+                '</div>';
+            });
+            listEl.innerHTML = html;
+        }
+
+        modal.style.setProperty('display', 'flex', 'important');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closePengajianDetail() {
+        var modal = document.getElementById('modalDetailPengajian');
+        if (modal) {
+            modal.style.setProperty('display', 'none', 'important');
+            document.body.style.overflow = '';
+        }
+    }
+
+    function applyPengajianSearch(rawQuery) {
+        var q = (rawQuery || '').trim().toLowerCase();
+        var clearBtn = document.getElementById('pjSearchClear');
+        if (clearBtn) clearBtn.style.display = q.length > 0 ? 'flex' : 'none';
+
+        var mobileRows = document.querySelectorAll('#pjMobileList [data-rkp-row]');
+        var desktopRows = document.querySelectorAll('#pjDesktopTbody [data-rkp-desktop-row]');
+        var visibleMobile = 0;
+        var visibleDesktop = 0;
+
+        mobileRows.forEach(function(el) {
+            var hay = el.getAttribute('data-rkp-search') || '';
+            var show = !q || hay.indexOf(q) !== -1;
+            el.style.display = show ? '' : 'none';
+            if (show) visibleMobile++;
+        });
+
+        desktopRows.forEach(function(el) {
+            var hay = el.getAttribute('data-rkp-search') || '';
+            var show = !q || hay.indexOf(q) !== -1;
+            el.style.display = show ? '' : 'none';
+            if (show) visibleDesktop++;
+        });
+
+        var noMobile = document.getElementById('pjMobileNoMatch');
+        if (noMobile) noMobile.style.display = (mobileRows.length > 0 && visibleMobile === 0) ? 'block' : 'none';
+
+        var noDesktop = document.getElementById('pjDesktopNoMatch');
+        if (noDesktop) noDesktop.style.display = (desktopRows.length > 0 && visibleDesktop === 0) ? '' : 'none';
+
+        var badge = document.getElementById('pjSantriCountBadge');
+        if (badge) {
+            var count = mobileRows.length > 0 ? visibleMobile : visibleDesktop;
+            badge.textContent = count + ' Santri';
         }
     }
 
@@ -551,7 +609,7 @@
         var totalAlfa = 0;
 
         if (sessions.length === 0) {
-            textarea.value = "Belum ada absensi jurnal mengajar pengajian yang dimasukkan untuk kelas dan bulan ini.";
+            textarea.value = "Belum ada absensi jurnal mengajar pengajian yang dimasukkan untuk kelas dan periode ini.";
             return;
         }
 
@@ -600,23 +658,10 @@
         textarea.value = header + "\n\n" + body + "\n\n" + summary;
     }
 
-    function setupModalDom() {
-        var modal = document.getElementById('modalLaporanWA');
-        if (modal && modal.parentElement !== document.body) {
-            document.body.appendChild(modal);
-        }
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', setupModalDom);
-    } else {
-        setupModalDom();
-    }
-
     function openWaModal() {
         var modal = document.getElementById('modalLaporanWA');
         if (modal) {
-            setupModalDom();
+            if (modal.parentElement !== document.body) document.body.appendChild(modal);
             modal.style.setProperty('display', 'flex', 'important');
             document.body.style.overflow = 'hidden';
             renderPengajianWaPreview();
@@ -635,9 +680,7 @@
         var btnText = document.getElementById('btnSalinWaText');
         if (btnText) {
             btnText.textContent = 'Tersalin! ✓';
-            setTimeout(function() {
-                btnText.textContent = 'Salin Teks';
-            }, 2000);
+            setTimeout(function() { btnText.textContent = 'Salin Teks'; }, 2000);
         }
         if (window.Swal) {
             Swal.fire({
@@ -653,9 +696,7 @@
             var notif = document.getElementById('copyNotif');
             if (notif) {
                 notif.style.display = 'block';
-                setTimeout(function() {
-                    notif.style.display = 'none';
-                }, 2000);
+                setTimeout(function() { notif.style.display = 'none'; }, 2000);
             }
         }
     }
@@ -667,9 +708,7 @@
         textarea.setSelectionRange(0, 99999);
         var text = textarea.value;
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(function() {
-                showPengajianCopyToast();
-            }).catch(function() {
+            navigator.clipboard.writeText(text).then(showPengajianCopyToast).catch(function() {
                 document.execCommand('copy');
                 showPengajianCopyToast();
             });
@@ -682,33 +721,46 @@
     function openWaWeb() {
         var textarea = document.getElementById('waTextarea');
         if (!textarea) return;
-        var encoded = encodeURIComponent(textarea.value);
-        window.open('https://web.whatsapp.com/send?text=' + encoded, '_blank');
+        window.open('https://web.whatsapp.com/send?text=' + encodeURIComponent(textarea.value), '_blank');
     }
 
-    // Expose fungsi ke window untuk kemudahan akses
+    window.togglePanelFilter = togglePanelFilter;
+    window.openPengajianDetail = openPengajianDetail;
+    window.closePengajianDetail = closePengajianDetail;
     window.openWaModal = openWaModal;
     window.closeWaModal = closeWaModal;
     window.copyWaText = copyWaText;
     window.openWaWeb = openWaWeb;
     window.renderPengajianWaPreview = renderPengajianWaPreview;
 
-    // Klik di luar dialog untuk menutup & Tombol Escape
     document.addEventListener('click', function(e) {
-        var modal = document.getElementById('modalLaporanWA');
-        if (modal && e.target === modal) {
-            closeWaModal();
-        }
+        var mWa = document.getElementById('modalLaporanWA');
+        if (mWa && e.target === mWa) closeWaModal();
+        var mDet = document.getElementById('modalDetailPengajian');
+        if (mDet && e.target === mDet) closePengajianDetail();
     });
 
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {
             closeWaModal();
+            closePengajianDetail();
         }
     });
 
-    // Inisialisasi awal saat load
     document.addEventListener('DOMContentLoaded', function() {
+        var input = document.getElementById('pjLiveSearch');
+        var clearBtn = document.getElementById('pjSearchClear');
+        if (input) {
+            input.addEventListener('input', function() { applyPengajianSearch(this.value); });
+            if (input.value) applyPengajianSearch(input.value);
+        }
+        if (clearBtn && input) {
+            clearBtn.addEventListener('click', function() {
+                input.value = '';
+                applyPengajianSearch('');
+                input.focus();
+            });
+        }
         renderPengajianWaPreview();
     });
 </script>

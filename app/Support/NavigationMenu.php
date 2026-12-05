@@ -1114,6 +1114,29 @@ class NavigationMenu
     }
 
     /**
+     * Tentukan URL halaman kategori asal (/menu/{kategori}) untuk tombol kembali (←) di topbar mobile
+     * ketika pengguna sedang berada di dalam halaman menu.
+     */
+    public static function resolveActiveCategoryUrl(?User $authUser): string
+    {
+        $menu = self::forCurrentRequest($authUser);
+        $byKey = $menu['categories_by_key'];
+        $hasPondok = isset($byKey['pondok']);
+
+        foreach (['presensi', 'sekolah', 'pondok', 'pengaturan'] as $catKey) {
+            if (!empty($byKey[$catKey]['group_active']) || !empty($byKey[$catKey]['is_active'])) {
+                return route('menu.category', ['kategori' => $catKey]);
+            }
+        }
+
+        if (!empty($byKey['utama']['group_active'])) {
+            return route('menu.category', ['kategori' => $hasPondok ? 'pengaturan' : 'utama']);
+        }
+
+        return route('beranda');
+    }
+
+    /**
      * Normalisasi URL menu menjadi kunci unik path (mis. 'rekap-sholat', 'sekolah/jurnal').
      */
     public static function normalizeMenuKeyFromUrl(string $url): string

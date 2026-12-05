@@ -112,8 +112,50 @@ class RekapEkskulController extends Controller
             $selectedEkskul = $ekskuls->first();
         }
 
-        $bulan = $request->get('bulan');
-        $tahun = (int) $request->get('tahun', date('Y'));
+        // Filter Periode: default Harian (hari ini); bila bulan/tahun dikirim eksplisit tanpa rentang -> Bulanan
+        $tz = config('app.timezone') ?: 'Asia/Jakarta';
+        $todayStr = Carbon::now($tz)->toDateString();
+
+        $rentangInput = strtolower(trim((string) $request->get('rentang', '')));
+        if (in_array($rentangInput, ['harian', 'mingguan', 'bulanan'], true)) {
+            $rentang = $rentangInput;
+        } elseif ($request->has('bulan') || $request->filled('tahun')) {
+            $rentang = 'bulanan';
+        } else {
+            $rentang = 'harian';
+        }
+
+        $tanggal = trim((string) $request->get('tanggal', ''));
+        if ($tanggal === '') {
+            $tanggal = $todayStr;
+        }
+        try {
+            $anchorDate = Carbon::parse($tanggal, $tz);
+        } catch (\Throwable $e) {
+            $anchorDate = Carbon::now($tz);
+        }
+        $tanggal = $anchorDate->toDateString();
+
+        $bulan = $request->has('bulan')
+            ? ($request->filled('bulan') ? (int) $request->get('bulan') : null)
+            : (int) $anchorDate->month;
+        $tahun = (int) $request->get('tahun', $anchorDate->year);
+
+        if ($rentang === 'harian') {
+            $startDate = (clone $anchorDate)->startOfDay();
+            $endDate = (clone $anchorDate)->endOfDay();
+            $periodeLabel = $startDate->locale('id')->isoFormat('dddd, D MMMM Y');
+        } elseif ($rentang === 'mingguan') {
+            $startDate = (clone $anchorDate)->startOfWeek(Carbon::MONDAY)->startOfDay();
+            $endDate = (clone $anchorDate)->endOfWeek(Carbon::SUNDAY)->endOfDay();
+            $periodeLabel = $startDate->locale('id')->isoFormat('D MMM') . ' – ' . $endDate->locale('id')->isoFormat('D MMM Y');
+        } else {
+            $startDate = $bulan ? Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth() : null;
+            $endDate = $startDate ? (clone $startDate)->endOfMonth() : null;
+            $periodeLabel = $startDate
+                ? $startDate->locale('id')->isoFormat('MMMM Y')
+                : ('Semua Bulan ' . $tahun);
+        }
 
         $jurnals = collect();
         $matriksSiswa = collect();
@@ -127,11 +169,15 @@ class RekapEkskulController extends Controller
         if ($selectedEkskul) {
             // Ambil seluruh jurnal pertemuan pada ekskul dan periode filter
             $jurnalQuery = JurnalEkskul::where('ekstrakurikuler_id', $selectedEkskul->id);
-            if ($bulan) {
-                $jurnalQuery->whereMonth('tanggal', $bulan);
-            }
-            if ($tahun) {
-                $jurnalQuery->whereYear('tanggal', $tahun);
+            if ($rentang === 'harian' || $rentang === 'mingguan') {
+                $jurnalQuery->whereBetween('tanggal', [$startDate->toDateString(), $endDate->toDateString()]);
+            } else {
+                if ($bulan) {
+                    $jurnalQuery->whereMonth('tanggal', $bulan);
+                }
+                if ($tahun) {
+                    $jurnalQuery->whereYear('tanggal', $tahun);
+                }
             }
 
             $jurnals = $jurnalQuery->orderBy('tanggal', 'asc')->get();
@@ -139,6 +185,7 @@ class RekapEkskulController extends Controller
 
             // Ambil daftar seluruh siswa yang tergabung di ekskul ini
             $anggotaSiswa = $selectedEkskul->siswas()
+                ->with('pendaftaran')
                 ->where(function ($q) {
                     $q->whereIn('siswas.status', ['aktif', 'pulang', 'sakit'])
                       ->orWhereNull('siswas.status');
@@ -152,25 +199,59 @@ class RekapEkskulController extends Controller
 
             $absensiMap = [];
             foreach ($allAbsensis as $ab) {
-                $absensiMap[$ab->siswa_id][$ab->jurnal_ekskul_id] = $ab->status;
+                $absensiMap[$ab->siswa_id][$ab->jurnal_ekskul_id] = [
+                    'status'     => strtolower(trim((string) $ab->status)),
+                    'keterangan' => trim((string) ($ab->keterangan ?? '')),
+                ];
             }
 
-            // Susun matriks per siswa
+            // Susun matriks & rincian per siswa
             foreach ($anggotaSiswa as $siswa) {
                 $h = 0;
+                $t = 0;
                 $s = 0;
                 $i = 0;
                 $a = 0;
                 $pertemuanStatus = [];
+                $riwayat = [];
 
                 foreach ($jurnals as $j) {
-                    $st = $absensiMap[$siswa->id][$j->id] ?? null;
+                    $rec = $absensiMap[$siswa->id][$j->id] ?? null;
+                    $st = $rec['status'] ?? null;
+                    $ket = $rec['keterangan'] ?? '';
                     $pertemuanStatus[$j->id] = $st;
 
-                    if ($st === 'hadir') $h++;
-                    elseif ($st === 'sakit') $s++;
-                    elseif ($st === 'izin') $i++;
-                    elseif ($st === 'alpa') $a++;
+                    $code = '-';
+                    $stLabel = 'Belum Diabsen';
+                    if ($st === 'hadir') {
+                        $h++;
+                        $code = 'H';
+                        $stLabel = 'Hadir';
+                    } elseif ($st === 'terlambat') {
+                        $t++;
+                        $code = 'T';
+                        $stLabel = 'Terlambat';
+                    } elseif ($st === 'sakit') {
+                        $s++;
+                        $code = 'S';
+                        $stLabel = 'Sakit';
+                    } elseif ($st === 'izin') {
+                        $i++;
+                        $code = 'I';
+                        $stLabel = 'Izin';
+                    } elseif ($st === 'alpa') {
+                        $a++;
+                        $code = 'A';
+                        $stLabel = 'Alfa';
+                    }
+
+                    $riwayat[] = [
+                        'tanggal'    => Carbon::parse($j->tanggal)->locale('id')->isoFormat('dddd, D MMM Y'),
+                        'materi'     => trim((string) ($j->materi ?: 'Pertemuan Ekstrakurikuler')),
+                        'code'       => $code,
+                        'status'     => $stLabel,
+                        'keterangan' => $ket,
+                    ];
                 }
 
                 $totalHadir += $h;
@@ -181,15 +262,19 @@ class RekapEkskulController extends Controller
                 $persen = $totalPertemuan > 0 ? round(($h / $totalPertemuan) * 100, 1) : 0;
 
                 $matriksSiswa->push([
-                    'id'           => $siswa->id,
-                    'nama'         => $siswa->nama_lengkap,
-                    'kelas'        => $siswa->kelas ?? '-',
-                    'pertemuan'    => $pertemuanStatus,
-                    'total_h'      => $h,
-                    'total_s'      => $s,
-                    'total_i'      => $i,
-                    'total_a'      => $a,
-                    'persen_hadir' => $persen,
+                    'id'               => $siswa->id,
+                    'nisn'             => $siswa->pendaftaran?->nisn ?: ($siswa->nisn ?: '-'),
+                    'nama'             => $siswa->nama_lengkap,
+                    'kelas'            => $siswa->kelas ?? '-',
+                    'pertemuan'        => $pertemuanStatus,
+                    'riwayat'          => $riwayat,
+                    'total_h'          => $h,
+                    'total_t'          => $t,
+                    'total_s'          => $s,
+                    'total_i'          => $i,
+                    'total_izin_sakit' => $i + $s,
+                    'total_a'          => $a,
+                    'persen_hadir'     => $persen,
                 ]);
             }
 
@@ -215,6 +300,9 @@ class RekapEkskulController extends Controller
             'totalIzin',
             'totalAlpa',
             'persentaseKehadiran',
+            'rentang',
+            'tanggal',
+            'periodeLabel',
             'bulan',
             'tahun'
         ));

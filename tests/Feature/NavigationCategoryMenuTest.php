@@ -364,51 +364,85 @@ class NavigationCategoryMenuTest extends TestCase
     {
         $yayasan = User::where('email', 'yayasan@almuttaqin.id')->firstOrFail();
 
-        // 1. Halaman Input NFC -> kategori Presensi/Rekap aktif di tab mobile & navGroupRfid terbuka
+        // Di halaman dalam menu: sidebar desktop tetap menyorot grup aktif,
+        // bottom bar mobile disembunyikan agar tidak mengganggu tampilan,
+        // dan tombol kembali topbar (#mobileTopbarBackBtn) mengarah ke kategori asalnya.
+
+        // 1. Halaman Input NFC -> navGroupRfid terbuka, bottom bar hidden, tombol kembali -> /menu/presensi
         $nfcRes = $this->actingAs($yayasan)->get(route('nfc.index'));
         $nfcRes->assertStatus(200);
         $nfcRes->assertSee('class="nav-group open" id="navGroupRfid"', false);
-        $nfcRes->assertSeeInOrder([
-            'href="' . route('menu.category', ['kategori' => 'presensi']) . '"',
-            'class="mbn-item is-active"',
-            'data-mbn-key="presensi"',
-        ], false);
+        $nfcRes->assertSee('class="is-mobile-inner-page"', false);
+        $nfcRes->assertDontSee('id="mobileBottomNav"', false);
+        $nfcRes->assertSee('id="mobileTopbarBackBtn"', false);
+        $nfcRes->assertSee('href="' . route('menu.category', ['kategori' => 'presensi']) . '" class="mobile-topbar-back-btn"', false);
 
-        // 2. Halaman Sekolah Jurnal -> navGroupSekolah terbuka & tab Sekolah aktif
+        // 2. Halaman Sekolah Jurnal -> navGroupSekolah terbuka, bottom bar hidden, tombol kembali -> /menu/sekolah
         $sekolahRes = $this->actingAs($yayasan)->get(route('sekolah.jurnal'));
         $sekolahRes->assertStatus(200);
         $sekolahRes->assertSee('class="nav-group open" id="navGroupSekolah"', false);
-        $sekolahRes->assertSeeInOrder([
-            'href="' . route('menu.category', ['kategori' => 'sekolah']) . '"',
-            'class="mbn-item is-active"',
-            'data-mbn-key="sekolah"',
-        ], false);
+        $sekolahRes->assertDontSee('id="mobileBottomNav"', false);
+        $sekolahRes->assertSee('href="' . route('menu.category', ['kategori' => 'sekolah']) . '" class="mobile-topbar-back-btn"', false);
 
-        // 3. Halaman Siswa -> navGroupDataWarga terbuka & tab Pengaturan aktif
+        // 3. Halaman Siswa -> navGroupDataWarga terbuka, bottom bar hidden, tombol kembali -> /menu/pengaturan
         $siswaRes = $this->actingAs($yayasan)->get(route('siswa'));
         $siswaRes->assertStatus(200);
         $siswaRes->assertSee('class="nav-group open" id="navGroupDataWarga"', false);
-        $siswaRes->assertSeeInOrder([
-            'href="' . route('menu.category', ['kategori' => 'pengaturan']) . '"',
-            'class="mbn-item is-active"',
-            'data-mbn-key="pengaturan"',
-        ], false);
+        $siswaRes->assertDontSee('id="mobileBottomNav"', false);
+        $siswaRes->assertSee('href="' . route('menu.category', ['kategori' => 'pengaturan']) . '" class="mobile-topbar-back-btn"', false);
 
-        // 4. Halaman Guru Sekolah -> navGroupPengaturan terbuka & submenu Guru Sekolah aktif
+        // 4. Halaman Guru Sekolah -> navGroupPengaturan terbuka & submenu Guru Sekolah aktif, bottom bar hidden
         $guruSekolahRes = $this->actingAs($yayasan)->get(route('guru-sekolah.index'));
         $guruSekolahRes->assertStatus(200);
         $guruSekolahRes->assertSee('class="nav-group open" id="navGroupPengaturan"', false);
         $guruSekolahRes->assertSee('subnav-item active', false);
+        $guruSekolahRes->assertDontSee('id="mobileBottomNav"', false);
 
-        // 5. Halaman Pengaturan Sesi & Monitor Live RFID -> memakai layout utama (sidebar 5 kategori + floating dock mobile)
+        // 5. Halaman Pengaturan Sesi & Monitor Live RFID -> memakai layout utama sidebar 5 kategori, bottom bar hidden di dalam menu
         foreach ([route('pengaturan.sesi'), route('dashboard-presensi')] as $rfidUrl) {
             $rfidRes = $this->actingAs($yayasan)->get($rfidUrl);
             $rfidRes->assertStatus(200);
             $rfidRes->assertSee('class="nav-group open" id="navGroupRfid"', false);
             $rfidRes->assertSee('data-category-key="presensi"', false);
-            $rfidRes->assertSee('id="mobileBottomNav"', false);
-            $rfidRes->assertSee('class="mbn-dock-notch"', false);
-            $rfidRes->assertSee('class="mbn-center-fab"', false);
+            $rfidRes->assertDontSee('id="mobileBottomNav"', false);
+            $rfidRes->assertSee('href="' . route('menu.category', ['kategori' => 'presensi']) . '" class="mobile-topbar-back-btn"', false);
         }
+    }
+
+    public function test_rekap_pengajian_sekolah_dan_ekskul_default_harian_filter_tertutup_ringkas_mobile_dan_tanpa_donat(): void
+    {
+        $yayasan = User::where('email', 'yayasan@almuttaqin.id')->firstOrFail();
+
+        // 1. Rekap Pengajian
+        $resPengajian = $this->actingAs($yayasan)->get(route('rekap.pengajian.index'));
+        $resPengajian->assertStatus(200);
+        $this->assertSame('harian', $resPengajian->viewData('rentang'));
+        $resPengajian->assertSee('id="panelFilterRekap" style="display:none;"', false);
+        $resPengajian->assertSee('id="btnBukaPanelFilter"', false);
+        $resPengajian->assertSee('id="pjMobileSummary"', false);
+        $resPengajian->assertSee('id="modalDetailPengajian"', false);
+        $resPengajian->assertDontSee('id="mobileBottomNav"', false);
+
+        // 2. Rekap Sekolah (tanpa kartu donat, default harian, filter tertutup, ringkas mobile + matriks desktop)
+        $resSekolah = $this->actingAs($yayasan)->get(route('rekap-absensi.sekolah'));
+        $resSekolah->assertStatus(200);
+        $this->assertSame('harian', $resSekolah->viewData('rentang'));
+        $resSekolah->assertSee('id="panelFilterRekap" style="display:none;"', false);
+        $resSekolah->assertSee('id="btnBukaPanelFilter"', false);
+        $resSekolah->assertSee('id="sekMobileSummary"', false);
+        $resSekolah->assertSee('id="modalDetailSiswa"', false);
+        $resSekolah->assertDontSee('donut-svg');
+        $resSekolah->assertDontSee('id="mobileBottomNav"', false);
+
+        // 3. Rekap Ekstrakurikuler (tanpa kartu donat, default harian, filter tertutup, ringkas mobile + matriks desktop)
+        $resEkskul = $this->actingAs($yayasan)->get(route('rekap-absensi.ekskul'));
+        $resEkskul->assertStatus(200);
+        $this->assertSame('harian', $resEkskul->viewData('rentang'));
+        $resEkskul->assertSee('id="panelFilterRekap" style="display:none;"', false);
+        $resEkskul->assertSee('id="btnBukaPanelFilter"', false);
+        $resEkskul->assertSee('id="ekMobileSummary"', false);
+        $resEkskul->assertSee('id="modalDetailEkskul"', false);
+        $resEkskul->assertDontSee('donut-svg');
+        $resEkskul->assertDontSee('id="mobileBottomNav"', false);
     }
 }

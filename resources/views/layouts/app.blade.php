@@ -10,11 +10,16 @@
     $mobileBrandShort = $currentLembaga ? $currentLembaga->mobile_topbar_title : 'Al Muttaqin';
 
     $isBeranda = request()->routeIs('beranda*') || request()->is('beranda*') || request()->routeIs('dashboard*') || request()->is('dashboard*') || request()->is('/');
+    $isMenuCategoryPage = request()->routeIs('menu.category');
+    $showMobileBottomNav = ($isBeranda && !request()->routeIs('dashboard-presensi*')) || $isMenuCategoryPage;
 
     $navMenu = \App\Support\NavigationMenu::forCurrentRequest($authUser);
     $navCategories = $navMenu['categories'];
     $navMobileTabs = $navMenu['mobile_tabs'];
     $navMobileDock = $navMenu['mobile_nav'];
+    $mobileBackUrl = !$showMobileBottomNav
+        ? \App\Support\NavigationMenu::resolveActiveCategoryUrl($authUser)
+        : route('beranda');
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -53,7 +58,10 @@
     <!-- Alpine.js (Local with CDN fallback) -->
     <script defer src="{{ asset('js/vendor/alpine.min.js') }}" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js'"></script>
 </head>
-<body class="@yield('body_class')">
+@php
+    $resolvedBodyClass = trim(($showMobileBottomNav ? '' : 'is-mobile-inner-page ') . trim((string) $__env->yieldContent('body_class')));
+@endphp
+<body{!! $resolvedBodyClass !== '' ? ' class="' . e($resolvedBodyClass) . '"' : '' !!}>
     <div class="sidebar-overlay"></div>
 
     <div class="app-layout">
@@ -171,6 +179,16 @@
                             <line x1="3" y1="18" x2="21" y2="18"></line>
                         </svg>
                     </button>
+
+                    @if(!$showMobileBottomNav)
+                    <!-- Tombol Kembali ke Kategori Asal (Hanya tampil di halaman dalam menu pada Mobile) -->
+                    <a href="{{ $mobileBackUrl }}" class="mobile-topbar-back-btn" id="mobileTopbarBackBtn" aria-label="Kembali" title="Kembali">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="19" y1="12" x2="5" y2="12"></line>
+                            <polyline points="12 19 5 12 12 5"></polyline>
+                        </svg>
+                    </a>
+                    @endif
 
                     <!-- Mobile Topbar Brand (Tampil di Mobile <= 768px menggantikan tombol hamburger) -->
                     <a href="{{ route('beranda') }}" class="mobile-topbar-brand" title="{{ $brandAlt }}">
@@ -359,9 +377,9 @@
 
     {{-- =====================================================================
          MOBILE BOTTOM NAVIGATION BAR (Floating Curved Notch Dock — Mobile Only <= 768px)
-         Beranda menonjol di tengah dengan lekukan lembut: Kiri | [Beranda] | Kanan
+         Tampil hanya di Beranda & Halaman Kategori agar tidak mengganggu saat sudah masuk menu
          ===================================================================== --}}
-    @if(!empty($navMobileTabs))
+    @if($showMobileBottomNav && !empty($navMobileTabs))
     <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navigasi Utama Mobile">
         <div class="mbn-dock">
             {{-- Latar Melayang dengan Lekukan Kurva Sempurna di Tengah --}}

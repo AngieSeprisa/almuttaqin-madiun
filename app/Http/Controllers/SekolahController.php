@@ -937,12 +937,52 @@ class SekolahController extends Controller
         // Pilih kelas default jika belum ada filter
         $selectedKelas = $request->get('kelas', $kelasList[0] ?? null);
 
+        // Filter Periode: default Harian (hari ini); bila bulan dikirim eksplisit tanpa rentang -> Bulanan (backward-compat)
+        $tz = config('app.timezone') ?: 'Asia/Jakarta';
+        $todayStr = Carbon::now($tz)->toDateString();
+
+        $rentangInput = strtolower(trim((string) $request->get('rentang', '')));
+        if (in_array($rentangInput, ['harian', 'mingguan', 'bulanan'], true)) {
+            $rentang = $rentangInput;
+        } elseif ($request->has('bulan') || $request->filled('tahun')) {
+            $rentang = 'bulanan';
+        } else {
+            $rentang = 'harian';
+        }
+
+        $tanggal = trim((string) $request->get('tanggal', ''));
+        if ($tanggal === '') {
+            $tanggal = $todayStr;
+        }
+        try {
+            $anchorDate = Carbon::parse($tanggal, $tz);
+        } catch (\Throwable $e) {
+            $anchorDate = Carbon::now($tz);
+        }
+        $tanggal = $anchorDate->toDateString();
+
         // Filter bulan & tahun
         $bulan = $request->has('bulan')
             ? ($request->filled('bulan') ? (int) $request->bulan : null)
-            : (int) date('n');
+            : (int) $anchorDate->month;
 
-        $tahun = $request->filled('tahun') ? (int) $request->tahun : (int) date('Y');
+        $tahun = $request->filled('tahun') ? (int) $request->tahun : (int) $anchorDate->year;
+
+        if ($rentang === 'harian') {
+            $startDate = (clone $anchorDate)->startOfDay();
+            $endDate = (clone $anchorDate)->endOfDay();
+            $periodeLabel = $startDate->locale('id')->isoFormat('dddd, D MMMM Y');
+        } elseif ($rentang === 'mingguan') {
+            $startDate = (clone $anchorDate)->startOfWeek(Carbon::MONDAY)->startOfDay();
+            $endDate = (clone $anchorDate)->endOfWeek(Carbon::SUNDAY)->endOfDay();
+            $periodeLabel = $startDate->locale('id')->isoFormat('D MMM') . ' – ' . $endDate->locale('id')->isoFormat('D MMM Y');
+        } else {
+            $startDate = $bulan ? Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth() : null;
+            $endDate = $startDate ? (clone $startDate)->endOfMonth() : null;
+            $periodeLabel = $startDate
+                ? $startDate->locale('id')->isoFormat('MMMM Y')
+                : ('Semua Bulan ' . $tahun);
+        }
 
         // Query Jurnal untuk kelas terpilih, strictly discope ke room lembaga aktif
         $jurnalQuery = Jurnal::with(['guru', 'lembaga']);
@@ -955,11 +995,15 @@ class SekolahController extends Controller
             $matchingKelas = self::getEquivalentClassNames($selectedKelas);
             $jurnalQuery->whereIn('kelas', $matchingKelas);
         }
-        if ($bulan) {
-            $jurnalQuery->whereMonth('tanggal', $bulan);
-        }
-        if ($tahun) {
-            $jurnalQuery->whereYear('tanggal', $tahun);
+        if ($rentang === 'harian' || $rentang === 'mingguan') {
+            $jurnalQuery->whereBetween('tanggal', [$startDate->toDateString(), $endDate->toDateString()]);
+        } else {
+            if ($bulan) {
+                $jurnalQuery->whereMonth('tanggal', $bulan);
+            }
+            if ($tahun) {
+                $jurnalQuery->whereYear('tanggal', $tahun);
+            }
         }
 
         $jurnals = $jurnalQuery->orderBy('tanggal', 'asc')
@@ -1106,6 +1150,9 @@ class SekolahController extends Controller
             'totalSemuaSakit',
             'totalSemuaIzin',
             'totalSemuaAlpa',
+            'rentang',
+            'tanggal',
+            'periodeLabel',
             'bulan',
             'tahun',
             'activeRoom'

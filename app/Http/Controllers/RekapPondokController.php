@@ -1575,12 +1575,35 @@ class RekapPondokController extends Controller
 
         $selectedKelas = $kelasList->firstWhere('id', (int) $selectedKelasId) ?: $kelasList->first();
 
-        // Filter Bulan & Tahun
+        // Filter Periode: Default Harian (hari ini); bila parameter bulan/tahun dikirim eksplisit tanpa rentang -> Bulanan (backward-compat)
+        $tz = config('app.timezone') ?: 'Asia/Jakarta';
+        $todayStr = Carbon::now($tz)->toDateString();
+
+        $rentangInput = strtolower(trim((string) $request->get('rentang', '')));
+        if (in_array($rentangInput, ['harian', 'mingguan', 'bulanan'], true)) {
+            $rentang = $rentangInput;
+        } elseif ($request->filled('bulan') || $request->filled('bulan_tahun') || $request->filled('tahun')) {
+            $rentang = 'bulanan';
+        } else {
+            $rentang = 'harian';
+        }
+
+        $tanggal = trim((string) $request->get('tanggal', ''));
+        if ($tanggal === '') {
+            $tanggal = $todayStr;
+        }
+        try {
+            $anchorDate = Carbon::parse($tanggal, $tz);
+        } catch (\Throwable $e) {
+            $anchorDate = Carbon::now($tz);
+        }
+        $tanggal = $anchorDate->toDateString();
+
         $bulanInput = $request->get('bulan');
         $tahunInput = $request->get('tahun');
 
-        $bulan = (int) date('n');
-        $tahun = (int) date('Y');
+        $bulan = (int) $anchorDate->month;
+        $tahun = (int) $anchorDate->year;
 
         if ($bulanInput && is_string($bulanInput) && !is_numeric($bulanInput)) {
             try {
@@ -1597,8 +1620,21 @@ class RekapPondokController extends Controller
             }
         }
 
-        $startDate = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth();
-        $endDate = (clone $startDate)->endOfMonth();
+        if ($rentang === 'harian') {
+            $startDate = (clone $anchorDate)->startOfDay();
+            $endDate = (clone $anchorDate)->endOfDay();
+            $periodeLabel = $startDate->locale('id')->isoFormat('dddd, D MMMM Y');
+        } elseif ($rentang === 'mingguan') {
+            $startDate = (clone $anchorDate)->startOfWeek(Carbon::MONDAY)->startOfDay();
+            $endDate = (clone $anchorDate)->endOfWeek(Carbon::SUNDAY)->endOfDay();
+            $periodeLabel = $startDate->locale('id')->isoFormat('D MMM') . ' – ' . $endDate->locale('id')->isoFormat('D MMM Y');
+        } else {
+            $startDate = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth();
+            $endDate = (clone $startDate)->endOfMonth();
+            $periodeLabel = $startDate->locale('id')->isoFormat('MMMM Y');
+        }
+
+        $search = trim((string) $request->get('search', ''));
 
         // 1. Definisi urutan resmi sesi pengajian
         $sesiDefs = [
@@ -1613,11 +1649,13 @@ class RekapPondokController extends Controller
 
         // 2. Sumber data 100% HANYA dari Absensi Jurnal Mengaji Pengajian yang dimasukkan guru
         $datesWithData = [];
+        $jurnalMetaBySlot = [];
         $jurnalAbsensiBySantri = [];
+        $jurnalKeteranganBySantri = [];
         $jurnalSiswaIds = [];
 
         try {
-            $jurnalQuery = PondokJurnalMengaji::with('absensis')
+            $jurnalQuery = PondokJurnalMengaji::with(['absensis', 'materi'])
                 ->whereBetween('tanggal', [$startDate->toDateString(), $endDate->toDateString()])
                 ->orderBy('tanggal', 'asc')
                 ->orderBy('id', 'asc');
@@ -1632,11 +1670,16 @@ class RekapPondokController extends Controller
                 $dStr = Carbon::parse($jm->tanggal)->toDateString();
                 $slot = trim((string) ($jm->sesi_pengajian ?: 'bada_maghrib'));
                 $datesWithData[$dStr][$slot] = true;
+                $jurnalMetaBySlot[$dStr][$slot] = [
+                    'pengajar' => trim((string) ($jm->nama_pengajar ?: '-')),
+                    'materi'   => trim((string) ($jm->materi?->nama_materi ?: ($jm->catatan_materi ?: '-'))),
+                ];
 
                 foreach ($jm->absensis as $abs) {
                     $sId = (int) $abs->siswa_id;
                     $jurnalSiswaIds[$sId] = $sId;
                     $jurnalAbsensiBySantri[$sId][$dStr][$slot] = strtolower(trim((string) $abs->status));
+                    $jurnalKeteranganBySantri[$sId][$dStr][$slot] = trim((string) ($abs->keterangan ?? ''));
                 }
             }
         } catch (\Throwable $e) {
@@ -1695,11 +1738,12 @@ class RekapPondokController extends Controller
             $dateColumns[$dStr] = [
                 'date_str' => $dStr,
                 'day_num'  => $dayNum,
+                'formatted' => Carbon::parse($dStr)->locale('id')->isoFormat('ddd, D MMM Y'),
                 'sessions' => $sessions,
             ];
         }
 
-        // 5. Bangun Matriks Status Kehadiran Santri (HANYA berdasarkan absensi Jurnal Mengaji)
+        // 5. Bangun Matriks Status Kehadiran Santri + Rincian Detail Per Santri (HANYA berdasarkan absensi Jurnal Mengaji)
         $matrixRows = [];
         $grandHadir = 0;
         $grandTelat = 0;
@@ -1709,19 +1753,21 @@ class RekapPondokController extends Controller
 
         foreach ($santris as $idx => $siswa) {
             $row = [
-                'no'           => $idx + 1,
-                'siswa_id'     => $siswa->id,
-                'nisn'         => $siswa->pendaftaran?->nisn ?: ($siswa->nisn ?: '-'),
-                'nama_lengkap' => $siswa->nama_lengkap,
-                'nama_bersih'  => self::cleanStudentName($siswa->nama_lengkap),
-                'kamar'        => $siswa->kamar ?: '-',
-                'kelas'        => $siswa->kelas ?: '-',
-                'cells'        => [],
-                'total_h'      => 0,
-                'total_t'      => 0,
-                'total_i'      => 0,
-                'total_s'      => 0,
-                'total_a'      => 0,
+                'no'               => $idx + 1,
+                'siswa_id'         => $siswa->id,
+                'nisn'             => $siswa->pendaftaran?->nisn ?: ($siswa->nisn ?: '-'),
+                'nama_lengkap'     => $siswa->nama_lengkap,
+                'nama_bersih'      => self::cleanStudentName($siswa->nama_lengkap),
+                'kamar'            => $siswa->kamar ?: '-',
+                'kelas'            => $siswa->kelas ?: '-',
+                'cells'            => [],
+                'riwayat'          => [],
+                'total_h'          => 0,
+                'total_t'          => 0,
+                'total_i'          => 0,
+                'total_s'          => 0,
+                'total_izin_sakit' => 0,
+                'total_a'          => 0,
             ];
 
             foreach ($dateColumns as $dStr => $colData) {
@@ -1730,28 +1776,54 @@ class RekapPondokController extends Controller
                     $cellKey = "{$dStr}_{$slotKey}";
 
                     $jurnalStatus = $jurnalAbsensiBySantri[$siswa->id][$dStr][$slotKey] ?? null;
+                    $keterangan = $jurnalKeteranganBySantri[$siswa->id][$dStr][$slotKey] ?? '';
+                    $slotMeta = $jurnalMetaBySlot[$dStr][$slotKey] ?? ['pengajar' => '-', 'materi' => '-'];
 
                     if ($jurnalStatus === 'hadir') {
                         $row['total_h']++;
                         $row['cells'][$cellKey] = ['code' => 'H', 'badge' => 'status-badge-h'];
+                        $stCode = 'H';
+                        $stLabel = 'Hadir';
                     } elseif ($jurnalStatus === 'terlambat') {
                         $row['total_t']++;
                         $row['cells'][$cellKey] = ['code' => 'T', 'badge' => 'status-badge-t'];
+                        $stCode = 'T';
+                        $stLabel = 'Terlambat';
                     } elseif ($jurnalStatus === 'izin') {
                         $row['total_i']++;
                         $row['cells'][$cellKey] = ['code' => 'I', 'badge' => 'status-badge-i'];
+                        $stCode = 'I';
+                        $stLabel = 'Izin';
                     } elseif ($jurnalStatus === 'sakit') {
                         $row['total_s']++;
                         $row['cells'][$cellKey] = ['code' => 'S', 'badge' => 'status-badge-s'];
+                        $stCode = 'S';
+                        $stLabel = 'Sakit';
                     } elseif ($jurnalStatus === 'alpa') {
                         $row['total_a']++;
                         $row['cells'][$cellKey] = ['code' => 'A', 'badge' => 'status-badge-a'];
+                        $stCode = 'A';
+                        $stLabel = 'Alfa';
                     } else {
                         // Santri tidak tercantum di absensi jurnal sesi ini -> kosongkan (-)
                         $row['cells'][$cellKey] = ['code' => '-', 'badge' => 'status-badge-empty'];
+                        $stCode = '-';
+                        $stLabel = 'Belum Diabsen';
                     }
+
+                    $row['riwayat'][] = [
+                        'tanggal'    => $colData['formatted'],
+                        'sesi'       => ucwords(strtolower($sess['label'])),
+                        'pengajar'   => $slotMeta['pengajar'],
+                        'materi'     => $slotMeta['materi'],
+                        'code'       => $stCode,
+                        'status'     => $stLabel,
+                        'keterangan' => $keterangan,
+                    ];
                 }
             }
+
+            $row['total_izin_sakit'] = $row['total_i'] + $row['total_s'];
 
             $grandHadir += $row['total_h'];
             $grandTelat += $row['total_t'];
@@ -1787,7 +1859,7 @@ class RekapPondokController extends Controller
             ];
         }
 
-        $monthName = $startDate->translatedFormat('F Y');
+        $monthName = $periodeLabel;
         $namaKelasUpper = strtoupper($selectedKelas ? $selectedKelas->nama_kelas : 'SEMUA KELAS');
         $waLines = [];
         foreach ($matrixRows as $r) {
@@ -1810,8 +1882,12 @@ class RekapPondokController extends Controller
             'kelasList'        => $kelasList,
             'selectedKelasId'  => $selectedKelasId,
             'selectedKelas'    => $selectedKelas,
+            'rentang'          => $rentang,
+            'tanggal'          => $tanggal,
             'bulan'            => $bulan,
             'tahun'            => $tahun,
+            'search'           => $search,
+            'periodeLabel'     => $periodeLabel,
             'monthName'        => $monthName,
             'dateColumns'      => $dateColumns,
             'matrixRows'       => $matrixRows,

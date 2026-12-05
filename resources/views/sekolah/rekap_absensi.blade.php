@@ -2,40 +2,107 @@
 
 @section('title', 'Rekap Absensi Siswa')
 
-@section('header-actions')
-<div style="display:flex; align-items:center; gap:8px;">
-    <button type="button" class="btn-wa" onclick="openWaModal()" title="Buka &amp; Salin Format Laporan WhatsApp">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-            <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.41 1.56 1.56 2.41 3.63 2.41 5.83s-.85 4.27-2.41 5.83c-1.55 1.55-3.62 2.41-5.82 2.41-1.5 0-2.97-.39-4.27-1.13l-.3-.17-3.17.83.85-3.09-.2-.31c-.81-1.33-1.25-2.88-1.25-4.47 0-2.2 0.86-4.27 2.42-5.83 1.56-1.55 3.63-2.41 5.82-2.41m-2.64 5.34c-.16 0-.39.06-.6.28-.2.22-.79.77-.79 1.88s.81 2.18.92 2.33c.12.16 1.57 2.4 3.82 3.37.53.23.95.37 1.28.47.54.17 1.03.15 1.42.09.43-.06 1.33-.54 1.52-1.07.19-.52.19-.97.13-1.07-.06-.09-.22-.16-.47-.28-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.65.81-.8 1-.15.19-.3.21-.55.09-.25-.12-1.07-.39-2.04-1.25-.75-.67-1.26-1.5-1.41-1.75-.15-.25-.02-.39.11-.51.11-.11.25-.28.37-.42.12-.15.16-.25.25-.42.08-.16.04-.31-.02-.43s-.56-1.36-.77-1.86c-.2-.48-.41-.42-.56-.43h-.48z"/>
-        </svg>
-        <span>Laporan WA</span>
-    </button>
-    <a href="{{ route('sekolah.jurnal') }}" class="btn btn-primary" style="display:inline-flex; align-items:center; gap:8px; text-decoration:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-        <span>Input Jurnal</span>
-    </a>
-</div>
-@endsection
-
 @section('content')
-<div class="rekap-sekolah-container">
+@php
+    $tz = config('app.timezone') ?: 'Asia/Jakarta';
+    $todayStr = now()->timezone($tz)->format('Y-m-d');
+    $bulanList = [
+        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+    ];
+    $activeFilterCount = 0;
+    if (($rentang ?? 'harian') !== 'harian') $activeFilterCount++;
+    if (($rentang ?? 'harian') !== 'bulanan' && !empty($tanggal) && $tanggal !== $todayStr) $activeFilterCount++;
+    if (!empty($selectedKelas) && !empty($kelasList) && $selectedKelas !== ($kelasList[0] ?? '')) $activeFilterCount++;
+    $dispSelectedKelas = $selectedKelas ? ('Kelas ' . \App\Http\Controllers\PlottingKelasController::toRomanDisplay($selectedKelas)) : 'Semua Kelas';
+@endphp
+<div class="rkp-page-container rekap-sekolah-container">
 
-    {{-- Unified Filter Bar Card --}}
-    <div class="form-section-card filter-card">
-        <form action="{{ route('rekap-absensi.sekolah') }}" method="GET" class="filter-form">
-            <div class="filter-group-left">
-                
+    {{-- Tombol Buka Panel Filter (Tertutup Default) --}}
+    <button type="button"
+            id="btnBukaPanelFilter"
+            class="rkp-filter-reopen-btn"
+            onclick="togglePanelFilterSekolah()"
+            aria-controls="panelFilterRekap"
+            aria-expanded="false"
+            style="display:inline-flex;">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="21" x2="4" y2="14"></line>
+            <line x1="4" y1="10" x2="4" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12" y2="3"></line>
+            <line x1="20" y1="21" x2="20" y2="16"></line>
+            <line x1="20" y1="12" x2="20" y2="3"></line>
+            <line x1="1" y1="14" x2="7" y2="14"></line>
+            <line x1="9" y1="8" x2="15" y2="8"></line>
+            <line x1="17" y1="16" x2="23" y2="16"></line>
+        </svg>
+        <span>Tampilkan Filter Rekap</span>
+        @if($activeFilterCount > 0)
+            <span class="rkp-filter-count-pill">{{ $activeFilterCount }}</span>
+        @endif
+    </button>
+
+    {{-- Panel Filter Rekap Sekolah (Tertutup Default) --}}
+    <div class="rkp-filter-card" id="panelFilterRekap" style="display:none;">
+        <form action="{{ route('rekap-absensi.sekolah') }}" method="GET" id="formSekolahFilter">
+            <div class="rkp-filter-head">
+                <div class="rkp-filter-head-left">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#6366f1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="4" y1="21" x2="4" y2="14"></line>
+                        <line x1="4" y1="10" x2="4" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12" y2="3"></line>
+                        <line x1="20" y1="21" x2="20" y2="16"></line>
+                        <line x1="20" y1="12" x2="20" y2="3"></line>
+                        <line x1="1" y1="14" x2="7" y2="14"></line>
+                        <line x1="9" y1="8" x2="15" y2="8"></line>
+                        <line x1="17" y1="16" x2="23" y2="16"></line>
+                    </svg>
+                    <h4 class="rkp-filter-heading">Filter Rekap Sekolah</h4>
+                </div>
+                <a href="{{ route('rekap-absensi.sekolah') }}" class="rkp-filter-reset-link">Atur ulang filter &times;</a>
+            </div>
+
+            <div class="rkp-filter-grid">
+                {{-- Periode --}}
+                <div class="rkp-filter-item">
+                    <label class="rkp-filter-label">Periode</label>
+                    <select name="rentang" class="fi-select" onchange="this.form.submit()">
+                        <option value="harian" {{ ($rentang ?? 'harian') === 'harian' ? 'selected' : '' }}>Harian</option>
+                        <option value="mingguan" {{ ($rentang ?? '') === 'mingguan' ? 'selected' : '' }}>Mingguan</option>
+                        <option value="bulanan" {{ ($rentang ?? '') === 'bulanan' ? 'selected' : '' }}>Bulanan</option>
+                    </select>
+                </div>
+
+                {{-- Tanggal atau Bulan & Tahun --}}
+                <div class="rkp-filter-item">
+                    @if(($rentang ?? 'harian') !== 'bulanan')
+                        <label class="rkp-filter-label">Tanggal</label>
+                        <input type="date" name="tanggal" value="{{ $tanggal }}" class="rkp-input" onchange="this.form.submit()">
+                    @else
+                        <label class="rkp-filter-label">Bulan &amp; Tahun</label>
+                        <div style="display:flex; gap:8px;">
+                            <select name="bulan" class="fi-select" style="flex:1.3;" onchange="this.form.submit()">
+                                <option value="">Semua Bulan</option>
+                                @foreach($bulanList as $num => $namaBulan)
+                                    <option value="{{ $num }}" {{ (int) request('bulan', $bulan) === $num ? 'selected' : '' }}>{{ $namaBulan }}</option>
+                                @endforeach
+                            </select>
+                            <select name="tahun" class="fi-select" style="flex:1;" onchange="this.form.submit()">
+                                @for($y = date('Y') - 1; $y <= date('Y') + 1; $y++)
+                                    <option value="{{ $y }}" {{ (int) request('tahun', $tahun) === $y ? 'selected' : '' }}>{{ $y }}</option>
+                                @endfor
+                            </select>
+                        </div>
+                    @endif
+                </div>
+
                 {{-- Filter Kelas --}}
-                <div class="filter-select-wrap">
-                    <div class="filter-select-icon-left">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
-                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
-                        </svg>
-                    </div>
-                    <select name="kelas" class="form-select filter-select" onchange="this.form.submit()">
+                <div class="rkp-filter-item">
+                    <label class="rkp-filter-label">Kelas</label>
+                    <select name="kelas" class="fi-select" onchange="this.form.submit()">
                         @foreach($kelasList as $k)
                             @php
                                 $isKSelected = $selectedKelas === $k || \App\Http\Controllers\PlottingKelasController::isSameClass($selectedKelas, $k);
@@ -46,143 +113,146 @@
                             </option>
                         @endforeach
                     </select>
-                    <div class="filter-select-icon-right">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
-                            <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
-                    </div>
                 </div>
-
-                {{-- Filter Bulan --}}
-                @php
-                    $bulanList = [
-                        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-                        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-                        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
-                    ];
-                @endphp
-                <div class="filter-select-wrap">
-                    <div class="filter-select-icon-left">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
-                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                            <line x1="16" y1="2" x2="16" y2="6"></line>
-                            <line x1="8" y1="2" x2="8" y2="6"></line>
-                            <line x1="3" y1="10" x2="21" y2="10"></line>
-                        </svg>
-                    </div>
-                    <select name="bulan" class="form-select filter-select" onchange="this.form.submit()">
-                        <option value="">Semua Bulan</option>
-                        @foreach($bulanList as $num => $namaBulan)
-                            <option value="{{ $num }}" {{ (int) request('bulan', $bulan) === $num ? 'selected' : '' }}>
-                                {{ $namaBulan }}
-                            </option>
-                        @endforeach
-                    </select>
-                    <div class="filter-select-icon-right">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
-                            <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
-                    </div>
-                </div>
-
-                {{-- Filter Tahun --}}
-                <div class="filter-select-wrap">
-                    <select name="tahun" class="form-select filter-select" style="min-width:110px;" onchange="this.form.submit()">
-                        @for($y = date('Y') - 1; $y <= date('Y') + 1; $y++)
-                            <option value="{{ $y }}" {{ (int) request('tahun', $tahun) === $y ? 'selected' : '' }}>
-                                Tahun {{ $y }}
-                            </option>
-                        @endfor
-                    </select>
-                    <div class="filter-select-icon-right">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
-                            <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
-                    </div>
-                </div>
-
-                {{-- Reset Button --}}
-                @if(request()->hasAny(['bulan', 'search']) || (request()->has('kelas') && request('kelas') !== ($kelasList[0] ?? '')))
-                <a href="{{ route('rekap-absensi.sekolah') }}" class="btn btn-secondary filter-btn-reset">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                    Reset
-                </a>
-                @endif
             </div>
 
-            {{-- Filter Pencarian Nama Siswa --}}
-            <div style="display:flex; align-items:center; gap:8px;">
-                <div class="filter-search-wrap">
-                    <input type="text" name="search" value="{{ request('search') }}"
-                           class="form-control filter-search-input"
-                           placeholder="Cari nama siswa...">
-                    <button type="submit" class="btn btn-primary filter-search-btn">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
-                            <circle cx="11" cy="11" r="8"></circle>
-                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                        </svg>
-                    </button>
-                </div>
+            <div class="rkp-filter-actions">
+                <button type="submit" class="rkp-btn-primary">Terapkan Filter</button>
+                <button type="button" onclick="togglePanelFilterSekolah()" class="rkp-btn-close-filter">Tutup Panel Filter &times;</button>
             </div>
         </form>
     </div>
 
-    {{-- Kartu Ringkasan Statistik --}}
-    <div class="stat-summary-grid">
-        <div class="form-section-card stat-summary-card">
-            <span class="stat-summary-label">Total Pertemuan</span>
-            <div class="stat-summary-val-wrap">
-                <span class="stat-summary-num">{{ $totalPertemuan }}</span>
-                <span class="stat-summary-sub">Sesi Jurnal</span>
-            </div>
-        </div>
+    {{-- Card Utama Data Presensi Sekolah (Tanpa Kartu Donat; Mobile ala Rekap Sholat, Desktop Matriks) --}}
+    <div class="rkp-table-card table-card rekap-matrix-card no-flutter-mobile" data-no-flutter-mobile="true">
 
-        <div class="form-section-card stat-summary-card">
-            <span class="stat-summary-label">Total Siswa Kelas</span>
-            <div class="stat-summary-val-wrap">
-                <span class="stat-summary-num text-electric-blue">{{ count($rekapSiswa) }}</span>
-                <span class="stat-summary-sub">Siswa Aktif</span>
+        {{-- Toolbar --}}
+        <div class="rkp-toolbar">
+            <div class="rkp-title-block">
+                <div class="rkp-title-row">
+                    <h2 class="rkp-title">Data Presensi Sekolah</h2>
+                    <span class="rkp-count-badge" id="sekSiswaCountBadge">{{ count($rekapSiswa) }} Siswa</span>
+                </div>
+                <div class="rkp-meta-row">
+                    <span class="rkp-meta-pill">{{ $dispSelectedKelas }}</span>
+                    <span class="rkp-meta-dot">&bull;</span>
+                    <span class="rkp-meta-text">{{ $periodeLabel ?? (($bulan ? ($bulanList[$bulan] ?? '') : 'Semua Bulan') . ' ' . $tahun) }}</span>
+                </div>
             </div>
-        </div>
 
-        @php
-            $totalSemuaTerlambatVal = $totalSemuaTerlambat ?? 0;
-            $totalAbsen = $totalSemuaHadir + $totalSemuaTerlambatVal + $totalSemuaSakit + $totalSemuaIzin + $totalSemuaAlpa;
-            $persenHadir = $totalAbsen > 0 ? round($totalSemuaHadir / $totalAbsen * 100) : 0;
-            $donutR = 42;
-            $donutC = 2 * M_PI * $donutR;
-            $donutOffset = $donutC * (1 - $persenHadir / 100);
-        @endphp
-        <div class="form-section-card stat-summary-card stat-donut-card">
-            <span class="stat-summary-label">Akumulasi Kehadiran Siswa</span>
-            <div class="donut-row">
-                <div class="donut-wrap" role="img" aria-label="Persentase kehadiran {{ $persenHadir }} persen">
-                    <svg viewBox="0 0 100 100" class="donut-svg">
-                        <circle class="donut-track" cx="50" cy="50" r="{{ $donutR }}"></circle>
-                        <circle class="donut-value" cx="50" cy="50" r="{{ $donutR }}"
-                                stroke-dasharray="{{ $donutC }}" stroke-dashoffset="{{ $donutOffset }}"
-                                transform="rotate(-90 50 50)"></circle>
+            <div class="rkp-actions">
+                {{-- Pencarian Nama Instan --}}
+                <div class="rkp-search-wrap">
+                    <svg class="rkp-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
-                    <span class="donut-text">{{ $persenHadir }}%</span>
+                    <input type="text"
+                           id="sekLiveSearch"
+                           value="{{ request('search') }}"
+                           placeholder="Cari nama atau NISN..."
+                           class="rkp-search-input"
+                           autocomplete="off">
+                    <button type="button" id="sekSearchClear" class="rkp-search-clear" title="Hapus pencarian" style="{{ request()->filled('search') ? 'display:flex;' : 'display:none;' }}">
+                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
                 </div>
-                <div class="donut-legend">
-                    <span class="stat-pill-tag tag-h">H: {{ $totalSemuaHadir }}</span>
-                    <span class="stat-pill-tag tag-t">T: {{ $totalSemuaTerlambatVal }}</span>
-                    <span class="stat-pill-tag tag-s">S: {{ $totalSemuaSakit }}</span>
-                    <span class="stat-pill-tag tag-i">I: {{ $totalSemuaIzin }}</span>
-                    <span class="stat-pill-tag tag-a">A: {{ $totalSemuaAlpa }}</span>
-                </div>
+
+                {{-- Refresh --}}
+                <a href="{{ route('rekap-absensi.sekolah') }}" class="rkp-btn-icon" title="Reset / Reload">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="23 4 23 10 17 10"></polyline>
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                    </svg>
+                </a>
+
+                {{-- Tombol Laporan WA (Hanya 1 tombol utama openWaModal) --}}
+                <button type="button" class="rkp-btn-wa btn-wa" onclick="openWaModal()" title="Buka &amp; Salin Format Laporan WhatsApp">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                        <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.41 1.56 1.56 2.41 3.63 2.41 5.83s-.85 4.27-2.41 5.83c-1.55 1.55-3.62 2.41-5.82 2.41-1.5 0-2.97-.39-4.27-1.13l-.3-.17-3.17.83.85-3.09-.2-.31c-.81-1.33-1.25-2.88-1.25-4.47 0-2.2 0.86-4.27 2.42-5.83 1.56-1.55 3.63-2.41 5.82-2.41m-2.64 5.34c-.16 0-.39.06-.6.28-.2.22-.79.77-.79 1.88s.81 2.18.92 2.33c.12.16 1.57 2.4 3.82 3.37.53.23.95.37 1.28.47.54.17 1.03.15 1.42.09.43-.06 1.33-.54 1.52-1.07.19-.52.19-.97.13-1.07-.06-.09-.22-.16-.47-.28-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.65.81-.8 1-.15.19-.3.21-.55.09-.25-.12-1.07-.39-2.04-1.25-.75-.67-1.26-1.5-1.41-1.75-.15-.25-.02-.39.11-.51.11-.11.25-.28.37-.42.12-.15.16-.25.25-.42.08-.16.04-.31-.02-.43s-.56-1.36-.77-1.86c-.2-.48-.41-.42-.56-.43h-.48z"/>
+                    </svg>
+                    <span>Laporan WA</span>
+                </button>
+
+                {{-- Input Jurnal --}}
+                <a href="{{ route('sekolah.jurnal') }}" class="rkp-btn-primary" style="text-decoration:none;">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    <span>Input Jurnal</span>
+                </a>
             </div>
         </div>
-    </div>
 
-    {{-- Tabel Rekap Absensi Sekolah --}}
-    <div class="table-card rekap-matrix-card">
-        <div class="table-wrapper rekap-scroll-wrap">
-            <table class="rekap-matrix-table">
+        {{-- A. TAMPILAN RINGKAS MOBILE (<= 768px — Tanpa Geser: Nama | Hadir | Telat | Izin | Alfa) --}}
+        <div class="rkp-mobile-summary" id="sekMobileSummary">
+            <div class="rkp-tap-hint">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+                <span>Ketuk nama siswa untuk melihat detail kehadiran</span>
+            </div>
+
+            @if($totalPertemuan === 0)
+                <div class="rkp-empty-banner">
+                    Belum ada jurnal mengajar pada periode ini. Ketuk nama siswa atau ubah periode di <strong>Filter Rekap</strong>.
+                </div>
+            @endif
+
+            <div class="rkp-m-header">
+                <span class="rkp-m-col-nama">Nama</span>
+                <span class="rkp-m-col-num">Hadir</span>
+                <span class="rkp-m-col-num">Telat</span>
+                <span class="rkp-m-col-num">Izin</span>
+                <span class="rkp-m-col-num">Alfa</span>
+            </div>
+
+            <div class="rkp-m-list" id="sekMobileList">
+                @forelse($rekapSiswa as $item)
+                    @php
+                        $mIzinTotal = (int) $item->izin + (int) $item->sakit;
+                        $searchBlob = mb_strtolower($item->siswa->nama_lengkap . ' ' . ($item->nisn ?? ''));
+                    @endphp
+                    <button type="button"
+                            class="rkp-m-row js-btn-detail"
+                            data-rkp-row
+                            data-rkp-search="{{ $searchBlob }}"
+                            data-siswa-id="{{ $item->siswa->id }}"
+                            data-nama="{{ $item->siswa->nama_lengkap }}"
+                            data-nisn="{{ $item->nisn }}"
+                            data-kelas="{{ $item->siswa->kelas }}"
+                            data-jenjang="{{ $item->siswa->jenjang }}"
+                            data-pertemuan="{{ $item->pertemuan }}"
+                            data-hadir="{{ $item->hadir }}"
+                            data-terlambat="{{ $item->terlambat }}"
+                            data-izin="{{ $item->izin }}"
+                            data-sakit="{{ $item->sakit }}"
+                            data-alpa="{{ $item->alpa }}"
+                            data-persentase="{{ $item->persentase }}"
+                            data-riwayat='@json($item->riwayat)'>
+                        <span class="rkp-m-name">{{ $item->siswa->nama_lengkap }}</span>
+                        <span class="rkp-num-pill {{ $item->hadir > 0 ? 'is-h' : 'is-zero' }}">{{ $item->hadir }}</span>
+                        <span class="rkp-num-pill {{ $item->terlambat > 0 ? 'is-t' : 'is-zero' }}">{{ $item->terlambat }}</span>
+                        <span class="rkp-num-pill {{ $mIzinTotal > 0 ? 'is-i' : 'is-zero' }}">{{ $mIzinTotal }}</span>
+                        <span class="rkp-num-pill {{ $item->alpa > 0 ? 'is-a' : 'is-zero' }}">{{ $item->alpa }}</span>
+                    </button>
+                @empty
+                    <div class="rkp-empty-state">Tidak ada data siswa untuk kelas ini.</div>
+                @endforelse
+                <div class="rkp-empty-state" id="sekMobileNoMatch" style="display:none;">Tidak ada siswa yang cocok dengan pencarian Anda.</div>
+            </div>
+        </div>
+
+        {{-- B. TAMPILAN MATRIKS DESKTOP (> 768px) --}}
+        <div class="rkp-desktop-matrix">
+            <div class="table-wrapper rekap-scroll-wrap">
+                <table class="rekap-matrix-table">
                 <thead>
                     {{-- Baris 1: Header Atas --}}
                     <tr>
@@ -218,9 +288,12 @@
                     </tr>
                     @endif
                 </thead>
-                <tbody>
+                <tbody id="sekDesktopTbody">
                     @forelse($rekapSiswa as $index => $item)
-                    <tr>
+                    @php
+                        $searchBlob = mb_strtolower($item->siswa->nama_lengkap . ' ' . ($item->nisn ?? ''));
+                    @endphp
+                    <tr data-rkp-desktop-row data-rkp-search="{{ $searchBlob }}">
                         {{-- Kolom No --}}
                         <td class="td-col-no">{{ $index + 1 }}</td>
 
@@ -303,8 +376,12 @@
                         </td>
                     </tr>
                     @endforelse
+                    <tr id="sekDesktopNoMatch" style="display:none;">
+                        <td colspan="{{ $totalPertemuan > 0 ? 8 + $totalPertemuan : 9 }}" class="rkp-empty-state">Tidak ada siswa yang cocok dengan pencarian Anda.</td>
+                    </tr>
                 </tbody>
             </table>
+            </div>
         </div>
     </div>
 
@@ -520,116 +597,6 @@
     flex-direction: column;
     gap: 18px;
     width: 100%;
-}
-
-/* Stat Summary Grid */
-.stat-summary-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 14px;
-}
-.stat-summary-card {
-    padding: 16px 20px;
-}
-.stat-summary-label {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    display: block;
-}
-.stat-summary-val-wrap {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    margin-top: 4px;
-}
-.stat-summary-num {
-    font-size: 24px;
-    font-weight: 800;
-    color: var(--text-primary);
-}
-.stat-summary-sub {
-    font-size: 12px;
-    color: var(--text-secondary);
-}
-.text-electric-blue {
-    color: var(--electric-blue, #0052FF);
-}
-.stat-pills-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 6px;
-    flex-wrap: wrap;
-}
-.stat-pill-tag {
-    font-size: 12px;
-    font-weight: 700;
-    padding: 2px 8px;
-    border-radius: 8px;
-}
-.stat-pill-tag.tag-h { background: rgba(16, 185, 129, 0.12); color: #059669; }
-.stat-pill-tag.tag-t { background: rgba(249, 115, 22, 0.12); color: #EA580C; }
-.stat-pill-tag.tag-s { background: rgba(245, 158, 11, 0.12); color: #D97706; }
-.stat-pill-tag.tag-i { background: rgba(37, 99, 235, 0.12); color: #2563EB; }
-.stat-pill-tag.tag-a { background: rgba(239, 68, 68, 0.12); color: #EF4444; }
-
-/* Donut Chart Persentase Absensi */
-.stat-donut-card {
-    padding: 14px 18px;
-}
-.donut-row {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin-top: 8px;
-}
-.donut-wrap {
-    position: relative;
-    width: 82px;
-    height: 82px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-.donut-svg {
-    width: 100%;
-    height: 100%;
-}
-.donut-track {
-    fill: none;
-    stroke: #E2E8F0;
-    stroke-width: 13;
-}
-.donut-value {
-    fill: none;
-    stroke: #3B82F6;
-    stroke-width: 13;
-    stroke-linecap: butt;
-    transition: stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.donut-text {
-    position: absolute;
-    font-size: 18px;
-    font-weight: 800;
-    color: #3B82F6;
-    letter-spacing: -0.5px;
-    user-select: none;
-}
-.donut-legend {
-    display: grid;
-    grid-template-columns: repeat(2, auto);
-    gap: 6px 8px;
-}
-.dark-mode .donut-track {
-    stroke: #334155;
-}
-.dark-mode .donut-value {
-    stroke: #60A5FA;
-}
-.dark-mode .donut-text {
-    color: #60A5FA;
 }
 
 /* Table Wrapper & Styling */
@@ -1888,6 +1855,61 @@
     window.handleWaTanggalChange = handleWaTanggalChange;
     window.renderSekolahWaPreview = renderSekolahWaPreview;
 
+    window.togglePanelFilterSekolah = function() {
+        var panel = document.getElementById('panelFilterRekap');
+        var btnReopen = document.getElementById('btnBukaPanelFilter');
+        if (!panel) return;
+        if (panel.style.display === 'none') {
+            panel.style.display = 'block';
+            if (btnReopen) {
+                btnReopen.style.display = 'none';
+                btnReopen.setAttribute('aria-expanded', 'true');
+            }
+        } else {
+            panel.style.display = 'none';
+            if (btnReopen) {
+                btnReopen.style.display = 'inline-flex';
+                btnReopen.setAttribute('aria-expanded', 'false');
+            }
+        }
+    };
+
+    function applySekolahSearch(rawQuery) {
+        var q = (rawQuery || '').trim().toLowerCase();
+        var clearBtn = document.getElementById('sekSearchClear');
+        if (clearBtn) clearBtn.style.display = q.length > 0 ? 'flex' : 'none';
+
+        var mobileRows = document.querySelectorAll('#sekMobileList [data-rkp-row]');
+        var desktopRows = document.querySelectorAll('#sekDesktopTbody [data-rkp-desktop-row]');
+        var visM = 0;
+        var visD = 0;
+
+        mobileRows.forEach(function(el) {
+            var hay = el.getAttribute('data-rkp-search') || '';
+            var show = !q || hay.indexOf(q) !== -1;
+            el.style.display = show ? '' : 'none';
+            if (show) visM++;
+        });
+
+        desktopRows.forEach(function(el) {
+            var hay = el.getAttribute('data-rkp-search') || '';
+            var show = !q || hay.indexOf(q) !== -1;
+            el.style.display = show ? '' : 'none';
+            if (show) visD++;
+        });
+
+        var noM = document.getElementById('sekMobileNoMatch');
+        if (noM) noM.style.display = (mobileRows.length > 0 && visM === 0) ? 'block' : 'none';
+        var noD = document.getElementById('sekDesktopNoMatch');
+        if (noD) noD.style.display = (desktopRows.length > 0 && visD === 0) ? '' : 'none';
+
+        var badge = document.getElementById('sekSiswaCountBadge');
+        if (badge) {
+            var cnt = mobileRows.length > 0 ? visM : visD;
+            badge.textContent = cnt + ' Siswa';
+        }
+    }
+
     document.addEventListener('click', function(e) {
         var waModal = document.getElementById('modalLaporanWA');
         if (waModal && e.target === waModal) {
@@ -1896,6 +1918,20 @@
     });
 
 document.addEventListener('DOMContentLoaded', function () {
+    var sekInput = document.getElementById('sekLiveSearch');
+    var sekClear = document.getElementById('sekSearchClear');
+    if (sekInput) {
+        sekInput.addEventListener('input', function() { applySekolahSearch(this.value); });
+        if (sekInput.value) applySekolahSearch(sekInput.value);
+    }
+    if (sekClear && sekInput) {
+        sekClear.addEventListener('click', function() {
+            sekInput.value = '';
+            applySekolahSearch('');
+            sekInput.focus();
+        });
+    }
+
     const modal = document.getElementById('modalDetailSiswa');
     const closeBtn = document.getElementById('modalCloseBtn');
     const closeFooterBtn = document.getElementById('modalCloseFooterBtn');
