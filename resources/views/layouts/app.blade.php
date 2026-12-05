@@ -7,17 +7,7 @@
     $brandTitle = $currentLembaga ? $currentLembaga->brand_title : 'PONDOK PESANTREN AL MUTTAQIN';
     $brandAlt = $brandTitle;
 
-    $mobileBrandShort = 'Al-Muttaqin';
-    if ($currentLembaga) {
-        $rawShort = trim((string) ($currentLembaga->singkatan ?: ($currentLembaga->nama_singkat ?? '')));
-        if ($rawShort !== '') {
-            $mobileBrandShort = stripos($rawShort, 'muttaqin') === false && mb_strlen($rawShort) <= 10
-                ? $rawShort . ' Al-Muttaqin'
-                : $rawShort;
-        } else {
-            $mobileBrandShort = $brandTitle;
-        }
-    }
+    $mobileBrandShort = $currentLembaga ? $currentLembaga->mobile_topbar_title : 'Al Muttaqin';
 
     $isBeranda = request()->routeIs('beranda*') || request()->is('beranda*') || request()->routeIs('dashboard*') || request()->is('dashboard*') || request()->is('/');
 
@@ -190,8 +180,14 @@
                 </div>
 
                 <div class="header-right">
-                    <!-- Kolom Pencarian Cerdas (Cari) -->
+                    <!-- Kolom Pencarian Cerdas (Cari — di Mobile berupa tombol ikon 🔍 agar nama lembaga lega) -->
                     <div class="topbar-search-wrap" id="topbarSearchWrap">
+                        <button type="button" class="topbar-icon-btn mobile-search-trigger" id="mobileSearchTrigger" aria-label="Buka Pencarian" title="Cari">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                        </button>
                         <div class="topbar-search-input-box">
                             <svg class="topbar-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <circle cx="11" cy="11" r="8"></circle>
@@ -204,6 +200,12 @@
                                    autocomplete="off"
                                    aria-label="Cari data atau halaman">
                             <span class="topbar-search-spinner" id="topbarSearchSpinner" style="display:none;"></span>
+                            <button type="button" class="mobile-search-close" id="mobileSearchClose" aria-label="Tutup Pencarian">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
                         </div>
                         {{-- Dropdown Hasil Pencarian Interaktif --}}
                         <div class="topbar-search-dropdown" id="topbarSearchDropdown" style="display:none;">
@@ -437,11 +439,38 @@
             var notifMenu = document.getElementById('topbarNotifMenu');
 
             // Search Elements
+            var appHeaderEl = document.querySelector('.app-header');
             var searchWrap = document.getElementById('topbarSearchWrap');
             var searchInput = document.getElementById('topbarSearchInput');
             var searchDropdown = document.getElementById('topbarSearchDropdown');
             var searchResults = document.getElementById('topbarSearchResults');
             var searchSpinner = document.getElementById('topbarSearchSpinner');
+            var mobileSearchTrigger = document.getElementById('mobileSearchTrigger');
+            var mobileSearchClose = document.getElementById('mobileSearchClose');
+
+            function closeMobileSearch() {
+                if (appHeaderEl) appHeaderEl.classList.remove('is-mobile-search-open');
+                if (searchDropdown) searchDropdown.style.display = 'none';
+            }
+
+            if (mobileSearchTrigger && appHeaderEl) {
+                mobileSearchTrigger.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    closeAllDropdowns();
+                    appHeaderEl.classList.add('is-mobile-search-open');
+                    if (searchInput) {
+                        setTimeout(function() { searchInput.focus(); }, 40);
+                    }
+                });
+            }
+
+            if (mobileSearchClose) {
+                mobileSearchClose.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    if (searchInput) searchInput.value = '';
+                    closeMobileSearch();
+                });
+            }
 
             // Theme indicator sync
             var themeStatus = document.getElementById('themeToggleStatus');
@@ -618,6 +647,7 @@
                 searchInput.addEventListener('keydown', function(e) {
                     if (e.key === 'Escape') {
                         if (searchDropdown) searchDropdown.style.display = 'none';
+                        closeMobileSearch();
                     }
                 });
             }
@@ -635,6 +665,9 @@
                 }
                 if (searchWrap && !searchWrap.contains(e.target)) {
                     if (searchDropdown) searchDropdown.style.display = 'none';
+                    if (appHeaderEl && appHeaderEl.classList.contains('is-mobile-search-open')) {
+                        closeMobileSearch();
+                    }
                 }
             });
         });

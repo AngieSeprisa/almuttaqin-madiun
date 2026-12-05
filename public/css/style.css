@@ -213,32 +213,34 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
-  background-color: var(--nav-hover-bg);
-  border: 1px solid var(--border-light);
-  border-radius: 8px;
+  padding: 10px 13px;
+  background-color: var(--bg-surface, #FFFFFF);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  border-radius: 13px;
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
   user-select: none;
   text-align: left;
 }
 
 html.dark-mode .sidebar-room-btn,
 html.dark-mode .sidebar-room-static {
-  background-color: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.08);
+  background-color: #182234;
+  border-color: rgba(148, 163, 184, 0.16);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
 
 .sidebar-room-btn:hover {
-  background-color: var(--bg-surface);
-  border-color: var(--electric-blue);
-  box-shadow: 0 0 0 3px var(--electric-blue-light);
+  background-color: var(--bg-surface, #FFFFFF);
+  border-color: rgba(99, 102, 241, 0.28);
+  box-shadow: 0 6px 20px rgba(79, 70, 229, 0.09), 0 2px 6px rgba(15, 23, 42, 0.04);
 }
 
 html.dark-mode .sidebar-room-btn:hover {
-  background-color: rgba(0, 82, 255, 0.12);
-  border-color: #3B82F6;
-  box-shadow: 0 0 0 3px rgba(0, 82, 255, 0.2);
+  background-color: #1E293B;
+  border-color: rgba(129, 140, 248, 0.35);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
 .sidebar-room-current-name {
@@ -253,24 +255,32 @@ html.dark-mode .sidebar-room-btn:hover {
 }
 
 .sidebar-room-chevron {
-  width: 14px;
-  height: 14px;
-  color: var(--text-muted);
+  width: 15px;
+  height: 15px;
+  color: #6D5BD0;
   flex-shrink: 0;
-  transition: transform 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
   margin-left: 6px;
+}
+
+html.dark-mode .sidebar-room-chevron {
+  color: #818CF8;
+}
+
+#sidebarRoomWrap:has(.sidebar-room-dropdown.show) .sidebar-room-chevron {
+  transform: rotate(180deg);
 }
 
 .sidebar-room-dropdown {
   position: absolute;
-  top: calc(100% + 5px);
+  top: calc(100% + 8px);
   left: 0;
   right: 0;
-  background-color: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: 10px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
-  padding: 5px;
+  background-color: var(--card-bg, #FFFFFF);
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 18px 42px rgba(79, 70, 229, 0.11), 0 6px 16px rgba(15, 23, 42, 0.05);
+  padding: 8px;
   display: none;
   flex-direction: column;
   gap: 2px;
@@ -279,7 +289,9 @@ html.dark-mode .sidebar-room-btn:hover {
 }
 
 html.dark-mode .sidebar-room-dropdown {
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  background-color: #182234;
+  border-color: rgba(148, 163, 184, 0.14);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
 }
 
 .sidebar-room-dropdown.show {
@@ -290,7 +302,7 @@ html.dark-mode .sidebar-room-dropdown {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 220px;
+  max-height: 250px;
   overflow-y: auto;
 }
 
@@ -298,21 +310,32 @@ html.dark-mode .sidebar-room-dropdown {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 10px;
-  border-radius: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
   text-decoration: none;
-  color: var(--text-secondary);
-  transition: all 0.12s ease;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+html.dark-mode .sidebar-room-item {
+  color: #E2E8F0;
 }
 
 .sidebar-room-item:hover {
-  background-color: var(--nav-hover-bg);
-  color: var(--text-primary);
+  background-color: rgba(99, 102, 241, 0.06);
+  color: #4F46E5;
+}
+
+html.dark-mode .sidebar-room-item:hover {
+  background-color: rgba(129, 140, 248, 0.12);
+  color: #A5B4FC;
 }
 
 .sidebar-room-item.active {
-  background-color: var(--electric-blue-light);
-  color: var(--electric-blue);
+  background-color: rgba(99, 102, 241, 0.09);
+  color: #4F46E5;
   font-weight: 600;
 }
 
@@ -1210,12 +1233,12 @@ html.dark-mode .topbar-search-item-icon {
   right: 0;
   width: 320px;
   background: var(--bg-surface);
-  border: 1px solid var(--border-light);
-  border-radius: 12px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 18px 42px rgba(79, 70, 229, 0.11), 0 6px 16px rgba(15, 23, 42, 0.05);
   z-index: 1000;
   overflow: hidden;
-  animation: fadeInDown 0.15s ease-out;
+  animation: flDropdownIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .topbar-notif-header {
@@ -1344,12 +1367,12 @@ html.dark-mode .topbar-avatar-initials {
   right: 0;
   width: 240px;
   background: var(--bg-surface);
-  border: 1px solid var(--border-light);
-  border-radius: 12px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 18px 42px rgba(79, 70, 229, 0.11), 0 6px 16px rgba(15, 23, 42, 0.05);
   z-index: 1000;
   overflow: hidden;
-  animation: fadeInDown 0.15s ease-out;
+  animation: flDropdownIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .user-dropdown-info {
@@ -6608,14 +6631,14 @@ html.dark-mode .fi-ta-bulk-count {
 /* Floating Bulk Actions Menu Dropdown */
 .fi-ta-bulk-menu {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   left: 0;
-  min-width: 210px;
+  min-width: 215px;
   background: #FFFFFF;
-  border: 1px solid #E5E7EB;
-  border-radius: 10px;
-  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
-  padding: 5px;
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 18px 42px rgba(79, 70, 229, 0.11), 0 6px 16px rgba(15, 23, 42, 0.05);
+  padding: 8px;
   z-index: 90;
   display: none;
 }
@@ -6889,9 +6912,9 @@ html.dark-mode .fi-ta-filter-badge.has-active {
   width: 300px;
   max-width: calc(100vw - 28px);
   background: #FFFFFF;
-  border: 1px solid #E5E7EB;
-  border-radius: 12px;
-  box-shadow: 0 14px 30px -6px rgba(15, 23, 42, 0.14), 0 4px 10px -3px rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 18px 42px rgba(79, 70, 229, 0.11), 0 6px 16px rgba(15, 23, 42, 0.05);
   padding: 16px 18px;
   z-index: 95;
   display: none;
@@ -7114,9 +7137,9 @@ html.dark-mode .fi-ta-col-btn.has-hidden-cols {
   width: 270px;
   max-width: calc(100vw - 24px);
   background: #FFFFFF;
-  border: 1px solid #E5E7EB;
-  border-radius: 12px;
-  box-shadow: 0 14px 30px -6px rgba(15, 23, 42, 0.14), 0 4px 10px -3px rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 18px 42px rgba(79, 70, 229, 0.11), 0 6px 16px rgba(15, 23, 42, 0.05);
   padding: 12px 14px;
   z-index: 96;
   display: none;
@@ -8100,8 +8123,8 @@ html.dark-mode .fi-confirm-btn-cancel {
 }
 
 /* ========================================================
-   FILAMENT 3.x STANDARDIZED SELECT DROPDOWN (NATIVE: FALSE)
-   Custom searchable, preloaded, prefix-icon, and multiple-pill select
+   MODERN SOFT-FLOATING SELECT DROPDOWN (GLOBAL — DESKTOP & MOBILE)
+   Bergaya kartu putih melayang berbayang lembut dengan chevron indigo halus
    ======================================================== */
 .fi-select-wrap {
   position: relative;
@@ -8111,49 +8134,71 @@ html.dark-mode .fi-confirm-btn-cancel {
   box-sizing: border-box;
 }
 
+.fi-select-wrap.is-inline-auto {
+  display: inline-block;
+  width: auto;
+  min-width: 74px;
+  vertical-align: middle;
+}
+
 .fi-select-trigger {
   width: 100%;
-  min-height: 38px;
-  padding: 6px 12px;
-  font-size: 13.5px;
+  min-height: 44px;
+  padding: 9px 14px;
+  font-size: 14px;
   font-family: inherit;
-  color: var(--text-primary, #0F172A);
-  background-color: var(--bg-surface, #FFFFFF);
-  border: 1px solid var(--border-light, #E2E8F0);
-  border-radius: 8px;
+  color: var(--text-primary, #1E293B);
+  background-color: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  border-radius: 14px;
+  box-shadow: 0 5px 18px rgba(79, 70, 229, 0.055), 0 1px 4px rgba(15, 23, 42, 0.04);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
   user-select: none;
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fi-select-trigger:hover {
+  border-color: rgba(99, 102, 241, 0.24);
+  box-shadow: 0 7px 22px rgba(79, 70, 229, 0.09), 0 2px 6px rgba(15, 23, 42, 0.04);
 }
 
 html.dark-mode .fi-select-trigger {
-  background-color: #1E293B;
-  border-color: #334155;
+  background-color: #182234;
+  border-color: rgba(148, 163, 184, 0.16);
   color: #F8FAFC;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.26);
 }
 
 .fi-select-trigger:focus,
 .fi-select-wrap.is-open .fi-select-trigger {
-  border-color: var(--electric-blue, #0052FF);
-  box-shadow: 0 0 0 3px rgba(0, 82, 255, 0.14);
+  border-color: rgba(99, 102, 241, 0.36);
+  box-shadow: 0 8px 24px rgba(79, 70, 229, 0.12), 0 0 0 3px rgba(99, 102, 241, 0.09);
   outline: none;
+}
+
+html.dark-mode .fi-select-trigger:focus,
+html.dark-mode .fi-select-wrap.is-open .fi-select-trigger {
+  border-color: rgba(129, 140, 248, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 0 0 3px rgba(129, 140, 248, 0.16);
 }
 
 .fi-select-trigger.is-disabled {
   opacity: 0.6;
   cursor: not-allowed;
   background-color: var(--bg-page, #F8FAFC);
+  box-shadow: none;
 }
 
 .fi-select-main {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -8190,15 +8235,17 @@ html.dark-mode .fi-select-prefix-icon {
 
 .fi-select-placeholder {
   color: #94A3B8;
-  font-size: 13px;
+  font-size: 13.5px;
+  font-weight: 400;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .fi-select-single-value {
-  color: var(--text-primary, #0F172A);
-  font-size: 13.5px;
+  color: var(--text-primary, #1E293B);
+  font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -8208,7 +8255,7 @@ html.dark-mode .fi-select-single-value {
   color: #F8FAFC;
 }
 
-/* Multiple Pills (Filament 3 Badge Style) */
+/* Multiple Pills */
 .fi-select-pills-wrap {
   display: flex;
   flex-wrap: wrap;
@@ -8221,19 +8268,19 @@ html.dark-mode .fi-select-single-value {
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: 7px;
   font-size: 11.5px;
   font-weight: 600;
-  color: #0052FF;
-  background-color: rgba(0, 82, 255, 0.08);
-  border: 1px solid rgba(0, 82, 255, 0.2);
+  color: #4F46E5;
+  background-color: rgba(99, 102, 241, 0.09);
+  border: 1px solid rgba(99, 102, 241, 0.2);
   line-height: 1.3;
 }
 
 html.dark-mode .fi-select-pill {
-  color: #60A5FA;
-  background-color: rgba(0, 82, 255, 0.2);
-  border-color: rgba(96, 165, 250, 0.35);
+  color: #A5B4FC;
+  background-color: rgba(99, 102, 241, 0.22);
+  border-color: rgba(129, 140, 248, 0.35);
 }
 
 .fi-select-pill-remove {
@@ -8254,7 +8301,7 @@ html.dark-mode .fi-select-pill {
 }
 
 .fi-select-pill-remove:hover {
-  background-color: rgba(0, 82, 255, 0.2);
+  background-color: rgba(99, 102, 241, 0.18);
 }
 
 .fi-select-actions {
@@ -8270,8 +8317,8 @@ html.dark-mode .fi-select-pill {
   color: #94A3B8;
   cursor: pointer;
   font-size: 14px;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -8286,36 +8333,40 @@ html.dark-mode .fi-select-pill {
 }
 
 .fi-select-chevron {
-  width: 16px;
-  height: 16px;
-  color: #94A3B8;
-  transition: transform 0.2s ease;
+  width: 18px;
+  height: 18px;
+  color: #6D5BD0;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
+html.dark-mode .fi-select-chevron {
+  color: #818CF8;
+}
+
 .fi-select-chevron svg {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
 }
 
 .fi-select-wrap.is-open .fi-select-chevron {
   transform: rotate(180deg);
 }
 
-/* Popover Dropdown */
+/* Detached Soft-Floating Card Popover (Desktop & Mobile) */
 .fi-select-popover {
   display: none;
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 8px);
   left: 0;
   right: 0;
   z-index: 1050;
-  background-color: var(--card-bg, #FFFFFF);
-  border: 1px solid var(--border-light, #E2E8F0);
-  border-radius: 8px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+  background-color: #FFFFFF;
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 18px 42px rgba(79, 70, 229, 0.11), 0 6px 16px rgba(15, 23, 42, 0.05);
   flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
@@ -8323,34 +8374,34 @@ html.dark-mode .fi-select-pill {
 
 .fi-select-wrap.is-open .fi-select-popover {
   display: flex;
-  animation: fiPopoverIn 0.14s ease-out;
+  animation: flDropdownIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .fi-select-popover.is-dropup {
   top: auto;
-  bottom: calc(100% + 4px);
-  box-shadow: 0 -10px 25px -5px rgba(0, 0, 0, 0.1), 0 -8px 10px -6px rgba(0, 0, 0, 0.05);
+  bottom: calc(100% + 8px);
+  box-shadow: 0 -16px 40px rgba(79, 70, 229, 0.11), 0 -4px 14px rgba(15, 23, 42, 0.05);
 }
 
 html.dark-mode .fi-select-popover {
-  background-color: #1E293B;
-  border-color: #334155;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+  background-color: #182234;
+  border-color: rgba(148, 163, 184, 0.14);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
 }
 
-/* Search Box inside Popover */
+/* Search Box inside Popover (tampil hanya bila opsi > 7) */
 .fi-select-search-box {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border-light, #E2E8F0);
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: var(--bg-page, #F8FAFC);
+  gap: 8px;
+  background: #F8FAFC;
 }
 
 html.dark-mode .fi-select-search-box {
-  background: #0F172A;
-  border-bottom-color: #334155;
+  background: #111827;
+  border-bottom-color: rgba(148, 163, 184, 0.12);
 }
 
 .fi-select-search-icon {
@@ -8365,9 +8416,9 @@ html.dark-mode .fi-select-search-box {
   border: none;
   outline: none;
   background: transparent;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-family: inherit;
-  color: var(--text-primary, #0F172A);
+  color: var(--text-primary, #1E293B);
   padding: 0;
 }
 
@@ -8381,9 +8432,11 @@ html.dark-mode .fi-select-search-input {
 
 /* Options Container */
 .fi-select-options-list {
-  max-height: 220px;
+  max-height: 260px;
   overflow-y: auto;
-  padding: 4px;
+  padding: 8px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .fi-select-options-list::-webkit-scrollbar {
@@ -8392,7 +8445,7 @@ html.dark-mode .fi-select-search-input {
 
 .fi-select-options-list::-webkit-scrollbar-thumb {
   background: #CBD5E1;
-  border-radius: 4px;
+  border-radius: 999px;
 }
 
 html.dark-mode .fi-select-options-list::-webkit-scrollbar-thumb {
@@ -8400,17 +8453,20 @@ html.dark-mode .fi-select-options-list::-webkit-scrollbar-thumb {
 }
 
 .fi-select-option {
-  padding: 7px 10px;
-  font-size: 13px;
-  border-radius: 6px;
+  padding: 11px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  color: var(--text-primary, #0F172A);
+  gap: 10px;
+  color: #334155;
   cursor: pointer;
-  transition: background-color 0.12s ease;
+  transition: background-color 0.14s ease, color 0.14s ease;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html.dark-mode .fi-select-option {
@@ -8418,24 +8474,24 @@ html.dark-mode .fi-select-option {
 }
 
 .fi-select-option:hover {
-  background-color: rgba(0, 82, 255, 0.06);
-  color: #0052FF;
+  background-color: rgba(99, 102, 241, 0.06);
+  color: #4F46E5;
 }
 
 html.dark-mode .fi-select-option:hover {
-  background-color: rgba(0, 82, 255, 0.15);
-  color: #60A5FA;
+  background-color: rgba(129, 140, 248, 0.12);
+  color: #A5B4FC;
 }
 
 .fi-select-option.is-selected {
   font-weight: 600;
-  color: #0052FF;
-  background-color: rgba(0, 82, 255, 0.08);
+  color: #4F46E5;
+  background-color: rgba(99, 102, 241, 0.09);
 }
 
 html.dark-mode .fi-select-option.is-selected {
-  color: #60A5FA;
-  background-color: rgba(0, 82, 255, 0.2);
+  color: #A5B4FC;
+  background-color: rgba(99, 102, 241, 0.22);
 }
 
 .fi-select-option.is-disabled {
@@ -8445,15 +8501,15 @@ html.dark-mode .fi-select-option.is-selected {
 }
 
 .fi-select-option-check {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   display: none;
-  color: #0052FF;
+  color: #6366F1;
   flex-shrink: 0;
 }
 
 html.dark-mode .fi-select-option-check {
-  color: #60A5FA;
+  color: #818CF8;
 }
 
 .fi-select-option.is-selected .fi-select-option-check {
@@ -8461,35 +8517,75 @@ html.dark-mode .fi-select-option-check {
 }
 
 .fi-select-empty-msg {
-  padding: 16px 12px;
+  padding: 18px 14px;
   text-align: center;
-  font-size: 12.5px;
+  font-size: 13px;
   color: #94A3B8;
 }
 
-/* Compact Variant for Toolbars */
+/* Compact Variant for Table Footers & Toolbars */
 .fi-select-wrap.is-compact .fi-select-trigger {
-  min-height: 32px;
-  padding: 4px 8px;
-  font-size: 12.5px;
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 13px;
+  border-radius: 11px;
+  gap: 6px;
+}
+
+.fi-select-wrap.is-compact .fi-select-single-value {
+  font-size: 13px;
+}
+
+.fi-select-wrap.is-compact .fi-select-chevron svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Embedded Variant (untuk select di dalam pill/box berlabel seperti Sesi: / Kamar: di Monitor RFID) */
+.fi-select-wrap.is-embedded .fi-select-trigger {
+  min-height: 24px;
+  padding: 0 2px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  gap: 6px;
+}
+
+.fi-select-wrap.is-embedded .fi-select-trigger:hover,
+.fi-select-wrap.is-embedded .fi-select-trigger:focus,
+.fi-select-wrap.is-embedded.is-open .fi-select-trigger {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.fi-select-wrap.is-embedded .fi-select-single-value {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fi-select-wrap.is-embedded .fi-select-chevron svg {
+  width: 15px;
+  height: 15px;
 }
 
 /* Group Label untuk <optgroup> */
 .fi-select-group-label {
-  padding: 8px 12px 4px;
+  padding: 9px 14px 4px;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #64748B;
+  color: #94A3B8;
   user-select: none;
 }
 
 html.dark-mode .fi-select-group-label {
-  color: #94A3B8;
+  color: #64748B;
 }
 
-/* Portal Overlay (mencegah dropdown terpotong di dalam Bottom Sheet / Modal / Card overflow) */
+/* Portal Overlay (mencegah dropdown terpotong di dalam Modal / Card / Tabel overflow) */
 .fl-dd-backdrop {
   display: none;
   position: fixed;
@@ -8501,7 +8597,7 @@ html.dark-mode .fi-select-group-label {
   display: block;
 }
 .fl-dd-backdrop.is-open.is-mobile {
-  background: rgba(15, 23, 42, 0.16);
+  background: rgba(15, 23, 42, 0.06);
 }
 
 .fi-select-popover.is-portal {
@@ -8511,114 +8607,48 @@ html.dark-mode .fi-select-group-label {
 }
 .fi-select-popover.is-portal.is-open {
   display: flex !important;
-  animation: flDropdownIn 0.16s cubic-bezier(0.2, 0, 0, 1);
+  animation: flDropdownIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes flDropdownIn {
   from {
     opacity: 0;
-    transform: scaleY(0.93);
+    transform: translateY(-6px) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: scaleY(1);
+    transform: translateY(0) scale(1);
   }
 }
 
-/* ========================================================
-   FLUTTER MATERIAL DROPDOWN MENU (SEMUA TAMPILAN MOBILE <= 768px)
-   ======================================================== */
+/* Mobile refinements untuk Soft-Floating Dropdown (<= 768px) */
 @media (max-width: 768px) {
   .fi-select-trigger {
     min-height: 46px;
-    padding: 10px 14px;
+    padding: 10px 15px;
     font-size: 14px;
-    border-radius: 12px;
-    border: 1.5px solid var(--border-light, #CBD5E1);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    border-radius: 14px;
+  }
+  .fi-select-wrap.is-compact .fi-select-trigger {
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 11px;
   }
   .fi-select-placeholder,
   .fi-select-single-value {
     font-size: 14px;
   }
-  .fi-select-chevron svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  /* Floating Flutter Material Menu Surface (Elevation 8dp) */
   .fi-select-popover.is-flutter-mobile {
-    background-color: #FFFFFF;
-    border: 1px solid rgba(15, 23, 42, 0.06);
-    border-radius: 10px;
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.22), 0 3px 10px rgba(15, 23, 42, 0.12);
-    transform-origin: center top;
+    border-radius: 16px;
   }
-  html.dark-mode .fi-select-popover.is-flutter-mobile {
-    background-color: #1E293B;
-    border-color: #334155;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-  }
-
-  .fi-select-popover.is-flutter-mobile .fi-select-search-box {
-    padding: 10px 14px;
-    background: #F8FAFC;
-    border-bottom: 1px solid #E2E8F0;
-  }
-  html.dark-mode .fi-select-popover.is-flutter-mobile .fi-select-search-box {
-    background: #0F172A;
-    border-bottom-color: #334155;
-  }
-  .fi-select-popover.is-flutter-mobile .fi-select-search-input {
-    font-size: 14px;
-    line-height: 1.4;
-  }
-
-  /* Edge-to-edge Flutter DropdownMenuItem List */
   .fi-select-popover.is-flutter-mobile .fi-select-options-list {
-    padding: 6px 0;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-  }
-  .fi-select-popover.is-flutter-mobile .fi-select-group-label {
-    padding: 10px 18px 4px;
-    font-size: 11px;
+    padding: 8px;
   }
   .fi-select-popover.is-flutter-mobile .fi-select-option {
-    min-height: 46px;
-    padding: 12px 18px;
+    min-height: 44px;
+    padding: 11px 14px;
     font-size: 14.5px;
-    font-weight: 400;
-    line-height: 1.35;
-    border-radius: 0;
-    color: #1E293B;
-    -webkit-tap-highlight-color: transparent;
-  }
-  html.dark-mode .fi-select-popover.is-flutter-mobile .fi-select-option {
-    color: #F1F5F9;
-  }
-  .fi-select-popover.is-flutter-mobile .fi-select-option:active {
-    background-color: #E2E8F0;
-  }
-  html.dark-mode .fi-select-popover.is-flutter-mobile .fi-select-option:active {
-    background-color: #334155;
-  }
-  .fi-select-popover.is-flutter-mobile .fi-select-option.is-selected {
-    background-color: #E5E7EB;
-    color: #0F172A;
-    font-weight: 600;
-  }
-  html.dark-mode .fi-select-popover.is-flutter-mobile .fi-select-option.is-selected {
-    background-color: rgba(59, 130, 246, 0.22);
-    color: #FFFFFF;
-  }
-  .fi-select-popover.is-flutter-mobile .fi-select-option-check {
-    width: 18px;
-    height: 18px;
-    color: #0052FF;
-  }
-  html.dark-mode .fi-select-popover.is-flutter-mobile .fi-select-option-check {
-    color: #60A5FA;
+    border-radius: 10px;
   }
 }
 
@@ -9996,10 +10026,9 @@ html.dark-mode .fi-select-group-label {
 .mobile-topbar-brand {
   display: none;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   text-decoration: none;
   min-width: 0;
-  max-width: 165px;
   padding: 4px 6px 4px 2px;
   border-radius: 10px;
   transition: background-color 0.15s ease;
@@ -10010,8 +10039,8 @@ html.dark-mode .fi-select-group-label {
 }
 
 .mobile-topbar-logo {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 8px;
   object-fit: contain;
   flex-shrink: 0;
@@ -10019,7 +10048,7 @@ html.dark-mode .fi-select-group-label {
 }
 
 .mobile-topbar-title {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--text-primary);
   white-space: nowrap;
@@ -10029,8 +10058,123 @@ html.dark-mode .fi-select-group-label {
   line-height: 1.2;
 }
 
+.mobile-search-trigger,
+.mobile-search-close {
+  display: none;
+}
+
 /* ----------------------------------------------------------------------------
-   1. BLOK 5 IKON KATEGORI DI HALAMAN BERANDA (Khusus Mobile — Desktop pakai Sidebar Kiri)
+   1. KARTU "SERING DIBUKA" DI HALAMAN BERANDA (4 Menu dalam 1 Baris — Desktop & Mobile)
+   ---------------------------------------------------------------------------- */
+.beranda-frequent-card {
+  background: var(--card-bg, #FFFFFF);
+  border: 1px solid var(--card-border, #E5E7EB);
+  border-radius: 16px;
+  padding: 15px 18px 17px 18px;
+  box-shadow: var(--card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.beranda-frequent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.beranda-frequent-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.beranda-frequent-head-icon {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #2563EB;
+  flex-shrink: 0;
+}
+
+html.dark-mode .beranda-frequent-head-icon {
+  color: #60A5FA;
+}
+
+.beranda-frequent-head-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.beranda-frequent-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.015em;
+}
+
+.beranda-frequent-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.beranda-freq-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  text-decoration: none;
+  color: var(--text-primary);
+  text-align: center;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.beranda-freq-item:hover {
+  background: var(--nav-hover-bg, rgba(37, 99, 235, 0.04));
+}
+
+.beranda-freq-item:hover .beranda-freq-circle {
+  transform: translateY(-2px) scale(1.04);
+}
+
+.beranda-freq-item:active {
+  transform: scale(0.95);
+}
+
+.beranda-freq-circle {
+  width: 50px;
+  height: 50px;
+}
+
+.beranda-freq-circle svg {
+  width: 22px;
+  height: 22px;
+}
+
+.beranda-freq-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+/* ----------------------------------------------------------------------------
+   1B. BLOK 5 IKON KATEGORI LAMA (Disembunyikan)
    ---------------------------------------------------------------------------- */
 .beranda-menu-section {
   display: none;
@@ -10554,43 +10698,123 @@ html.dark-mode .beranda-cat-count-chip {
   text-overflow: ellipsis;
 }
 
-/* Pemilih Ruang Lembaga (Halaman Pengaturan — Akun Multi-Lembaga) */
-.mcat-room-chips {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* Dropdown Ruang Lembaga (Halaman Pengaturan — Soft-Floating Card Style) */
+.mcat-room-dd {
+  position: relative;
+  width: 100%;
 }
 
-.mcat-room-chip {
+.mcat-room-dd-trigger {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  box-shadow: 0 5px 18px rgba(79, 70, 229, 0.06), 0 1px 4px rgba(15, 23, 42, 0.04);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  color: var(--text-primary);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mcat-room-dd.is-open .mcat-room-dd-trigger {
+  border-color: rgba(99, 102, 241, 0.36);
+  box-shadow: 0 8px 24px rgba(79, 70, 229, 0.12), 0 0 0 3px rgba(99, 102, 241, 0.09);
+}
+
+.mcat-room-dd-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mcat-room-dd-chevron {
+  width: 20px;
+  height: 20px;
+  color: #6D5BD0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mcat-room-dd-chevron svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mcat-room-dd.is-open .mcat-room-dd-chevron {
+  transform: rotate(180deg);
+}
+
+.mcat-room-dd-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background: #FFFFFF;
+  border: 1px solid rgba(99, 102, 241, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 18px 42px rgba(79, 70, 229, 0.12), 0 6px 16px rgba(15, 23, 42, 0.06);
+  padding: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mcat-room-dd.is-open .mcat-room-dd-menu {
+  display: flex;
+  animation: flDropdownIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mcat-room-dd-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 11px 14px;
-  border-radius: 12px;
-  background: var(--bg-page);
-  border: 1px solid var(--border-light);
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 600;
+  border-radius: 10px;
+  color: #334155;
+  font-size: 13.5px;
+  font-weight: 500;
   text-decoration: none;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.14s ease, color 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.mcat-room-chip:hover {
-  border-color: rgba(37, 99, 235, 0.35);
+.mcat-room-dd-item:hover {
+  background: rgba(99, 102, 241, 0.06);
+  color: #4F46E5;
 }
 
-.mcat-room-chip.is-active {
-  background: var(--electric-blue-light);
-  border-color: rgba(37, 99, 235, 0.4);
-  color: var(--electric-blue);
-  font-weight: 700;
+.mcat-room-dd-item.is-active {
+  background: rgba(99, 102, 241, 0.09);
+  color: #4F46E5;
+  font-weight: 600;
 }
 
-.mcat-room-chip svg {
+.mcat-room-dd-check {
   width: 16px;
   height: 16px;
+  color: #6366F1;
   flex-shrink: 0;
 }
 
@@ -10710,14 +10934,43 @@ html.dark-mode .mcat-icon-cat-tag {
   color: #94A3B8;
 }
 
-html.dark-mode .mcat-room-chip {
-  background: rgba(255, 255, 255, 0.03);
+html.dark-mode .mcat-room-dd-trigger {
+  background: #182234;
+  border-color: rgba(148, 163, 184, 0.16);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.28);
 }
 
-html.dark-mode .mcat-room-chip.is-active {
-  background: rgba(59, 130, 246, 0.16);
-  border-color: rgba(96, 165, 250, 0.4);
-  color: #60A5FA;
+html.dark-mode .mcat-room-dd.is-open .mcat-room-dd-trigger {
+  border-color: rgba(129, 140, 248, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 3px rgba(129, 140, 248, 0.16);
+}
+
+html.dark-mode .mcat-room-dd-chevron {
+  color: #818CF8;
+}
+
+html.dark-mode .mcat-room-dd-menu {
+  background: #182234;
+  border-color: rgba(148, 163, 184, 0.14);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+
+html.dark-mode .mcat-room-dd-item {
+  color: #E2E8F0;
+}
+
+html.dark-mode .mcat-room-dd-item:hover {
+  background: rgba(129, 140, 248, 0.12);
+  color: #A5B4FC;
+}
+
+html.dark-mode .mcat-room-dd-item.is-active {
+  background: rgba(99, 102, 241, 0.22);
+  color: #A5B4FC;
+}
+
+html.dark-mode .mcat-room-dd-check {
+  color: #818CF8;
 }
 
 html.dark-mode .mcat-empty-icon {
@@ -10743,21 +10996,131 @@ html.dark-mode .mcat-empty-icon {
     display: none !important;
   }
 
-  /* Tampilkan brand mini lembaga di topbar kiri mobile */
+  /* Area kiri topbar fleksibel agar nama lembaga tampil utuh tanpa terpotong "..." */
+  .app-header .header-left {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .app-header .header-right {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  /* Tampilkan brand mini lembaga secara lega di topbar kiri mobile */
   .mobile-topbar-brand {
+    display: inline-flex;
+    max-width: 100%;
+  }
+
+  /* Ubah kotak "Cari" di topbar mobile menjadi tombol ikon kaca pembesar 🔍 */
+  .mobile-search-trigger {
     display: inline-flex;
   }
 
-  /* Rapikan ukuran input cari agar seimbang dengan logo + bell + avatar */
-  .topbar-search-input {
-    width: 120px;
-    height: 35px;
-    font-size: 12.5px;
-    padding-left: 30px;
+  .topbar-search-wrap .topbar-search-input-box {
+    display: none;
   }
 
-  .topbar-search-input:focus {
-    width: 162px;
+  .app-header.is-mobile-search-open .header-left,
+  .app-header.is-mobile-search-open .topbar-notif-wrap,
+  .app-header.is-mobile-search-open .user-menu-wrap,
+  .app-header.is-mobile-search-open .mobile-search-trigger {
+    display: none !important;
+  }
+
+  .app-header.is-mobile-search-open .header-right {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .app-header.is-mobile-search-open .topbar-search-wrap {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .app-header.is-mobile-search-open .topbar-search-input-box {
+    display: flex;
+    width: 100%;
+  }
+
+  .app-header.is-mobile-search-open .topbar-search-input {
+    width: 100% !important;
+    height: 38px;
+    font-size: 13.5px;
+    padding-left: 34px;
+    padding-right: 36px;
+    border-radius: 12px;
+  }
+
+  .app-header.is-mobile-search-open .mobile-search-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    right: 8px;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    border: none;
+    background: rgba(148, 163, 184, 0.22);
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .app-header.is-mobile-search-open .mobile-search-close svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .app-header.is-mobile-search-open .topbar-search-dropdown {
+    left: 0;
+    right: 0;
+    width: 100%;
+  }
+
+  /* Kartu "Sering Dibuka" di Mobile: 4 ikon 1 baris rapi */
+  .beranda-frequent-card {
+    padding: 13px 12px 14px 12px;
+    border-radius: 16px;
+    gap: 11px;
+  }
+
+  .beranda-frequent-title {
+    font-size: 14px;
+  }
+
+  .beranda-frequent-grid {
+    gap: 6px;
+  }
+
+  .beranda-freq-item {
+    padding: 4px 2px;
+    gap: 7px;
+  }
+
+  .beranda-freq-item:hover {
+    background: transparent;
+  }
+
+  .beranda-freq-item:hover .beranda-freq-circle {
+    transform: none;
+  }
+
+  .beranda-freq-circle {
+    width: 48px;
+    height: 48px;
+  }
+
+  .beranda-freq-circle svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .beranda-freq-label {
+    font-size: 11px;
+    font-weight: 600;
   }
 
   /* Ruang aman bagian bawah konten agar tidak tertutup Floating Notched Dock */
@@ -11044,8 +11407,8 @@ html.dark-mode .mcat-empty-icon {
   }
 
   .mbn-icon-wrap svg {
-    width: 21px;
-    height: 21px;
+    width: 22px;
+    height: 22px;
   }
 
   .mbn-item:active .mbn-icon-wrap {
@@ -11127,8 +11490,8 @@ html.dark-mode .mcat-empty-icon {
   }
 
   .mbn-center-fab svg {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
   }
 
   .mbn-item-center:active .mbn-center-fab {
@@ -11214,20 +11577,22 @@ html.dark-mode .mcat-empty-icon {
 
 /* Layar HP sangat kecil (<= 380px): rapikan topbar & notched dock agar tetap lega */
 @media (max-width: 380px) {
-  .mobile-topbar-brand {
-    max-width: 128px;
-  }
-
   .mobile-topbar-title {
-    font-size: 12.5px;
+    font-size: 13.5px;
   }
 
-  .topbar-search-input {
-    width: 96px;
+  .beranda-freq-circle {
+    width: 44px;
+    height: 44px;
   }
 
-  .topbar-search-input:focus {
-    width: 140px;
+  .beranda-freq-circle svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .beranda-freq-label {
+    font-size: 10.5px;
   }
 
   .mobile-bottom-nav {

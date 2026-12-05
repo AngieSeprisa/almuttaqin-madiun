@@ -550,5 +550,52 @@ class Lembaga extends Model
             default   => $this->singkatan ?: $this->nama,
         };
     }
+
+    /**
+     * Label nama lembaga yang rapi dan konsisten untuk topbar atas mobile.
+     * Semua cabang RA (Kota, Gemarang, Caruban, Joho, dll.) tampil seragam "RA Al Muttaqin",
+     * sedangkan dropdown pindah lembaga & sidebar desktop tetap menampilkan nama lengkap cabang.
+     */
+    public function getMobileTopbarTitleAttribute(): string
+    {
+        $kode = strtolower(trim((string) $this->kode));
+        $nama = strtolower(trim((string) $this->nama));
+        $singkatan = strtolower(trim((string) $this->singkatan));
+        $combined = trim($nama . ' ' . $singkatan);
+
+        if ($kode === 'yayasan' || str_contains($nama, 'yayasan')) {
+            return 'Yayasan Muttaqin';
+        }
+
+        if ($kode === 'pondok' || str_contains($nama, 'pondok') || str_contains($nama, 'pesantren')) {
+            return 'Pondok Al Muttaqin';
+        }
+
+        if ($kode === 'sma' || preg_match('/\bsma\b/i', $combined)) {
+            return 'SMA Al Muttaqin';
+        }
+
+        if ($kode === 'smp' || preg_match('/\bsmp\b/i', $combined)) {
+            return 'SMP Al Muttaqin';
+        }
+
+        if (
+            in_array($kode, ['sdit', 'sd_it', 'sd-it'], true)
+            || preg_match('/\bsd\s*it\b/i', $combined)
+        ) {
+            return 'SD IT Al Muttaqin';
+        }
+
+        if (
+            $kode === 'ra'
+            || str_starts_with($kode, 'ra_')
+            || str_starts_with($kode, 'ra-')
+            || preg_match('/^ra\b|\bra\b/i', $combined)
+        ) {
+            return 'RA Al Muttaqin';
+        }
+
+        return trim((string) ($this->nama ?: $this->singkatan ?: 'Al Muttaqin'));
+    }
 }
 

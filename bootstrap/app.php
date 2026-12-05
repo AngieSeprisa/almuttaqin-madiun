@@ -11,6 +11,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->appendToGroup('web', \App\Http\Middleware\TrackMenuVisit::class);
         $middleware->alias([
             'auth'       => \App\Http\Middleware\EnsureAuthenticated::class,
             'permission' => \App\Http\Middleware\CheckPermission::class,

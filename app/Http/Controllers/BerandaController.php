@@ -6,6 +6,7 @@ use App\Models\Lembaga;
 use App\Models\Schedule;
 use App\Models\Siswa;
 use App\Models\TimeSlot;
+use App\Support\NavigationMenu;
 use Illuminate\Http\Request;
 
 class BerandaController extends Controller
@@ -187,6 +188,8 @@ class BerandaController extends Controller
             }
         }
 
-        return view('beranda', compact('statistik', 'activeRoom', 'currentLembaga', 'lembagaSummary', 'pengumumanList'));
+        $frequentMenus = NavigationMenu::frequentItems($authUser, 4);
+
+        return view('beranda', compact('statistik', 'activeRoom', 'currentLembaga', 'lembagaSummary', 'pengumumanList', 'frequentMenus'));
     }
 }

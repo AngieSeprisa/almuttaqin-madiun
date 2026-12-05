@@ -56,22 +56,39 @@
         </div>
     </div>
 
-    {{-- Pemilih Ruang Lembaga (Hanya di Halaman Pengaturan untuk Akun Multi-Lembaga) --}}
+    {{-- Pemilih Ruang Lembaga (Dropdown Ringkas — Khusus Akun Multi-Lembaga di Halaman Pengaturan) --}}
     @if(!empty($categoryPage['show_room_switcher']) && $authUser && $currentLembaga && $accessibleLembagas->count() > 1)
     <section class="mcat-section mcat-room-section" id="mobileRoomSwitcher">
         <div class="mcat-section-title">Ruang Lembaga Aktif</div>
-        <div class="mcat-room-chips">
-            @foreach($accessibleLembagas as $lem)
-                <a href="{{ route('switch-lembaga', ['kode' => $lem->kode]) }}"
-                   class="mcat-room-chip {{ $currentLembaga->kode === $lem->kode ? 'is-active' : '' }}">
-                    <span>{{ $lem->brand_title }}</span>
-                    @if($currentLembaga->kode === $lem->kode)
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="20 6 9 17 4 12"></polyline>
-                        </svg>
-                    @endif
-                </a>
-            @endforeach
+        <div class="mcat-room-dd" id="mobileRoomDropdownWrap">
+            <button type="button"
+                    class="mcat-room-dd-trigger"
+                    id="mobileRoomDropdownBtn"
+                    aria-haspopup="listbox"
+                    aria-expanded="false"
+                    aria-controls="mobileRoomDropdownMenu">
+                <span class="mcat-room-dd-value">{{ $currentLembaga->brand_title }}</span>
+                <span class="mcat-room-dd-chevron" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </span>
+            </button>
+            <div class="mcat-room-dd-menu" id="mobileRoomDropdownMenu" role="listbox" aria-label="Pilih Ruang Lembaga">
+                @foreach($accessibleLembagas as $lem)
+                    <a href="{{ route('switch-lembaga', ['kode' => $lem->kode]) }}"
+                       class="mcat-room-dd-item {{ $currentLembaga->kode === $lem->kode ? 'is-active' : '' }}"
+                       role="option"
+                       aria-selected="{{ $currentLembaga->kode === $lem->kode ? 'true' : 'false' }}">
+                        <span>{{ $lem->brand_title }}</span>
+                        @if($currentLembaga->kode === $lem->kode)
+                            <svg class="mcat-room-dd-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                        @endif
+                    </a>
+                @endforeach
+            </div>
         </div>
     </section>
     @endif
@@ -240,6 +257,36 @@ document.addEventListener('DOMContentLoaded', function () {
                 searchInput.value = '';
                 filterMenus('');
                 searchInput.focus();
+            }
+        });
+    }
+
+    // Dropdown Ruang Lembaga (bergaya soft-floating card modern)
+    var roomDdWrap = document.getElementById('mobileRoomDropdownWrap');
+    var roomDdBtn = document.getElementById('mobileRoomDropdownBtn');
+    if (roomDdWrap && roomDdBtn) {
+        function closeRoomDropdown() {
+            roomDdWrap.classList.remove('is-open');
+            roomDdBtn.setAttribute('aria-expanded', 'false');
+        }
+        roomDdBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var willOpen = !roomDdWrap.classList.contains('is-open');
+            if (willOpen) {
+                roomDdWrap.classList.add('is-open');
+                roomDdBtn.setAttribute('aria-expanded', 'true');
+            } else {
+                closeRoomDropdown();
+            }
+        });
+        document.addEventListener('click', function (e) {
+            if (!roomDdWrap.contains(e.target)) {
+                closeRoomDropdown();
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && roomDdWrap.classList.contains('is-open')) {
+                closeRoomDropdown();
             }
         });
     }

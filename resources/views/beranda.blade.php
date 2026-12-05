@@ -81,6 +81,48 @@
         </div>
     </div>
 
+    {{-- Kartu Menu "Sering Dibuka" (4 Menu dalam 1 Baris — Mobile & Desktop) --}}
+    @php
+        $berandaFrequentMenus = $frequentMenus ?? \App\Support\NavigationMenu::frequentItems($authUser, 4);
+    @endphp
+    @if(!empty($berandaFrequentMenus))
+    <section class="beranda-frequent-card" id="berandaFrequentCard" aria-label="Menu Sering Dibuka">
+        <div class="beranda-frequent-head">
+            <div class="beranda-frequent-title-wrap">
+                <span class="beranda-frequent-head-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="9.5" fill="currentColor" fill-opacity="0.18"/>
+                        <path d="M12 7.2V12L15.2 13.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </span>
+                <h2 class="beranda-frequent-title">Sering Dibuka</h2>
+            </div>
+        </div>
+
+        <div class="beranda-frequent-grid" data-freq-count="{{ count($berandaFrequentMenus) }}">
+            @foreach($berandaFrequentMenus as $item)
+                @php
+                    $shortLabel = $item['short_label'] ?? $item['label'];
+                    $tone = $item['tone'] ?? 'blue';
+                    $iconKey = $item['icon'] ?? 'beranda';
+                @endphp
+                <a href="{{ $item['url'] }}"
+                   class="beranda-freq-item"
+                   data-freq-menu="{{ $item['menu_key'] ?? '' }}"
+                   title="{{ $item['title'] ?? $item['label'] }}">
+                    <span class="mcat-icon-circle beranda-freq-circle mcat-tone-{{ $tone }}">
+                        {!! \App\Support\NavigationMenu::iconSvg($iconKey) !!}
+                        @if(!empty($item['badge']))
+                            <span class="mcat-icon-badge">{{ $item['badge'] > 9 ? '9+' : $item['badge'] }}</span>
+                        @endif
+                    </span>
+                    <span class="beranda-freq-label">{{ $shortLabel }}</span>
+                </a>
+            @endforeach
+        </div>
+    </section>
+    @endif
+
     {{-- Kartu Statistik Utama (2x2 Grid Rapi di Mobile, 4 Kolom di Desktop) --}}
     <div class="stats-grid">
         <!-- Siswa Keseluruhan -->
@@ -155,48 +197,6 @@
             </div>
         </div>
     </div>
-
-    {{-- Grid Ikon 5 Kategori Menu (Khusus Mobile — Desktop pakai Sidebar Kiri saja) --}}
-    @php
-        $berandaLauncherCats = \App\Support\NavigationMenu::forCurrentRequest($authUser)['launcher_categories'] ?? [];
-    @endphp
-    @if(!empty($berandaLauncherCats))
-    <section class="beranda-menu-section" id="berandaCategoryMenu" aria-label="Menu Kategori">
-        <div class="beranda-menu-section-head">
-            <div class="beranda-menu-section-title-wrap">
-                <h2 class="beranda-menu-section-title">Menu Layanan</h2>
-                <span class="beranda-menu-section-desc">Pilih kategori untuk membuka menu terkait</span>
-            </div>
-            <span class="beranda-menu-section-pill">{{ count($berandaLauncherCats) }} Kategori</span>
-        </div>
-
-        <div class="beranda-cat-grid" data-cat-count="{{ count($berandaLauncherCats) }}">
-            @foreach($berandaLauncherCats as $cat)
-                <a href="{{ $cat['url'] }}"
-                   class="beranda-cat-card"
-                   data-beranda-cat="{{ $cat['key'] }}"
-                   style="--cat-accent: {{ $cat['accent'] }}; --cat-soft: {{ $cat['accent_soft'] }};">
-                    <div class="beranda-cat-top">
-                        <div class="beranda-cat-icon-box">
-                            {!! \App\Support\NavigationMenu::iconSvg($cat['icon']) !!}
-                            @if(!empty($cat['badge_count']))
-                                <span class="beranda-cat-badge">{{ $cat['badge_count'] > 9 ? '9+' : $cat['badge_count'] }}</span>
-                            @endif
-                        </div>
-                        <span class="beranda-cat-count-chip">{{ $cat['item_count'] }} menu</span>
-                    </div>
-                    <div class="beranda-cat-body">
-                        <span class="beranda-cat-title">
-                            <span class="beranda-cat-title-full">{{ $cat['label'] }}</span>
-                            <span class="beranda-cat-title-short">{{ $cat['short_label'] }}</span>
-                        </span>
-                        <span class="beranda-cat-subtitle">{{ $cat['subtitle'] }}</span>
-                    </div>
-                </a>
-            @endforeach
-        </div>
-    </section>
-    @endif
 
 </div>
 

@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Lembaga;
 use App\Models\User;
+use App\Models\UserMenuVisit;
 
 class NavigationMenu
 {
@@ -874,17 +875,22 @@ class NavigationMenu
             $badgeCount = 0;
             $groupActive = false;
 
-            foreach ($cat['groups'] as $grp) {
+            foreach ($cat['groups'] as &$grp) {
                 $itemCount += count($grp['items']);
                 if (!empty($grp['is_active'])) {
                     $groupActive = true;
                 }
-                foreach ($grp['items'] as $itm) {
+                foreach ($grp['items'] as &$itm) {
+                    if (empty($itm['menu_key']) && !empty($itm['url'])) {
+                        $itm['menu_key'] = self::normalizeMenuKeyFromUrl((string) $itm['url']);
+                    }
                     if (!empty($itm['badge']) && is_numeric($itm['badge'])) {
                         $badgeCount += (int) $itm['badge'];
                     }
                 }
+                unset($itm);
             }
+            unset($grp);
 
             $directActive = false;
             foreach ($cat['direct_items'] as $itm) {
@@ -907,8 +913,7 @@ class NavigationMenu
         }
 
         // Bangun Tab Mobile Bottom Navigation (Notched Dock — Beranda di Tengah):
-        // Semua tab langsung pindah ke halaman kategori baru (/menu/{kategori})
-        // 2 Kiri (Sekolah, Pondok / Kesiswaan) | [Beranda di Tengah] | 2 Kanan (Rekap, Pengaturan)
+        // Susunan baku: Rekap, Sekolah | [Beranda] | Pondok (atau Kesiswaan), Pengaturan
         $isBerandaActive = request()->routeIs('beranda*') || request()->is('/');
         $hasMultiLembaga = $authUser && $authUser->accessibleLembagas()->count() > 1;
         $hasUtamaGroups = !empty($categoriesByKey['utama']['groups'] ?? []);
@@ -936,15 +941,15 @@ class NavigationMenu
         $leftTabs = [];
         $rightTabs = [];
 
-        if ($showKesiswaanTab) {
+        if (isset($categoriesByKey['presensi'])) {
             $leftTabs[] = [
-                'key' => 'utama',
-                'label' => 'Kesiswaan',
+                'key' => 'presensi',
+                'label' => 'Rekap',
                 'type' => 'link',
-                'url' => route('menu.category', ['kategori' => 'utama']),
-                'icon' => 'cat_utama',
-                'is_active' => $currentMenuPage === 'utama' || (bool) ($categoriesByKey['utama']['group_active'] ?? false),
-                'badge' => (int) ($categoriesByKey['utama']['badge_count'] ?? 0),
+                'url' => route('menu.category', ['kategori' => 'presensi']),
+                'icon' => 'tab_rekap',
+                'is_active' => (bool) $categoriesByKey['presensi']['is_active'],
+                'badge' => (int) $categoriesByKey['presensi']['badge_count'],
             ];
         }
 
@@ -961,7 +966,7 @@ class NavigationMenu
         }
 
         if ($hasPondok) {
-            $leftTabs[] = [
+            $rightTabs[] = [
                 'key' => 'pondok',
                 'label' => 'Pondok',
                 'type' => 'link',
@@ -970,17 +975,15 @@ class NavigationMenu
                 'is_active' => (bool) $categoriesByKey['pondok']['is_active'],
                 'badge' => (int) $categoriesByKey['pondok']['badge_count'],
             ];
-        }
-
-        if (isset($categoriesByKey['presensi'])) {
+        } elseif ($showKesiswaanTab) {
             $rightTabs[] = [
-                'key' => 'presensi',
-                'label' => 'Rekap',
+                'key' => 'utama',
+                'label' => 'Kesiswaan',
                 'type' => 'link',
-                'url' => route('menu.category', ['kategori' => 'presensi']),
-                'icon' => 'tab_rekap',
-                'is_active' => (bool) $categoriesByKey['presensi']['is_active'],
-                'badge' => (int) $categoriesByKey['presensi']['badge_count'],
+                'url' => route('menu.category', ['kategori' => 'utama']),
+                'icon' => 'tab_utama',
+                'is_active' => $currentMenuPage === 'utama' || (bool) ($categoriesByKey['utama']['group_active'] ?? false),
+                'badge' => (int) ($categoriesByKey['utama']['badge_count'] ?? 0),
             ];
         }
 
@@ -1111,27 +1114,188 @@ class NavigationMenu
     }
 
     /**
+     * Normalisasi URL menu menjadi kunci unik path (mis. 'rekap-sholat', 'sekolah/jurnal').
+     */
+    public static function normalizeMenuKeyFromUrl(string $url): string
+    {
+        $path = trim((string) parse_url($url, PHP_URL_PATH), '/');
+
+        return substr(strtolower($path), 0, 80);
+    }
+
+    /**
+     * Deteksi menu_key halaman aktif saat ini berdasarkan struktur menu aksesibel user.
+     */
+    public static function resolveActiveMenuKey(?User $authUser): ?string
+    {
+        if (!$authUser) {
+            return null;
+        }
+
+        $menu = self::forCurrentRequest($authUser);
+        foreach ($menu['categories'] as $cat) {
+            foreach ($cat['groups'] as $grp) {
+                foreach ($grp['items'] as $itm) {
+                    if (!empty($itm['is_active']) && !empty($itm['menu_key'])) {
+                        return (string) $itm['menu_key'];
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Ambil daftar menu "Sering Dibuka" per akun (4 item dalam 1 baris di Beranda).
+     * Mengutamakan riwayat kunjungan aktual akun di database (disaring sesuai hak akses ruang aktif),
+     * lalu otomatis melengkapi sisa slot dari menu rekomendasi sesuai hak akses agar selalu penuh 4 item.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function frequentItems(?User $authUser, int $limit = 4): array
+    {
+        if (!$authUser || $limit <= 0) {
+            return [];
+        }
+
+        $menu = self::forCurrentRequest($authUser);
+        $accessibleByKey = [];
+
+        foreach ($menu['categories'] as $cat) {
+            foreach ($cat['groups'] as $grp) {
+                foreach ($grp['items'] as $itm) {
+                    $key = (string) ($itm['menu_key'] ?? '');
+                    if ($key === '' || isset($accessibleByKey[$key])) {
+                        continue;
+                    }
+                    $accessibleByKey[$key] = array_merge($itm, [
+                        'menu_key' => $key,
+                        'group_label' => $grp['label'],
+                        'category_short' => $cat['short_label'],
+                        'is_frequent' => false,
+                        'visit_count' => 0,
+                    ]);
+                }
+            }
+        }
+
+        if (empty($accessibleByKey)) {
+            return [];
+        }
+
+        $selected = [];
+        $pickedKeys = [];
+
+        // 1. Ambil riwayat paling sering dibuka milik akun ini (global per akun, disaring hak akses ruang aktif)
+        try {
+            $visits = UserMenuVisit::where('user_id', $authUser->id)
+                ->orderByDesc('visit_count')
+                ->orderByDesc('last_visited_at')
+                ->limit(25)
+                ->get();
+
+            foreach ($visits as $visit) {
+                $k = strtolower(trim((string) $visit->menu_key));
+                if (!isset($accessibleByKey[$k]) || isset($pickedKeys[$k])) {
+                    continue;
+                }
+                $item = $accessibleByKey[$k];
+                $item['is_frequent'] = true;
+                $item['visit_count'] = (int) $visit->visit_count;
+                $selected[] = $item;
+                $pickedKeys[$k] = true;
+
+                if (count($selected) >= $limit) {
+                    return $selected;
+                }
+            }
+        } catch (\Throwable $e) {
+            // Abaikan bila tabel belum dimigrasi — fallback ke rekomendasi otomatis
+        }
+
+        // 2. Lengkapi sisa slot dengan menu rekomendasi prioritas sesuai hak akses akun
+        $recommendedRoutes = [
+            'rekap.sholat.index',
+            'sekolah.jurnal',
+            'pondok.jurnal.index',
+            'siswa',
+            'rekap-absensi.sekolah',
+            'perizinan.sambang',
+            'jadwal-pelajaran.saya',
+            'dashboard-presensi',
+            'rekap.pengajian.index',
+            'perizinan.sakit',
+            'jadwal-pelajaran.index',
+            'pendaftaran.index',
+            'rekap-absensi.guru',
+            'pelanggaran.input',
+            'plotting-kelas.index',
+            'plotting-kamar.index',
+        ];
+
+        foreach ($recommendedRoutes as $routeName) {
+            if (!\Illuminate\Support\Facades\Route::has($routeName)) {
+                continue;
+            }
+            $k = self::normalizeMenuKeyFromUrl(route($routeName));
+            if (isset($accessibleByKey[$k]) && !isset($pickedKeys[$k])) {
+                $selected[] = $accessibleByKey[$k];
+                $pickedKeys[$k] = true;
+                if (count($selected) >= $limit) {
+                    return $selected;
+                }
+            }
+        }
+
+        // 3. Fallback terakhir bila akun hanya memiliki menu di luar daftar prioritas
+        foreach ($accessibleByKey as $k => $item) {
+            if (isset($pickedKeys[$k])) {
+                continue;
+            }
+            $selected[] = $item;
+            $pickedKeys[$k] = true;
+            if (count($selected) >= $limit) {
+                break;
+            }
+        }
+
+        return $selected;
+    }
+
+    /**
      * Kembalikan markup SVG ikon berdasarkan nama kunci.
      */
     public static function iconSvg(string $name): string
     {
         return match ($name) {
-            // Ikon Sidebar, Kategori, & Bottom Bar
-            'beranda' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>',
+            // Ikon Bottom Navigation Bar (Gaya Duotone Modern)
+            'tab_beranda' => '<svg viewBox="0 0 24 24" fill="none"><path d="M3.6 10.25L10.72 4.25C11.46 3.63 12.54 3.63 13.28 4.25L20.4 10.25C20.9 10.67 21.15 11.31 21.08 11.96L20.32 18.4C20.16 19.88 18.9 21 17.4 21H6.6C5.1 21 3.84 19.88 3.68 18.4L2.92 11.96C2.85 11.31 3.1 10.67 3.6 10.25Z" fill="currentColor" fill-opacity="0.28"/><path d="M2.85 10.85L10.7 4.24C11.45 3.61 12.55 3.61 13.3 4.24L21.15 10.85C21.65 11.27 21.35 12.08 20.7 12.08H19.4V18.35C19.4 19.81 18.21 21 16.75 21H14.5V15.7C14.5 14.65 13.65 13.8 12.6 13.8H11.4C10.35 13.8 9.5 14.65 9.5 15.7V21H7.25C5.79 21 4.6 19.81 4.6 18.35V12.08H3.3C2.65 12.08 2.35 11.27 2.85 10.85Z" fill="currentColor"/></svg>',
 
-            'tab_beranda' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5"></path><path d="M9.5 21v-5.5a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5V21"></path></svg>',
+            'tab_rekap' => '<svg viewBox="0 0 24 24" fill="none"><rect x="2.5" y="3.5" width="19" height="17" rx="4.5" fill="currentColor" fill-opacity="0.2"/><rect x="6.5" y="11.5" width="2.8" height="5.5" rx="1.4" fill="currentColor"/><rect x="10.6" y="7" width="2.8" height="10" rx="1.4" fill="currentColor"/><rect x="14.7" y="9.5" width="2.8" height="7.5" rx="1.4" fill="currentColor"/></svg>',
+
+            'tab_sekolah' => '<svg viewBox="0 0 24 24" fill="none"><path d="M5.5 12.2V16.4C5.5 17.8 8.4 19.5 12 19.5C15.6 19.5 18.5 17.8 18.5 16.4V12.2L12 15.2L5.5 12.2Z" fill="currentColor" fill-opacity="0.26"/><path d="M11.15 4.9C11.68 4.65 12.32 4.65 12.85 4.9L21.1 8.8C21.72 9.1 21.72 9.98 21.1 10.28L12.85 14.18C12.32 14.43 11.68 14.43 11.15 14.18L2.9 10.28C2.28 9.98 2.28 9.1 2.9 8.8L11.15 4.9Z" fill="currentColor"/><path d="M20.2 10.8V15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="20.2" cy="16.4" r="1.2" fill="currentColor"/></svg>',
+
+            'tab_pondok' => '<svg viewBox="0 0 24 24" fill="none"><path d="M12 2.6C12.5 3.65 13.4 4.3 14.5 4.9C16.7 6.1 17.8 7.85 17.8 10.2H6.2C6.2 7.85 7.3 6.1 9.5 4.9C10.6 4.3 11.5 3.65 12 2.6Z" fill="currentColor" fill-opacity="0.28"/><path d="M12 2.4V4.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M4.1 8.4C4.7 8.4 5.2 8.9 5.2 9.5V20.2H3V9.5C3 8.9 3.5 8.4 4.1 8.4Z" fill="currentColor" fill-opacity="0.34"/><path d="M19.9 8.4C20.5 8.4 21 8.9 21 9.5V20.2H18.8V9.5C18.8 8.9 19.3 8.4 19.9 8.4Z" fill="currentColor" fill-opacity="0.34"/><path d="M5.8 10.2H18.2C18.75 10.2 19.2 10.65 19.2 11.2V19.2C19.2 19.75 18.75 20.2 18.2 20.2H14.2V16.1C14.2 14.88 13.22 13.9 12 13.9C10.78 13.9 9.8 14.88 9.8 16.1V20.2H5.8C5.25 20.2 4.8 19.75 4.8 19.2V11.2C4.8 10.65 5.25 10.2 5.8 10.2Z" fill="currentColor"/></svg>',
+
+            'tab_pengaturan' => '<svg viewBox="0 0 24 24" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M10.46 2.86C10.67 2.34 11.17 2 11.73 2H12.27C12.83 2 13.33 2.34 13.54 2.86L14.1 4.24C14.77 4.44 15.4 4.71 15.99 5.05L17.34 4.43C17.85 4.2 18.45 4.31 18.85 4.71L19.29 5.15C19.69 5.55 19.8 6.15 19.57 6.66L18.95 8.01C19.29 8.6 19.56 9.23 19.76 9.9L21.14 10.46C21.66 10.67 22 11.17 22 11.73V12.27C22 12.83 21.66 13.33 21.14 13.54L19.76 14.1C19.56 14.77 19.29 15.4 18.95 15.99L19.57 17.34C19.8 17.85 19.69 18.45 19.29 18.85L18.85 19.29C18.45 19.69 17.85 19.8 17.34 19.57L15.99 18.95C15.4 19.29 14.77 19.56 14.1 19.76L13.54 21.14C13.33 21.66 12.83 22 12.27 22H11.73C11.17 22 10.67 21.66 10.46 21.14L9.9 19.76C9.23 19.56 8.6 19.29 8.01 18.95L6.66 19.57C6.15 19.8 5.55 19.69 5.15 19.29L4.71 18.85C4.31 18.45 4.2 17.85 4.43 17.34L5.05 15.99C4.71 15.4 4.44 14.77 4.24 14.1L2.86 13.54C2.34 13.33 2 12.83 2 12.27V11.73C2 11.17 2.34 10.67 2.86 10.46L4.24 9.9C4.44 9.23 4.71 8.6 5.05 8.01L4.43 6.66C4.2 6.15 4.31 5.55 4.71 5.15L5.15 4.71C5.55 4.31 6.15 4.2 6.66 4.43L8.01 5.05C8.6 4.71 9.23 4.44 9.9 4.24L10.46 2.86ZM12 8.75C10.2 8.75 8.75 10.2 8.75 12C8.75 13.8 10.2 15.25 12 15.25C13.8 15.25 15.25 13.8 15.25 12C15.25 10.2 13.8 8.75 12 8.75Z" fill="currentColor" fill-opacity="0.24"/><circle cx="12" cy="12" r="3.4" fill="currentColor"/></svg>',
+
+            'tab_utama' => '<svg viewBox="0 0 24 24" fill="none"><circle cx="16.5" cy="8.5" r="3" fill="currentColor" fill-opacity="0.32"/><path d="M14.8 13.8C18.1 13.8 21 15.5 21 18.2V19.2C21 19.64 20.64 20 20.2 20H15.8" fill="currentColor" fill-opacity="0.26"/><circle cx="9.2" cy="7.8" r="3.6" fill="currentColor"/><path d="M3 18.3C3 15.35 5.8 13.5 9.2 13.5C12.6 13.5 15.4 15.35 15.4 18.3V19.1C15.4 19.6 15 20 14.5 20H3.9C3.4 20 3 19.6 3 19.1V18.3Z" fill="currentColor"/></svg>',
+
+            // Ikon Sidebar & Kategori
+            'beranda' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>',
 
             'data_warga', 'cat_utama', 'item_siswa' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>',
 
             'pendaftaran', 'item_pendaftar' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>',
 
-            'sekolah', 'cat_sekolah', 'tab_sekolah', 'item_lulus' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>',
+            'sekolah', 'cat_sekolah', 'item_lulus' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>',
 
             'ujian', 'item_soal' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>',
 
             'perpustakaan', 'item_buku' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>',
 
-            'pondok', 'cat_pondok', 'tab_pondok', 'item_materi' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path><path d="M12 7v6"></path><path d="M9 10h6"></path></svg>',
+            'pondok', 'cat_pondok', 'item_materi' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path><path d="M12 7v6"></path><path d="M9 10h6"></path></svg>',
 
             'perizinan', 'item_berita_acara' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M9 14l2 2 4-4"></path></svg>',
 
@@ -1141,9 +1305,9 @@ class NavigationMenu
 
             'rekap', 'item_rekap_sekolah' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>',
 
-            'analisis', 'cat_presensi', 'tab_rekap', 'item_ketertiban' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line><path d="M2 20h20"></path></svg>',
+            'analisis', 'cat_presensi', 'item_ketertiban' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line><path d="M2 20h20"></path></svg>',
 
-            'pengaturan_sekolah', 'cat_pengaturan', 'tab_pengaturan' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>',
+            'pengaturan_sekolah', 'cat_pengaturan' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>',
 
             'pengaturan_pondok', 'item_kamar' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>',
 

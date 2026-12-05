@@ -2192,6 +2192,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         clientColumnFilters.forEach(function (cf) {
           cf.select.value = '';
+          cf.select.dispatchEvent(new Event('fi-select:sync'));
           cf.appliedValue = '';
         });
         if (keywordFilterInput) {
@@ -2208,7 +2209,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
       document.addEventListener('click', function (ev) {
         if (!bulkWrap.contains(ev.target)) bulkMenu.classList.remove('is-open');
-        var clickedInFilter = filterWrap.contains(ev.target) || filterPopover.contains(ev.target);
+        var clickedInFiSelect = ev.target && ev.target.closest && ev.target.closest('.fi-select-popover');
+        var clickedInFilter = filterWrap.contains(ev.target) || filterPopover.contains(ev.target) || Boolean(clickedInFiSelect);
         var clickedInCol = colWrap.contains(ev.target) || colPopover.contains(ev.target);
         if (!clickedInFilter && filterPopover.classList.contains('is-open')) {
           closeFilterAndColPopovers();
@@ -2366,45 +2368,28 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function initFilamentSelects() {
-    var baseSelector = [
-      'select.form-select',
-      'select.filter-select',
-      'select.pk-form-select',
-      'select.mstr-form-control',
-      'select.ba-select',
-      'select.ljk-select',
-      'select.s-select',
-      'select.sesi-select',
-      'select.wizard-select',
-      'select.fb-select',
-      'select.pj-select',
-      'select.input-sesi',
-      'select.mapel-select-sekolah',
-      'select.guru-modal-control',
-      'select.form-control',
-      'select[data-filament-select]'
-    ].join(', ');
-    var selector = isMobileDropdownViewport()
-      ? (baseSelector + ', select:not(.no-fi-select):not(.fi-ta-perpage-select):not(.fi-ta-filter-select)')
-      : baseSelector;
-    var selects = document.querySelectorAll(selector);
+    var selects = document.querySelectorAll('select:not(.no-fi-select)');
 
     selects.forEach(function (selectEl) {
       if (
         selectEl.dataset.fiSelectEnhanced === 'true' ||
         selectEl.classList.contains('no-fi-select') ||
-        selectEl.classList.contains('fi-ta-perpage-select') ||
-        selectEl.classList.contains('fi-ta-filter-select') ||
-        selectEl.closest('.fi-ta-footer') ||
-        (selectEl.size && selectEl.size > 1)
+        (selectEl.size && selectEl.size > 1) ||
+        selectEl.closest('.fi-select-wrap')
       ) {
         return;
       }
       selectEl.dataset.fiSelectEnhanced = 'true';
 
+      var isPerPage =
+        selectEl.classList.contains('fi-ta-perpage-select') ||
+        Boolean(selectEl.closest('.fi-ta-footer')) ||
+        selectEl.name === 'per_page' ||
+        /perPage/i.test(selectEl.getAttribute('x-model') || selectEl.getAttribute('x-model.number') || '');
+      var isEmbedded = selectEl.classList.contains('bg-transparent');
       var isMultiple = selectEl.multiple || selectEl.hasAttribute('multiple') || /\[\]$/.test(selectEl.name);
-      var isSearchable = selectEl.getAttribute('data-searchable') !== 'false';
-      var iconName = detectSelectPrefixIcon(selectEl);
+      var isSearchable = !isPerPage && selectEl.getAttribute('data-searchable') !== 'false';
+      var iconName = (isPerPage || isEmbedded) ? '' : detectSelectPrefixIcon(selectEl);
       var iconSvg = getFilamentIconSvg(iconName);
       var searchPrompt = selectEl.getAttribute('data-search-prompt') || 'Cari opsi...';
       var noResultsMsg = selectEl.getAttribute('data-no-results-message') || 'Tidak ada hasil yang cocok';
@@ -2412,12 +2397,20 @@ document.addEventListener('DOMContentLoaded', function () {
       // Container wrap
       var wrap = document.createElement('div');
       wrap.className = 'fi-select-wrap';
+      if (isPerPage) wrap.classList.add('is-compact', 'is-inline-auto');
+      if (isEmbedded) wrap.classList.add('is-embedded');
+      if (selectEl.style.flex) {
+        wrap.style.flex = selectEl.style.flex;
+        wrap.style.minWidth = '0';
+      }
       if (selectEl.disabled) wrap.classList.add('is-disabled');
 
       // Trigger button
       var trigger = document.createElement('div');
       trigger.className = 'fi-select-trigger';
       trigger.tabIndex = 0;
+      trigger.setAttribute('role', 'combobox');
+      trigger.setAttribute('aria-expanded', 'false');
       if (selectEl.disabled) trigger.classList.add('is-disabled');
 
       var main = document.createElement('div');
@@ -2435,7 +2428,7 @@ document.addEventListener('DOMContentLoaded', function () {
       main.appendChild(labelWrap);
       trigger.appendChild(main);
 
-      // Actions (Clear button & Chevron)
+      // Actions (Clear button & Modern Indigo Chevron)
       var actions = document.createElement('div');
       actions.className = 'fi-select-actions';
 
@@ -2449,7 +2442,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       var chevron = document.createElement('span');
       chevron.className = 'fi-select-chevron';
-      chevron.innerHTML = '<svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>';
+      chevron.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
       actions.appendChild(chevron);
       trigger.appendChild(actions);
 
@@ -2582,10 +2575,10 @@ document.addEventListener('DOMContentLoaded', function () {
           }
         });
 
-        // Di tampilan mobile gaya Flutter, sembunyikan kotak pencarian bila opsi ringkas (<= 7) agar super bersih
+        // Sembunyikan kotak pencarian bila opsi ringkas (<= 7) agar tampil super bersih seperti kartu dropdown modern
         if (isSearchable) {
-          var hideSearchOnMobile = isMobileDropdownViewport() && visibleOptionCount <= 7;
-          searchBox.style.display = hideSearchOnMobile ? 'none' : 'flex';
+          var hideSearch = visibleOptionCount <= 7;
+          searchBox.style.display = hideSearch ? 'none' : 'flex';
         }
       }
 
@@ -2642,7 +2635,7 @@ document.addEventListener('DOMContentLoaded', function () {
             valEl.className = 'fi-select-single-value';
             valEl.textContent = (sel.text || '').trim();
             labelWrap.appendChild(valEl);
-            clearBtn.style.display = selectEl.hasAttribute('required') ? 'none' : 'inline-flex';
+            clearBtn.style.display = (isPerPage || isEmbedded || selectEl.hasAttribute('required')) ? 'none' : 'inline-flex';
           } else {
             var pl = document.createElement('span');
             pl.className = 'fi-select-placeholder';
@@ -2669,10 +2662,7 @@ document.addEventListener('DOMContentLoaded', function () {
       });
 
       function shouldUsePortal() {
-        if (isMobileDropdownViewport()) return true;
-        return Boolean(wrap.closest(
-          '.fl-soal-bottom-sheet, .fl-bottom-sheet, .modal-overlay, .modal-box, .modal-body, .app-modal, .settings-card, .panel-card'
-        ));
+        return true;
       }
 
       function positionPortalPopover() {
@@ -2680,72 +2670,46 @@ document.addEventListener('DOMContentLoaded', function () {
         var mobile = isMobileDropdownViewport();
         var vpW = window.innerWidth;
         var vpH = window.innerHeight;
+        var pad = mobile ? 12 : 10;
+        var gap = 8;
 
         popover.classList.add('is-portal', 'is-open');
         popover.classList.toggle('is-flutter-mobile', mobile);
         popover.classList.remove('is-dropup');
 
-        if (mobile) {
-          var sidePad = 14;
-          var vertPad = 18;
-          var menuW = Math.min(vpW - sidePad * 2, Math.max(rect.width, 220));
-          var left = Math.max(sidePad, Math.min(rect.left, vpW - menuW - sidePad));
-          var maxMenuH = Math.min(vpH - vertPad * 2, Math.round(vpH * 0.64));
+        var minW = isPerPage ? Math.max(rect.width, 84) : Math.max(rect.width, mobile ? 180 : 190);
+        var menuW = Math.min(vpW - pad * 2, minW);
+        var left = Math.max(pad, Math.min(rect.left, vpW - menuW - pad));
+        var spaceBelow = vpH - rect.bottom - pad - gap;
+        var spaceAbove = rect.top - pad - gap;
+        var openUp = spaceBelow < 180 && spaceAbove > spaceBelow;
+        var maxCap = mobile ? Math.min(340, Math.round(vpH * 0.56)) : 320;
+        var availH = Math.max(130, Math.min(maxCap, openUp ? spaceAbove : spaceBelow));
 
-          popover.style.left = left + 'px';
-          popover.style.right = 'auto';
-          popover.style.width = menuW + 'px';
+        popover.style.left = left + 'px';
+        popover.style.right = 'auto';
+        popover.style.width = menuW + 'px';
+        popover.style.maxHeight = availH + 'px';
+
+        var searchH = (searchBox && searchBox.style.display !== 'none') ? (searchBox.offsetHeight || 44) : 0;
+        optionsList.style.maxHeight = Math.max(100, availH - searchH - 8) + 'px';
+
+        var actualH = Math.min(popover.offsetHeight || availH, availH);
+        if (openUp) {
+          popover.classList.add('is-dropup');
+          popover.style.top = Math.max(pad, rect.top - actualH - gap) + 'px';
           popover.style.bottom = 'auto';
-          popover.style.maxHeight = maxMenuH + 'px';
-
-          var searchH = (searchBox && searchBox.style.display !== 'none') ? (searchBox.offsetHeight || 48) : 0;
-          optionsList.style.maxHeight = Math.max(140, maxMenuH - searchH - 8) + 'px';
-
-          // Ukur tinggi aktual menu setelah lebar & max-height diterapkan
-          var actualH = Math.min(popover.offsetHeight || maxMenuH, maxMenuH);
-          var selectedItem = optionsList.querySelector('.fi-select-option.is-selected');
-
-          // Posisi vertikal ala Flutter DropdownButton: melapisi sejajar trigger/item terpilih & selalu 100% dalam viewport
-          var desiredTop = rect.top - 6;
-          if (selectedItem) {
-            var itemOffset = selectedItem.offsetTop + searchH;
-            desiredTop = rect.top - Math.min(itemOffset, actualH * 0.45);
-          }
-          var clampedTop = Math.max(vertPad, Math.min(desiredTop, vpH - actualH - vertPad));
-          popover.style.top = clampedTop + 'px';
-
-          if (selectedItem) {
-            requestAnimationFrame(function () {
-              var targetScroll = selectedItem.offsetTop - (optionsList.clientHeight / 2) + (selectedItem.offsetHeight / 2);
-              optionsList.scrollTop = Math.max(0, targetScroll);
-            });
-          }
         } else {
-          var dPad = 10;
-          var dW = Math.min(vpW - dPad * 2, Math.max(rect.width, 180));
-          var dLeft = Math.max(dPad, Math.min(rect.left, vpW - dW - dPad));
-          var spaceBelow = vpH - rect.bottom - dPad;
-          var spaceAbove = rect.top - dPad;
-          var openUp = spaceBelow < 240 && spaceAbove > spaceBelow;
-          var availH = Math.max(150, Math.min(310, (openUp ? spaceAbove : spaceBelow) - 6));
+          popover.style.top = Math.min(vpH - actualH - pad, rect.bottom + gap) + 'px';
+          popover.style.bottom = 'auto';
+        }
 
-          popover.style.left = dLeft + 'px';
-          popover.style.right = 'auto';
-          popover.style.width = dW + 'px';
-          popover.style.maxHeight = availH + 'px';
-
-          var dSearchH = (searchBox && searchBox.style.display !== 'none') ? (searchBox.offsetHeight || 40) : 0;
-          optionsList.style.maxHeight = Math.max(110, availH - dSearchH - 6) + 'px';
-
-          var dActualH = Math.min(popover.offsetHeight || availH, availH);
-          if (openUp) {
-            popover.classList.add('is-dropup');
-            popover.style.top = Math.max(dPad, rect.top - dActualH - 4) + 'px';
-            popover.style.bottom = 'auto';
-          } else {
-            popover.style.top = (rect.bottom + 4) + 'px';
-            popover.style.bottom = 'auto';
-          }
+        var selectedItem = optionsList.querySelector('.fi-select-option.is-selected');
+        if (selectedItem) {
+          requestAnimationFrame(function () {
+            var targetScroll = selectedItem.offsetTop - (optionsList.clientHeight / 2) + (selectedItem.offsetHeight / 2);
+            optionsList.scrollTop = Math.max(0, targetScroll);
+          });
         }
       }
 
@@ -2756,6 +2720,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         wrap.classList.add('is-open');
+        trigger.setAttribute('aria-expanded', 'true');
         renderOptions();
         syncFromNative();
         searchInput.value = '';
@@ -2790,7 +2755,7 @@ document.addEventListener('DOMContentLoaded', function () {
           }
         }
 
-        // Hanya auto-focus search di Desktop agar keyboard HP tidak melonjak menutupi daftar pilihan Flutter
+        // Hanya auto-focus search di Desktop agar keyboard HP tidak melonjak
         if (isSearchable && !isMobileDropdownViewport() && searchBox.style.display !== 'none') {
           setTimeout(function () { searchInput.focus(); }, 50);
         }
@@ -2798,6 +2763,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       function closePopover() {
         wrap.classList.remove('is-open');
+        trigger.setAttribute('aria-expanded', 'false');
         popover.classList.remove('is-open', 'is-portal', 'is-flutter-mobile', 'is-dropup');
         popover.style.top = '';
         popover.style.bottom = '';
@@ -2920,9 +2886,15 @@ document.addEventListener('DOMContentLoaded', function () {
         syncFromNative();
       });
 
-      // Initial render
+      // Initial render (+ delayed sync for Alpine.js deferred x-model selects)
       renderOptions();
       syncFromNative();
+      if (selectEl.hasAttribute('x-model') || selectEl.hasAttribute('x-model.number')) {
+        setTimeout(function () {
+          renderOptions();
+          syncFromNative();
+        }, 120);
+      }
     });
 
     // Global click outside, Escape, & viewport resize listeners
@@ -2954,11 +2926,43 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (widthChanged) {
           if (window.closeAllFiSelects) window.closeAllFiSelects();
-          if (isMobileDropdownViewport()) {
-            initFilamentSelects();
-          }
+          initFilamentSelects();
         }
       });
+
+      // Reposisi popover portal saat halaman/kontainer di-scroll agar selalu menempel rapi pada trigger
+      window.addEventListener('scroll', function (ev) {
+        if (ev.target && ev.target.closest && ev.target.closest('.fi-select-popover')) return;
+        document.querySelectorAll('.fi-select-wrap.is-open').forEach(function (w) {
+          if (typeof w._fiReposition === 'function') w._fiReposition();
+        });
+      }, true);
+
+      // Amati elemen <select> yang ditambahkan secara dinamis oleh skrip halaman (modal, baris dinamis, AJAX)
+      if (typeof MutationObserver !== 'undefined' && document.body) {
+        var fiSelectMutTimer = null;
+        var fiSelectObserver = new MutationObserver(function (mutations) {
+          var foundNewSelect = false;
+          for (var m = 0; m < mutations.length; m++) {
+            var added = mutations[m].addedNodes;
+            for (var n = 0; n < added.length; n++) {
+              var node = added[n];
+              if (node && node.nodeType === 1) {
+                if (node.tagName === 'SELECT' || (node.querySelector && node.querySelector('select:not([data-fi-select-enhanced]):not(.no-fi-select)'))) {
+                  foundNewSelect = true;
+                  break;
+                }
+              }
+            }
+            if (foundNewSelect) break;
+          }
+          if (foundNewSelect) {
+            clearTimeout(fiSelectMutTimer);
+            fiSelectMutTimer = setTimeout(initFilamentSelects, 50);
+          }
+        });
+        fiSelectObserver.observe(document.body, { childList: true, subtree: true });
+      }
     }
   }
 

@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Lembaga;
 use App\Models\User;
+use App\Models\UserMenuVisit;
 use Database\Seeders\LembagaAndUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -17,7 +19,7 @@ class NavigationCategoryMenuTest extends TestCase
         $this->seed(LembagaAndUserSeeder::class);
     }
 
-    public function test_yayasan_melihat_5_kategori_di_sidebar_5_ikon_beranda_dan_5_tab_mobile_opsi_a(): void
+    public function test_yayasan_melihat_sidebar_5_kategori_beranda_sering_dibuka_tanpa_menu_layanan_dan_urutan_bottom_bar_baru(): void
     {
         $yayasan = User::where('email', 'yayasan@almuttaqin.id')->firstOrFail();
 
@@ -41,42 +43,145 @@ class NavigationCategoryMenuTest extends TestCase
         $response->assertSee(route('dashboard-presensi'));
         $response->assertSee(route('pengaturan.sesi'));
 
-        // 2. Beranda memuat blok 5 kartu ikon (khusus mobile via CSS) sebagai link langsung ke halaman kategori tanpa page-header
-        $response->assertSee('id="berandaCategoryMenu"', false);
-        $response->assertSee('data-cat-count="5"', false);
-        $response->assertSee('data-beranda-cat="utama"', false);
-        $response->assertSee('data-beranda-cat="sekolah"', false);
-        $response->assertSee('data-beranda-cat="pondok"', false);
-        $response->assertSee('data-beranda-cat="presensi"', false);
-        $response->assertSee('data-beranda-cat="pengaturan"', false);
-        $response->assertSee(route('menu.category', ['kategori' => 'sekolah']), false);
-        $response->assertSee(route('menu.category', ['kategori' => 'pondok']), false);
-        $response->assertSee(route('menu.category', ['kategori' => 'presensi']), false);
-        $response->assertSee(route('menu.category', ['kategori' => 'pengaturan']), false);
+        // 2. Blok "Menu Layanan" sudah dihapus; diganti kartu "Sering Dibuka" tepat di bawah pengumuman dan di atas statistik
+        $response->assertDontSee('id="berandaCategoryMenu"', false);
+        $response->assertDontSee('Menu Layanan');
         $response->assertDontSee('page-header');
+        $response->assertSee('id="berandaFrequentCard"', false);
+        $response->assertSee('Sering Dibuka');
+        $response->assertSee('data-freq-count="4"', false);
+        $response->assertSeeInOrder([
+            'class="beranda-hero-card"',
+            'id="berandaFrequentCard"',
+            'class="stats-grid"',
+        ], false);
 
-        // 3. Mobile Bottom Navigation Bar (Floating Curved Notch Dock — Beranda di Tengah, tab 5 = Pengaturan)
+        // 3. Mobile Bottom Navigation Bar: urutan Rekap, Sekolah, [Beranda], Pondok, Pengaturan + ikon duotone modern
         $response->assertSee('id="mobileBottomNav"', false);
         $response->assertSee('class="mbn-dock"', false);
         $response->assertSee('class="mbn-dock-notch"', false);
         $response->assertSee('class="mbn-center-slot"', false);
         $response->assertSee('class="mbn-center-fab"', false);
+        $response->assertSee('fill-opacity="0.2"', false); // Ikon duotone modern
         $response->assertSeeInOrder([
-            'data-mbn-key="sekolah"',
-            'data-mbn-key="pondok"',
-            'data-mbn-key="beranda"',
             'data-mbn-key="presensi"',
+            'data-mbn-key="sekolah"',
+            'data-mbn-key="beranda"',
+            'data-mbn-key="pondok"',
             'data-mbn-key="pengaturan"',
         ], false);
-        $response->assertSee('mobile-topbar-brand');
 
-        // 4. Bottom sheet/modal kategori lama sudah diganti halaman kategori penuh
+        // 4. Topbar mobile memakai tombol ikon cari & label rapi "Yayasan Muttaqin"
+        $response->assertSee('mobile-topbar-brand');
+        $response->assertSee('id="mobileSearchTrigger"', false);
+        $response->assertSee('id="mobileSearchClose"', false);
+        $response->assertSee('<span class="mobile-topbar-title">Yayasan Muttaqin</span>', false);
+
+        // 5. Bottom sheet/modal kategori lama sudah tidak ada
         $response->assertDontSee('id="navCategoryOverlay"', false);
         $response->assertDontSee('id="navCategorySheet"', false);
         $response->assertDontSee('room-switcher-wrap');
     }
 
-    public function test_halaman_kategori_mobile_menampilkan_header_minimalis_pencarian_grid_4_kolom_pastel_dan_lintas_kategori(): void
+    public function test_kartu_sering_dibuka_mencatat_kunjungan_per_akun_di_database_dan_mengurutkan_otomatis(): void
+    {
+        $yayasan = User::where('email', 'yayasan@almuttaqin.id')->firstOrFail();
+
+        // Kunjungi beberapa halaman menu secara nyata melalui middleware TrackMenuVisit
+        $this->actingAs($yayasan)->get(route('nfc.index'))->assertStatus(200);
+        $this->actingAs($yayasan)->get(route('nfc.index'))->assertStatus(200);
+        $this->actingAs($yayasan)->get(route('nfc.index'))->assertStatus(200);
+        $this->actingAs($yayasan)->get(route('guru-sekolah.index'))->assertStatus(200);
+        $this->actingAs($yayasan)->get(route('guru-sekolah.index'))->assertStatus(200);
+
+        // Pastikan kunjungan tercatat akurat di tabel user_menu_visits (bukan beranda / menu.category)
+        $this->assertDatabaseHas('user_menu_visits', [
+            'user_id' => $yayasan->id,
+            'menu_key' => 'nfc-input',
+            'visit_count' => 3,
+        ]);
+        $this->assertDatabaseHas('user_menu_visits', [
+            'user_id' => $yayasan->id,
+            'menu_key' => 'guru-sekolah',
+            'visit_count' => 2,
+        ]);
+
+        // Kunjungan halaman kategori /menu/sekolah dan beranda tidak dicatat ke user_menu_visits
+        $this->actingAs($yayasan)->get(route('menu.category', ['kategori' => 'sekolah']))->assertStatus(200);
+        $resBeranda = $this->actingAs($yayasan)->get(route('beranda'));
+        $resBeranda->assertStatus(200);
+
+        $this->assertSame(2, UserMenuVisit::where('user_id', $yayasan->id)->count());
+
+        // Kartu "Sering Dibuka" selalu berisi 4 menu: urutan teratas nfc-input lalu guru-sekolah, dilengkapi 2 rekomendasi
+        $frequent = $resBeranda->viewData('frequentMenus');
+        $this->assertCount(4, $frequent);
+        $this->assertSame('nfc-input', $frequent[0]['menu_key']);
+        $this->assertSame('guru-sekolah', $frequent[1]['menu_key']);
+        $resBeranda->assertSeeInOrder([
+            'data-freq-menu="nfc-input"',
+            'data-freq-menu="guru-sekolah"',
+        ], false);
+    }
+
+    public function test_nama_lembaga_topbar_atas_rapi_termasuk_semua_cabang_ra_dan_sdit(): void
+    {
+        $yayasan = User::where('email', 'yayasan@almuttaqin.id')->firstOrFail();
+
+        $sdit = Lembaga::create([
+            'kode' => 'sdit',
+            'nama' => 'SD IT Al Muttaqin',
+            'singkatan' => 'SD IT',
+            'kategori' => 'formal',
+            'is_active' => true,
+            'urutan' => 5,
+        ]);
+        $raKota = Lembaga::create([
+            'kode' => 'ra_kota',
+            'nama' => 'RA Al Muttaqin Kota',
+            'singkatan' => 'RA Kota',
+            'kategori' => 'formal',
+            'is_active' => true,
+            'urutan' => 6,
+        ]);
+        $raGemarang = Lembaga::create([
+            'kode' => 'ra_gemarang',
+            'nama' => 'RA Al Muttaqin Gemarang',
+            'singkatan' => 'RA Gemarang',
+            'kategori' => 'formal',
+            'is_active' => true,
+            'urutan' => 7,
+        ]);
+        $yayasan->lembagas()->syncWithoutDetaching([$sdit->id, $raKota->id, $raGemarang->id]);
+
+        $cases = [
+            'yayasan' => 'Yayasan Muttaqin',
+            'pondok' => 'Pondok Al Muttaqin',
+            'sma' => 'SMA Al Muttaqin',
+            'smp' => 'SMP Al Muttaqin',
+            'sdit' => 'SD IT Al Muttaqin',
+            'ra_kota' => 'RA Al Muttaqin',
+            'ra_gemarang' => 'RA Al Muttaqin',
+        ];
+
+        foreach ($cases as $kode => $expectedTopbarTitle) {
+            $res = $this->actingAs($yayasan)
+                ->withSession(['active_lembaga' => $kode])
+                ->get(route('beranda'));
+            $res->assertStatus(200);
+            $res->assertSee('<span class="mobile-topbar-title">' . $expectedTopbarTitle . '</span>', false);
+        }
+
+        // Di halaman Pengaturan (dropdown lembaga), nama cabang RA tetap tampil lengkap agar mudah dipilih
+        $resPengaturan = $this->actingAs($yayasan)
+            ->withSession(['active_lembaga' => 'ra_gemarang'])
+            ->get(route('menu.category', ['kategori' => 'pengaturan']));
+        $resPengaturan->assertStatus(200);
+        $resPengaturan->assertSee('RA AL MUTTAQIN KOTA');
+        $resPengaturan->assertSee('RA AL MUTTAQIN GEMARANG');
+    }
+
+    public function test_halaman_kategori_mobile_menampilkan_header_minimalis_pencarian_grid_4_kolom_pastel_dan_dropdown_lembaga(): void
     {
         $yayasan = User::where('email', 'yayasan@almuttaqin.id')->firstOrFail();
 
@@ -96,22 +201,24 @@ class NavigationCategoryMenuTest extends TestCase
         $resSekolah->assertSee('Soal Ujian');
         $resSekolah->assertSee('id="mcatOtherSection"', false);
         $resSekolah->assertSee('Menu di Kategori Lain');
-        // Bottom bar tetap tampil & tab Sekolah aktif
         $resSekolah->assertSee('id="mobileBottomNav"', false);
         $resSekolah->assertSeeInOrder([
             'href="' . route('menu.category', ['kategori' => 'sekolah']) . '"',
             'class="mbn-item is-active"',
             'data-mbn-key="sekolah"',
         ], false);
-        // Room switcher hanya di halaman Pengaturan
         $resSekolah->assertDontSee('id="mobileRoomSwitcher"', false);
 
-        // 2. Halaman kategori Pengaturan (memuat switcher ruang lembaga + Kesiswaan + Pengaturan & Sistem)
+        // 2. Halaman kategori Pengaturan memuat dropdown ruang lembaga (bukan daftar panjang .mcat-room-chips)
         $resPengaturan = $this->actingAs($yayasan)->get(route('menu.category', ['kategori' => 'pengaturan']));
         $resPengaturan->assertStatus(200);
         $resPengaturan->assertSee('data-category-page="pengaturan"', false);
         $resPengaturan->assertSee('Pengaturan &amp; Sistem', false);
         $resPengaturan->assertSee('id="mobileRoomSwitcher"', false);
+        $resPengaturan->assertSee('id="mobileRoomDropdownWrap"', false);
+        $resPengaturan->assertSee('id="mobileRoomDropdownBtn"', false);
+        $resPengaturan->assertSee('id="mobileRoomDropdownMenu"', false);
+        $resPengaturan->assertDontSee('class="mcat-room-chips"', false);
         $resPengaturan->assertSee('Ruang Lembaga Aktif');
         $resPengaturan->assertSee('Data Warga');
         $resPengaturan->assertSee('Pengaturan Sekolah');
@@ -126,7 +233,7 @@ class NavigationCategoryMenuTest extends TestCase
         $resAlias = $this->actingAs($yayasan)->get(route('menu.category', ['kategori' => 'lainnya']));
         $resAlias->assertStatus(200);
         $resAlias->assertSee('data-category-page="pengaturan"', false);
-        $resAlias->assertSee('id="mobileRoomSwitcher"', false);
+        $resAlias->assertSee('id="mobileRoomDropdownWrap"', false);
 
         // 4. Halaman kategori Pondok & Presensi
         $resPondok = $this->actingAs($yayasan)->get(route('menu.category', ['kategori' => 'pondok']));
@@ -153,13 +260,13 @@ class NavigationCategoryMenuTest extends TestCase
         // Single-lembaga SMP tidak melihat pengaturan pondok maupun pemilih multi-lembaga
         $response->assertDontSee('navGroupPengaturanPondok');
         $response->assertDontSee('id="mobileRoomSwitcher"', false);
+        $response->assertDontSee('id="berandaCategoryMenu"', false);
 
-        // Kategori utama (Kesiswaan: Data Warga & Pendaftaran) tetap muncul di sidebar, Beranda, dan tab Pengaturan
+        // Kategori utama tetap ada di sidebar, tab Pengaturan di bottom bar, dan topbar menampilkan "SMP Al Muttaqin"
         $response->assertSee('data-category-key="utama"', false);
-        $response->assertSee('data-beranda-cat="utama"', false);
         $response->assertSee('data-mbn-key="beranda"', false);
         $response->assertSee('data-mbn-key="pengaturan"', false);
-        $response->assertSee('SMP Al-Muttaqin');
+        $response->assertSee('<span class="mobile-topbar-title">SMP Al Muttaqin</span>', false);
 
         // Di halaman kategori /menu/pengaturan pun Admin SMP single-lembaga tidak melihat room switcher
         $resPengaturan = $this->actingAs($adminSmp)
@@ -170,7 +277,7 @@ class NavigationCategoryMenuTest extends TestCase
         $resPengaturan->assertDontSee('Pengaturan Pondok');
     }
 
-    public function test_akun_tanpa_hak_akses_pondok_otomatis_menyembunyikan_kategori_pondok_di_sidebar_beranda_dan_bottom_bar(): void
+    public function test_akun_tanpa_hak_akses_pondok_otomatis_menyembunyikan_kategori_pondok_dan_menjaga_urutan_bottom_bar(): void
     {
         $adminSmp = User::where('email', 'admin.smp@almuttaqin.id')->firstOrFail();
 
@@ -194,27 +301,25 @@ class NavigationCategoryMenuTest extends TestCase
 
         $response->assertStatus(200);
 
-        // Kategori Pondok otomatis tersembunyi di Sidebar, 5 Ikon Beranda, dan Bottom Nav Mobile
+        // Kategori Pondok otomatis tersembunyi di Sidebar dan Bottom Nav Mobile
         $response->assertDontSee('data-category-key="pondok"', false);
-        $response->assertDontSee('data-beranda-cat="pondok"', false);
         $response->assertDontSee('data-mbn-key="pondok"', false);
         $response->assertDontSee('navGroupPondok');
         $response->assertDontSee('navGroupPerizinan');
         $response->assertDontSee('navGroupPelanggaran');
 
-        // 4 kategori tersisa tampil simetris (data-cat-count="4") + Beranda tetap di tengah bottom bar (Kesiswaan, Sekolah | Beranda | Rekap, Pengaturan)
-        $response->assertSee('data-cat-count="4"', false);
-        $response->assertSee('data-beranda-cat="utama"', false);
-        $response->assertSee('data-beranda-cat="sekolah"', false);
-        $response->assertSee('data-beranda-cat="presensi"', false);
-        $response->assertSee('data-beranda-cat="pengaturan"', false);
+        // Urutan bottom bar tanpa akses Pondok: Rekap, Sekolah | Beranda | Kesiswaan, Pengaturan
         $response->assertSeeInOrder([
-            'data-mbn-key="utama"',
+            'data-mbn-key="presensi"',
             'data-mbn-key="sekolah"',
             'data-mbn-key="beranda"',
-            'data-mbn-key="presensi"',
+            'data-mbn-key="utama"',
             'data-mbn-key="pengaturan"',
         ], false);
+
+        // Kartu "Sering Dibuka" tetap penuh 4 menu sesuai 4 izin yang dimiliki user
+        $response->assertSee('id="berandaFrequentCard"', false);
+        $response->assertSee('data-freq-count="4"', false);
 
         // Mengakses langsung /menu/pondok tanpa hak akses dialihkan ke Beranda
         $this->actingAs($adminSmp)
@@ -223,7 +328,7 @@ class NavigationCategoryMenuTest extends TestCase
             ->assertRedirect(route('beranda'));
     }
 
-    public function test_admin_pondok_melihat_kategori_pondok_dan_pengaturan_pondok(): void
+    public function test_admin_pondok_melihat_kategori_pondok_dan_topbar_pondok_al_muttaqin(): void
     {
         $adminPondok = User::where('email', 'admin.pondok@almuttaqin.id')->firstOrFail();
 
@@ -234,14 +339,14 @@ class NavigationCategoryMenuTest extends TestCase
         $response->assertStatus(200);
 
         $response->assertSee('data-category-key="pondok"', false);
-        $response->assertSee('data-beranda-cat="pondok"', false);
         $response->assertSee('data-mbn-key="pondok"', false);
         $response->assertSee('navGroupPerizinan');
         $response->assertSee('navGroupPengaturanPondok');
+        $response->assertSee('<span class="mobile-topbar-title">Pondok Al Muttaqin</span>', false);
         $response->assertDontSee('id="mobileRoomSwitcher"', false);
     }
 
-    public function test_guru_rangkap_multi_lembaga_dapat_melihat_pindah_lembaga_di_halaman_pengaturan(): void
+    public function test_guru_rangkap_multi_lembaga_dapat_melihat_dropdown_pindah_lembaga_di_halaman_pengaturan(): void
     {
         $guru = User::where('email', 'guru.pondok.smp@almuttaqin.id')->firstOrFail();
 
@@ -250,7 +355,7 @@ class NavigationCategoryMenuTest extends TestCase
             ->get(route('menu.category', ['kategori' => 'pengaturan']));
 
         $response->assertStatus(200);
-        $response->assertSee('id="mobileRoomSwitcher"', false);
+        $response->assertSee('id="mobileRoomDropdownWrap"', false);
         $response->assertSee(route('switch-lembaga', ['kode' => 'smp']));
         $response->assertSee(route('switch-lembaga', ['kode' => 'pondok']));
     }
