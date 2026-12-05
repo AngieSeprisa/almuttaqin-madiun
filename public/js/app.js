@@ -2367,16 +2367,23 @@ document.addEventListener('DOMContentLoaded', function () {
     return backdrop;
   }
 
+  function isExcludedFilamentSelect(selectEl) {
+    if (!selectEl || selectEl.tagName !== 'SELECT') return true;
+    return (
+      selectEl.dataset.fiSelectEnhanced === 'true' ||
+      selectEl.classList.contains('no-fi-select') ||
+      selectEl.classList.contains('swal2-select') ||
+      Boolean(selectEl.closest('.swal2-container, .swal2-popup')) ||
+      (selectEl.size && selectEl.size > 1) ||
+      Boolean(selectEl.closest('.fi-select-wrap'))
+    );
+  }
+
   function initFilamentSelects() {
-    var selects = document.querySelectorAll('select:not(.no-fi-select)');
+    var selects = document.querySelectorAll('select:not(.no-fi-select):not(.swal2-select)');
 
     selects.forEach(function (selectEl) {
-      if (
-        selectEl.dataset.fiSelectEnhanced === 'true' ||
-        selectEl.classList.contains('no-fi-select') ||
-        (selectEl.size && selectEl.size > 1) ||
-        selectEl.closest('.fi-select-wrap')
-      ) {
+      if (isExcludedFilamentSelect(selectEl)) {
         return;
       }
       selectEl.dataset.fiSelectEnhanced = 'true';
@@ -2948,9 +2955,26 @@ document.addEventListener('DOMContentLoaded', function () {
             for (var n = 0; n < added.length; n++) {
               var node = added[n];
               if (node && node.nodeType === 1) {
-                if (node.tagName === 'SELECT' || (node.querySelector && node.querySelector('select:not([data-fi-select-enhanced]):not(.no-fi-select)'))) {
-                  foundNewSelect = true;
-                  break;
+                if (
+                  (node.classList && (node.classList.contains('swal2-container') || node.classList.contains('swal2-popup') || node.classList.contains('swal2-select'))) ||
+                  (node.closest && node.closest('.swal2-container, .swal2-popup'))
+                ) {
+                  continue;
+                }
+                if (node.tagName === 'SELECT') {
+                  if (!isExcludedFilamentSelect(node)) {
+                    foundNewSelect = true;
+                    break;
+                  }
+                } else if (node.querySelectorAll) {
+                  var nestedSelects = node.querySelectorAll('select:not([data-fi-select-enhanced]):not(.no-fi-select):not(.swal2-select)');
+                  for (var s = 0; s < nestedSelects.length; s++) {
+                    if (!isExcludedFilamentSelect(nestedSelects[s])) {
+                      foundNewSelect = true;
+                      break;
+                    }
+                  }
+                  if (foundNewSelect) break;
                 }
               }
             }

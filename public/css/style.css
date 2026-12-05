@@ -4426,6 +4426,12 @@ body.dark-mode .swal2-popup.swal2-toast .swal2-app-toast-html {
   background: linear-gradient(90deg, #F59E0B 0%, #D97706 100%) !important;
 }
 
+/* Pastikan elemen select internal SweetAlert2 tidak pernah tampil sebagai custom dropdown */
+.swal2-container .fi-select-wrap,
+.swal2-popup .fi-select-wrap {
+  display: none !important;
+}
+
 @media (max-width: 768px) {
   .swal2-container.swal2-top-end,
   .swal2-container.swal2-app-toast-container {
