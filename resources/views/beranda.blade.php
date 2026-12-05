@@ -156,7 +156,7 @@
         </div>
     </div>
 
-    {{-- Grid Ikon 5 Kategori Menu (Desktop & Mobile) --}}
+    {{-- Grid Ikon 5 Kategori Menu (Khusus Mobile — Desktop pakai Sidebar Kiri saja) --}}
     @php
         $berandaLauncherCats = \App\Support\NavigationMenu::forCurrentRequest($authUser)['launcher_categories'] ?? [];
     @endphp
@@ -172,12 +172,10 @@
 
         <div class="beranda-cat-grid" data-cat-count="{{ count($berandaLauncherCats) }}">
             @foreach($berandaLauncherCats as $cat)
-                <button type="button"
-                        class="beranda-cat-card"
-                        data-nav-sheet="{{ $cat['key'] }}"
-                        data-beranda-cat="{{ $cat['key'] }}"
-                        aria-controls="navCategorySheet"
-                        style="--cat-accent: {{ $cat['accent'] }}; --cat-soft: {{ $cat['accent_soft'] }};">
+                <a href="{{ $cat['url'] }}"
+                   class="beranda-cat-card"
+                   data-beranda-cat="{{ $cat['key'] }}"
+                   style="--cat-accent: {{ $cat['accent'] }}; --cat-soft: {{ $cat['accent_soft'] }};">
                     <div class="beranda-cat-top">
                         <div class="beranda-cat-icon-box">
                             {!! \App\Support\NavigationMenu::iconSvg($cat['icon']) !!}
@@ -194,7 +192,7 @@
                         </span>
                         <span class="beranda-cat-subtitle">{{ $cat['subtitle'] }}</span>
                     </div>
-                </button>
+                </a>
             @endforeach
         </div>
     </section>

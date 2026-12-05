@@ -23,7 +23,6 @@
 
     $navMenu = \App\Support\NavigationMenu::forCurrentRequest($authUser);
     $navCategories = $navMenu['categories'];
-    $navCategoriesByKey = $navMenu['categories_by_key'];
     $navMobileTabs = $navMenu['mobile_tabs'];
     $navMobileDock = $navMenu['mobile_nav'];
 @endphp
@@ -64,7 +63,7 @@
     <!-- Alpine.js (Local with CDN fallback) -->
     <script defer src="{{ asset('js/vendor/alpine.min.js') }}" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js'"></script>
 </head>
-<body>
+<body class="@yield('body_class')">
     <div class="sidebar-overlay"></div>
 
     <div class="app-layout">
@@ -375,12 +374,9 @@
             {{-- Slot Tab Kiri --}}
             <div class="mbn-side mbn-side-left">
                 @foreach($navMobileDock['left'] as $tab)
-                    <button type="button"
-                            class="mbn-item js-open-nav-sheet {{ !empty($tab['is_active']) ? 'is-active' : '' }}"
-                            data-mbn-key="{{ $tab['key'] }}"
-                            data-nav-sheet="{{ $tab['sheet'] }}"
-                            aria-controls="navCategorySheet"
-                            aria-expanded="false">
+                    <a href="{{ $tab['url'] }}"
+                       class="mbn-item {{ !empty($tab['is_active']) ? 'is-active' : '' }}"
+                       data-mbn-key="{{ $tab['key'] }}">
                         <span class="mbn-icon-wrap">
                             {!! \App\Support\NavigationMenu::iconSvg($tab['icon']) !!}
                             @if(!empty($tab['badge']))
@@ -388,7 +384,7 @@
                             @endif
                         </span>
                         <span class="mbn-label">{{ $tab['label'] }}</span>
-                    </button>
+                    </a>
                 @endforeach
             </div>
 
@@ -409,12 +405,9 @@
             {{-- Slot Tab Kanan --}}
             <div class="mbn-side mbn-side-right">
                 @foreach($navMobileDock['right'] as $tab)
-                    <button type="button"
-                            class="mbn-item js-open-nav-sheet {{ !empty($tab['is_active']) ? 'is-active' : '' }}"
-                            data-mbn-key="{{ $tab['key'] }}"
-                            data-nav-sheet="{{ $tab['sheet'] }}"
-                            aria-controls="navCategorySheet"
-                            aria-expanded="false">
+                    <a href="{{ $tab['url'] }}"
+                       class="mbn-item {{ !empty($tab['is_active']) ? 'is-active' : '' }}"
+                       data-mbn-key="{{ $tab['key'] }}">
                         <span class="mbn-icon-wrap">
                             {!! \App\Support\NavigationMenu::iconSvg($tab['icon']) !!}
                             @if(!empty($tab['badge']))
@@ -422,171 +415,12 @@
                             @endif
                         </span>
                         <span class="mbn-label">{{ $tab['label'] }}</span>
-                    </button>
+                    </a>
                 @endforeach
             </div>
         </div>
     </nav>
     @endif
-
-    {{-- =====================================================================
-         SHARED CATEGORY LAUNCHER MODAL (Desktop) / BOTTOM SHEET (Mobile)
-         Dipakai oleh 5 Ikon Kategori di Beranda & Mobile Bottom Bar
-         ===================================================================== --}}
-    <div class="nav-cat-overlay" id="navCategoryOverlay" aria-hidden="true">
-        <div class="nav-cat-sheet" id="navCategorySheet" role="dialog" aria-modal="true" aria-labelledby="navCategorySheetTitle">
-            <div class="nav-cat-handle" aria-hidden="true"><span></span></div>
-
-            <div class="nav-cat-sheet-header">
-                <div class="nav-cat-sheet-head-left">
-                    <div class="nav-cat-sheet-icon" id="navCategorySheetIcon">
-                        {!! \App\Support\NavigationMenu::iconSvg('beranda') !!}
-                    </div>
-                    <div class="nav-cat-sheet-titles">
-                        <h3 class="nav-cat-sheet-title" id="navCategorySheetTitle">Menu</h3>
-                        <p class="nav-cat-sheet-subtitle" id="navCategorySheetSubtitle"></p>
-                    </div>
-                </div>
-                <button type="button" class="nav-cat-close-btn" id="navCategoryCloseBtn" aria-label="Tutup Menu">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-            </div>
-
-            <div class="nav-cat-sheet-body">
-                {{-- Panel Per Kategori (dipakai oleh 5 Ikon Beranda + Tab Sekolah/Pondok/Rekap) --}}
-                @foreach($navCategories as $category)
-                    @if(!empty($category['groups']))
-                    <div class="nav-cat-panel"
-                         data-nav-panel="{{ $category['key'] }}"
-                         data-cat-title="{{ $category['label'] }}"
-                         data-cat-subtitle="{{ $category['subtitle'] }}"
-                         data-cat-accent="{{ $category['accent'] }}"
-                         data-cat-soft="{{ $category['accent_soft'] }}"
-                         style="display:none;">
-                        <span class="nav-cat-panel-icon-tpl" style="display:none;">{!! \App\Support\NavigationMenu::iconSvg($category['icon']) !!}</span>
-
-                        @foreach($category['groups'] as $group)
-                            <div class="nav-cat-group-block">
-                                <div class="nav-cat-group-heading">
-                                    <span class="nav-cat-group-icon">{!! \App\Support\NavigationMenu::iconSvg($group['icon']) !!}</span>
-                                    <span>{{ $group['label'] }}</span>
-                                </div>
-                                <div class="nav-cat-items-grid">
-                                    @foreach($group['items'] as $subItem)
-                                        <a href="{{ $subItem['url'] }}" class="nav-cat-item-tile {{ !empty($subItem['is_active']) ? 'is-active' : '' }}">
-                                            <span class="nav-cat-item-dot" @if(!empty($subItem['dot_color'])) style="background:{{ $subItem['dot_color'] }};" @endif></span>
-                                            <span class="nav-cat-item-label">{{ $subItem['label'] }}</span>
-                                            @if(!empty($subItem['badge']))
-                                                <span class="nav-cat-item-badge">{{ $subItem['badge'] }}</span>
-                                            @endif
-                                            <svg class="nav-cat-item-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                <polyline points="9 18 15 12 9 6"></polyline>
-                                            </svg>
-                                        </a>
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                    @endif
-                @endforeach
-
-                {{-- Panel Gabungan "Lainnya" (Mobile Bottom Bar Tab 5: Pindah Lembaga + Kesiswaan + Pengaturan) --}}
-                @php
-                    $lainnyaUtama = $navCategoriesByKey['utama'] ?? null;
-                    $lainnyaPengaturan = $navCategoriesByKey['pengaturan'] ?? null;
-                    $showLainnyaPanel = !empty($lainnyaUtama['groups'])
-                        || !empty($lainnyaPengaturan['groups'])
-                        || ($authUser && $currentLembaga && $accessibleLembagas->count() > 1);
-                @endphp
-                @if($showLainnyaPanel)
-                <div class="nav-cat-panel"
-                     data-nav-panel="lainnya"
-                     data-cat-title="Lainnya &amp; Pengaturan"
-                     data-cat-subtitle="Kesiswaan, pengaturan sistem &amp; ruang lembaga"
-                     data-cat-accent="#475569"
-                     data-cat-soft="rgba(71, 85, 105, 0.12)"
-                     style="display:none;">
-                    <span class="nav-cat-panel-icon-tpl" style="display:none;">{!! \App\Support\NavigationMenu::iconSvg('tab_lainnya') !!}</span>
-
-                    @if($authUser && $currentLembaga && $accessibleLembagas->count() > 1)
-                    <div class="mnav-room-switcher" id="mobileRoomSwitcher">
-                        <div class="mnav-room-heading">Ruang Lembaga Aktif</div>
-                        <div class="mnav-room-chips">
-                            @foreach($accessibleLembagas as $lem)
-                                <a href="{{ route('switch-lembaga', ['kode' => $lem->kode]) }}"
-                                   class="mnav-room-chip {{ $currentLembaga->kode === $lem->kode ? 'is-active' : '' }}">
-                                    <span>{{ $lem->brand_title }}</span>
-                                    @if($currentLembaga->kode === $lem->kode)
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                                            <polyline points="20 6 9 17 4 12"></polyline>
-                                        </svg>
-                                    @endif
-                                </a>
-                            @endforeach
-                        </div>
-                    </div>
-                    @endif
-
-                    @if(!empty($lainnyaUtama['groups']))
-                        <div class="nav-cat-section-divider">Utama &amp; Kesiswaan</div>
-                        @foreach($lainnyaUtama['groups'] as $group)
-                            <div class="nav-cat-group-block">
-                                <div class="nav-cat-group-heading">
-                                    <span class="nav-cat-group-icon">{!! \App\Support\NavigationMenu::iconSvg($group['icon']) !!}</span>
-                                    <span>{{ $group['label'] }}</span>
-                                </div>
-                                <div class="nav-cat-items-grid">
-                                    @foreach($group['items'] as $subItem)
-                                        <a href="{{ $subItem['url'] }}" class="nav-cat-item-tile {{ !empty($subItem['is_active']) ? 'is-active' : '' }}">
-                                            <span class="nav-cat-item-dot" @if(!empty($subItem['dot_color'])) style="background:{{ $subItem['dot_color'] }};" @endif></span>
-                                            <span class="nav-cat-item-label">{{ $subItem['label'] }}</span>
-                                            @if(!empty($subItem['badge']))
-                                                <span class="nav-cat-item-badge">{{ $subItem['badge'] }}</span>
-                                            @endif
-                                            <svg class="nav-cat-item-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                <polyline points="9 18 15 12 9 6"></polyline>
-                                            </svg>
-                                        </a>
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endforeach
-                    @endif
-
-                    @if(!empty($lainnyaPengaturan['groups']))
-                        <div class="nav-cat-section-divider">Pengaturan &amp; Sistem</div>
-                        @foreach($lainnyaPengaturan['groups'] as $group)
-                            <div class="nav-cat-group-block">
-                                <div class="nav-cat-group-heading">
-                                    <span class="nav-cat-group-icon">{!! \App\Support\NavigationMenu::iconSvg($group['icon']) !!}</span>
-                                    <span>{{ $group['label'] }}</span>
-                                </div>
-                                <div class="nav-cat-items-grid">
-                                    @foreach($group['items'] as $subItem)
-                                        <a href="{{ $subItem['url'] }}" class="nav-cat-item-tile {{ !empty($subItem['is_active']) ? 'is-active' : '' }}">
-                                            <span class="nav-cat-item-dot" @if(!empty($subItem['dot_color'])) style="background:{{ $subItem['dot_color'] }};" @endif></span>
-                                            <span class="nav-cat-item-label">{{ $subItem['label'] }}</span>
-                                            @if(!empty($subItem['badge']))
-                                                <span class="nav-cat-item-badge">{{ $subItem['badge'] }}</span>
-                                            @endif
-                                            <svg class="nav-cat-item-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                <polyline points="9 18 15 12 9 6"></polyline>
-                                            </svg>
-                                        </a>
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endforeach
-                    @endif
-                </div>
-                @endif
-            </div>
-        </div>
-    </div>
 
     <!-- SweetAlert2 & App Scripts -->
     <script src="{{ asset('js/sweetalert2.all.min.js') }}"></script>
@@ -801,115 +635,6 @@
                 }
                 if (searchWrap && !searchWrap.contains(e.target)) {
                     if (searchDropdown) searchDropdown.style.display = 'none';
-                }
-            });
-
-            // =================================================================
-            // SHARED CATEGORY LAUNCHER MODAL (Desktop) / BOTTOM SHEET (Mobile)
-            // =================================================================
-            var navOverlay = document.getElementById('navCategoryOverlay');
-            var navSheet = document.getElementById('navCategorySheet');
-            var navCloseBtn = document.getElementById('navCategoryCloseBtn');
-            var navSheetTitle = document.getElementById('navCategorySheetTitle');
-            var navSheetSubtitle = document.getElementById('navCategorySheetSubtitle');
-            var navSheetIcon = document.getElementById('navCategorySheetIcon');
-            var navPanels = navOverlay ? navOverlay.querySelectorAll('.nav-cat-panel') : [];
-            var mbnSheetBtns = document.querySelectorAll('.js-open-nav-sheet');
-            var activeNavSheetKey = null;
-
-            function syncMbnSheetState(openKey) {
-                mbnSheetBtns.forEach(function(btn) {
-                    var isThisOpen = Boolean(openKey) && btn.getAttribute('data-nav-sheet') === openKey;
-                    btn.classList.toggle('is-sheet-open', isThisOpen);
-                    btn.setAttribute('aria-expanded', isThisOpen ? 'true' : 'false');
-                });
-            }
-
-            window.closeNavCategory = function() {
-                if (!navOverlay) return;
-                navOverlay.classList.remove('is-open');
-                navOverlay.setAttribute('aria-hidden', 'true');
-                activeNavSheetKey = null;
-                syncMbnSheetState(null);
-                if (!document.querySelector('.app-modal.is-active')) {
-                    document.body.style.overflow = '';
-                }
-            };
-
-            window.openNavCategory = function(catKey, opts) {
-                if (!navOverlay || !catKey) return;
-
-                // Jika tab yang sama diklik ulang saat sheet terbuka -> tutup (toggle)
-                if (opts && opts.toggle && activeNavSheetKey === catKey && navOverlay.classList.contains('is-open')) {
-                    window.closeNavCategory();
-                    return;
-                }
-
-                var targetPanel = null;
-                navPanels.forEach(function(panel) {
-                    var match = panel.getAttribute('data-nav-panel') === catKey;
-                    panel.style.display = match ? 'block' : 'none';
-                    if (match) targetPanel = panel;
-                });
-
-                if (!targetPanel) return;
-
-                closeAllDropdowns();
-
-                var accent = targetPanel.getAttribute('data-cat-accent') || '#2563EB';
-                var soft = targetPanel.getAttribute('data-cat-soft') || 'rgba(37, 99, 235, 0.12)';
-                var title = targetPanel.getAttribute('data-cat-title') || 'Menu';
-                var subtitle = targetPanel.getAttribute('data-cat-subtitle') || '';
-                var iconTpl = targetPanel.querySelector('.nav-cat-panel-icon-tpl');
-
-                if (navSheet) {
-                    navSheet.style.setProperty('--nav-cat-accent', accent);
-                    navSheet.style.setProperty('--nav-cat-soft', soft);
-                }
-                if (navSheetTitle) navSheetTitle.textContent = title;
-                if (navSheetSubtitle) {
-                    navSheetSubtitle.textContent = subtitle;
-                    navSheetSubtitle.style.display = subtitle ? 'block' : 'none';
-                }
-                if (navSheetIcon && iconTpl) {
-                    navSheetIcon.innerHTML = iconTpl.innerHTML;
-                }
-
-                var bodyScroll = navSheet ? navSheet.querySelector('.nav-cat-sheet-body') : null;
-                if (bodyScroll) bodyScroll.scrollTop = 0;
-
-                activeNavSheetKey = catKey;
-                navOverlay.classList.add('is-open');
-                navOverlay.setAttribute('aria-hidden', 'false');
-                document.body.style.overflow = 'hidden';
-                syncMbnSheetState(catKey);
-            };
-
-            // Trigger dari Mobile Bottom Navigation Bar maupun 5 Ikon Kategori di Beranda
-            document.addEventListener('click', function(e) {
-                var trigger = e.target.closest('[data-nav-sheet]');
-                if (!trigger) return;
-                e.preventDefault();
-                var key = trigger.getAttribute('data-nav-sheet');
-                var isFromBottomNav = trigger.classList.contains('mbn-item');
-                window.openNavCategory(key, { toggle: isFromBottomNav });
-            });
-
-            if (navCloseBtn) {
-                navCloseBtn.addEventListener('click', window.closeNavCategory);
-            }
-
-            if (navOverlay) {
-                navOverlay.addEventListener('click', function(e) {
-                    if (e.target === navOverlay) {
-                        window.closeNavCategory();
-                    }
-                });
-            }
-
-            document.addEventListener('keydown', function(e) {
-                if (e.key === 'Escape' && navOverlay && navOverlay.classList.contains('is-open')) {
-                    window.closeNavCategory();
                 }
             });
         });

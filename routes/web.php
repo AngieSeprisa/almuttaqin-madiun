@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AnalisisKetertibanController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BerandaController;
+use App\Http\Controllers\MenuCategoryController;
 use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\DataWargaController;
 use App\Http\Controllers\EkskulJurnalController;
@@ -80,9 +81,12 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 */
 Route::middleware('auth')->group(function () {
 
-    // Beranda & Switch Ruang Kerja (Lembaga)
+    // Beranda, Halaman Kategori Menu Mobile & Switch Ruang Kerja (Lembaga)
     Route::get('/', [BerandaController::class, 'index'])->name('beranda');
     Route::get('/beranda', [BerandaController::class, 'index']);
+    Route::get('/menu/{kategori}', [MenuCategoryController::class, 'show'])
+        ->whereIn('kategori', ['utama', 'sekolah', 'pondok', 'presensi', 'pengaturan', 'lainnya'])
+        ->name('menu.category');
     Route::get('/switch-lembaga/{kode}', [AuthController::class, 'switchLembaga'])->name('switch-lembaga');
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');

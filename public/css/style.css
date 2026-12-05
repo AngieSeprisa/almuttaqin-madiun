@@ -500,6 +500,7 @@ html.dark-mode .sidebar-nav::-webkit-scrollbar-thumb:hover {
   outline: none;
   background: transparent;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
   font-family: inherit;
 }
@@ -10029,10 +10030,10 @@ html.dark-mode .fi-select-group-label {
 }
 
 /* ----------------------------------------------------------------------------
-   1. BLOK 5 IKON KATEGORI DI HALAMAN BERANDA (Desktop & Mobile)
+   1. BLOK 5 IKON KATEGORI DI HALAMAN BERANDA (Khusus Mobile — Desktop pakai Sidebar Kiri)
    ---------------------------------------------------------------------------- */
 .beranda-menu-section {
-  display: flex;
+  display: none;
   flex-direction: column;
   gap: 12px;
 }
@@ -10110,6 +10111,7 @@ html.dark-mode .fi-select-group-label {
   border-radius: 16px;
   box-shadow: var(--card-shadow);
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
   font-family: inherit;
   color: inherit;
@@ -10248,362 +10250,490 @@ html.dark-mode .beranda-cat-count-chip {
 }
 
 /* ----------------------------------------------------------------------------
-   2. SHARED CATEGORY MODAL (Desktop) / BOTTOM SHEET (Mobile)
+   2. HALAMAN KATEGORI MENU MOBILE (/menu/{kategori}) — Gaya Grid Ikon 4 Kolom Pastel
    ---------------------------------------------------------------------------- */
-.nav-cat-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1040;
-  background: rgba(15, 23, 42, 0.48);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.2s ease, visibility 0.2s ease;
-}
-
-.nav-cat-overlay.is-open {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-}
-
-.nav-cat-sheet {
-  --nav-cat-accent: #2563EB;
-  --nav-cat-soft: rgba(37, 99, 235, 0.12);
-  width: min(680px, 100%);
-  max-height: 82vh;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-light);
-  border-radius: 22px;
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
-  display: flex;
-  flex-direction: column;
+.mcat-page {
+  max-width: 860px;
+  margin: 0 auto;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 18px;
+  box-shadow: var(--card-shadow);
   overflow: hidden;
-  transform: translateY(10px) scale(0.97);
-  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.nav-cat-overlay.is-open .nav-cat-sheet {
-  transform: translateY(0) scale(1);
-}
-
-.nav-cat-handle {
-  display: none;
-}
-
-.nav-cat-sheet-header {
+.mcat-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 18px 22px 16px 22px;
+  gap: 10px;
+  height: 58px;
+  padding: 0 14px;
+  background: var(--card-bg);
   border-bottom: 1px solid var(--border-subtle);
-  flex-shrink: 0;
 }
 
-.nav-cat-sheet-head-left {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  min-width: 0;
-}
-
-.nav-cat-sheet-icon {
-  width: 42px;
-  height: 42px;
+.mcat-back-btn {
+  width: 40px;
+  height: 40px;
   border-radius: 12px;
-  background: var(--nav-cat-soft);
-  color: var(--nav-cat-accent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  color: var(--text-primary);
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mcat-back-btn:hover {
+  background: var(--nav-hover-bg);
+}
+
+.mcat-back-btn:active {
+  transform: scale(0.92);
+}
+
+.mcat-back-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.mcat-topbar-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: center;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mcat-topbar-spacer {
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
 }
 
-.nav-cat-sheet-icon svg {
-  width: 21px;
-  height: 21px;
+.mcat-search-area {
+  padding: 14px 18px 8px 18px;
+  background: var(--card-bg);
 }
 
-.nav-cat-sheet-titles {
+.mcat-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: #F3F4F6;
+  border: 1.5px solid transparent;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.mcat-search-box:focus-within {
+  background: var(--bg-surface);
+  border-color: #3B82F6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.mcat-search-icon {
+  width: 19px;
+  height: 19px;
+  color: #1F2937;
+  flex-shrink: 0;
+  margin-right: 10px;
+}
+
+.mcat-search-input {
+  flex: 1 1 auto;
   min-width: 0;
-}
-
-.nav-cat-sheet-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0;
-  line-height: 1.25;
-}
-
-.nav-cat-sheet-subtitle {
-  font-size: 12.5px;
-  color: var(--text-muted);
-  margin: 2px 0 0 0;
-  line-height: 1.3;
-}
-
-.nav-cat-close-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  border: 1px solid var(--border-light);
+  height: 100%;
+  border: none;
+  outline: none;
   background: transparent;
-  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.mcat-search-input::placeholder {
+  color: #9CA3AF;
+  font-weight: 400;
+}
+
+.mcat-search-clear {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: none;
+  background: #D1D5DB;
+  color: #374151;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  margin-left: 6px;
+  padding: 0;
+  transition: background-color 0.15s ease;
 }
 
-.nav-cat-close-btn:hover {
-  background: var(--nav-hover-bg);
-  color: var(--text-primary);
+.mcat-search-clear:hover {
+  background: #9CA3AF;
+  color: #FFFFFF;
 }
 
-.nav-cat-close-btn svg {
-  width: 17px;
-  height: 17px;
-}
-
-.nav-cat-sheet-body {
-  padding: 18px 22px 22px 22px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-
-.nav-cat-section-divider {
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--text-muted);
-  margin: 16px 0 10px 0;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.nav-cat-section-divider:first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: none;
-}
-
-.nav-cat-group-block {
-  margin-bottom: 18px;
-}
-
-.nav-cat-group-block:last-child {
-  margin-bottom: 0;
-}
-
-.nav-cat-group-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--text-secondary);
-  margin-bottom: 9px;
-}
-
-.nav-cat-group-icon {
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  background: var(--nav-cat-soft);
-  color: var(--nav-cat-accent);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.nav-cat-group-icon svg {
+.mcat-search-clear svg {
   width: 13px;
   height: 13px;
 }
 
-.nav-cat-items-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+.mcat-section {
+  padding: 18px 20px 22px 20px;
+  background: var(--card-bg);
 }
 
-.nav-cat-item-tile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 10px 13px;
-  border-radius: 12px;
-  background: var(--bg-page);
-  border: 1px solid transparent;
+.mcat-section.has-divider {
+  border-top: 6px solid #F3F4F6;
+}
+
+.mcat-section-title {
+  margin: 0 0 18px 0;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--text-primary);
-  text-decoration: none;
-  font-size: 13.5px;
-  font-weight: 600;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-}
-
-.nav-cat-item-tile:hover {
-  background: var(--nav-hover-bg);
-  border-color: color-mix(in srgb, var(--nav-cat-accent) 35%, var(--border-light));
-  transform: translateY(-1px);
-}
-
-.nav-cat-item-tile.is-active {
-  background: var(--nav-cat-soft);
-  border-color: color-mix(in srgb, var(--nav-cat-accent) 45%, transparent);
-  color: var(--nav-cat-accent);
-}
-
-.nav-cat-item-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--nav-cat-accent);
-  opacity: 0.72;
-  flex-shrink: 0;
-}
-
-.nav-cat-item-tile.is-active .nav-cat-item-dot {
-  opacity: 1;
-}
-
-.nav-cat-item-label {
-  flex: 1 1 auto;
-  min-width: 0;
+  letter-spacing: -0.015em;
   line-height: 1.3;
 }
 
-.nav-cat-item-badge {
-  background: #EF4444;
-  color: #FFFFFF;
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  line-height: 1.2;
-  flex-shrink: 0;
+.mcat-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 20px 12px;
 }
 
-.nav-cat-item-chevron {
-  width: 15px;
-  height: 15px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-  opacity: 0.7;
-  transition: transform 0.15s ease, opacity 0.15s ease;
-}
-
-.nav-cat-item-tile:hover .nav-cat-item-chevron {
-  transform: translateX(2px);
-  opacity: 1;
-}
-
-html.dark-mode .nav-cat-overlay {
-  background: rgba(2, 6, 23, 0.68);
-}
-
-html.dark-mode .nav-cat-item-tile {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.06);
-}
-
-html.dark-mode .nav-cat-item-tile:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-/* Pemilih Ruang Lembaga di Sheet "Lainnya" (Mobile Multi-Lembaga) */
-.mnav-room-switcher {
-  background: var(--bg-page);
-  border: 1px solid var(--border-light);
-  border-radius: 14px;
-  padding: 12px;
-  margin-bottom: 14px;
-}
-
-.mnav-room-heading {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-  margin-bottom: 9px;
-}
-
-.mnav-room-chips {
+.mcat-icon-tile {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--text-primary);
+  text-align: center;
+  padding: 4px 2px;
+  border-radius: 12px;
+  transition: transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.mnav-room-chip {
+.mcat-icon-tile:hover .mcat-icon-circle {
+  transform: translateY(-2px) scale(1.04);
+}
+
+.mcat-icon-tile:active {
+  transform: scale(0.95);
+}
+
+.mcat-icon-circle {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease;
+}
+
+.mcat-icon-circle svg {
+  width: 24px;
+  height: 24px;
+}
+
+.mcat-icon-tile.is-active .mcat-icon-circle {
+  box-shadow: 0 0 0 2.5px var(--card-bg), 0 0 0 4.5px currentColor;
+}
+
+/* 10 Palet Warna Pastel Lingkaran Ikon (Light Mode) */
+.mcat-tone-pink {
+  background: #FCE7F3;
+  color: #DB2777;
+}
+.mcat-tone-teal {
+  background: #CCFBF1;
+  color: #0D9488;
+}
+.mcat-tone-blue {
+  background: #DBEAFE;
+  color: #2563EB;
+}
+.mcat-tone-amber {
+  background: #FEF3C7;
+  color: #D97706;
+}
+.mcat-tone-violet {
+  background: #EDE9FE;
+  color: #7C3AED;
+}
+.mcat-tone-emerald {
+  background: #D1FAE5;
+  color: #059669;
+}
+.mcat-tone-rose {
+  background: #FFE4E6;
+  color: #E11D48;
+}
+.mcat-tone-indigo {
+  background: #E0E7FF;
+  color: #4F46E5;
+}
+.mcat-tone-cyan {
+  background: #CFFAFE;
+  color: #0891B2;
+}
+.mcat-tone-orange {
+  background: #FFEDD5;
+  color: #EA580C;
+}
+
+.mcat-icon-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #EF4444;
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--card-bg);
+  line-height: 1;
+}
+
+.mcat-icon-label {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text-primary);
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.mcat-icon-cat-tag {
+  display: inline-block;
+  margin-top: -3px;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #64748B;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Pemilih Ruang Lembaga (Halaman Pengaturan — Akun Multi-Lembaga) */
+.mcat-room-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mcat-room-chip {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: var(--bg-surface);
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--bg-page);
   border: 1px solid var(--border-light);
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.mnav-room-chip.is-active {
+.mcat-room-chip:hover {
+  border-color: rgba(37, 99, 235, 0.35);
+}
+
+.mcat-room-chip.is-active {
   background: var(--electric-blue-light);
-  border-color: rgba(0, 82, 255, 0.35);
+  border-color: rgba(37, 99, 235, 0.4);
   color: var(--electric-blue);
   font-weight: 700;
 }
 
-.mnav-room-chip svg {
-  width: 15px;
-  height: 15px;
+.mcat-room-chip svg {
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
 }
 
-html.dark-mode .mnav-room-switcher {
+/* Empty State Pencarian */
+.mcat-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 24px 56px 24px;
+  gap: 10px;
+}
+
+.mcat-empty-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #F3F4F6;
+  color: #9CA3AF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.mcat-empty-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.mcat-empty-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.mcat-empty-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  max-width: 280px;
+  line-height: 1.45;
+}
+
+/* Dark Mode Halaman Kategori */
+html.dark-mode .mcat-search-box {
+  background: #1B2535;
+}
+
+html.dark-mode .mcat-search-box:focus-within {
+  background: #131B29;
+  border-color: #60A5FA;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.16);
+}
+
+html.dark-mode .mcat-search-icon {
+  color: #CBD5E1;
+}
+
+html.dark-mode .mcat-search-input::placeholder {
+  color: #64748B;
+}
+
+html.dark-mode .mcat-search-clear {
+  background: #334155;
+  color: #E2E8F0;
+}
+
+html.dark-mode .mcat-section.has-divider {
+  border-top-color: #0B1120;
+}
+
+html.dark-mode .mcat-tone-pink {
+  background: rgba(236, 72, 153, 0.18);
+  color: #F472B6;
+}
+html.dark-mode .mcat-tone-teal {
+  background: rgba(20, 184, 166, 0.18);
+  color: #2DD4BF;
+}
+html.dark-mode .mcat-tone-blue {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60A5FA;
+}
+html.dark-mode .mcat-tone-amber {
+  background: rgba(245, 158, 11, 0.18);
+  color: #FBBF24;
+}
+html.dark-mode .mcat-tone-violet {
+  background: rgba(139, 92, 246, 0.2);
+  color: #A78BFA;
+}
+html.dark-mode .mcat-tone-emerald {
+  background: rgba(16, 185, 129, 0.18);
+  color: #34D399;
+}
+html.dark-mode .mcat-tone-rose {
+  background: rgba(244, 63, 94, 0.18);
+  color: #FB7185;
+}
+html.dark-mode .mcat-tone-indigo {
+  background: rgba(99, 102, 241, 0.2);
+  color: #818CF8;
+}
+html.dark-mode .mcat-tone-cyan {
+  background: rgba(6, 182, 212, 0.18);
+  color: #22D3EE;
+}
+html.dark-mode .mcat-tone-orange {
+  background: rgba(249, 115, 22, 0.18);
+  color: #FB923C;
+}
+
+html.dark-mode .mcat-icon-cat-tag {
+  background: rgba(255, 255, 255, 0.08);
+  color: #94A3B8;
+}
+
+html.dark-mode .mcat-room-chip {
   background: rgba(255, 255, 255, 0.03);
 }
 
-html.dark-mode .mnav-room-chip.is-active {
+html.dark-mode .mcat-room-chip.is-active {
   background: rgba(59, 130, 246, 0.16);
   border-color: rgba(96, 165, 250, 0.4);
   color: #60A5FA;
 }
 
+html.dark-mode .mcat-empty-icon {
+  background: #1B2535;
+  color: #64748B;
+}
+
 /* ----------------------------------------------------------------------------
-   3. MOBILE BOTTOM NAVIGATION BAR (Opsi A — Tersembunyi di Desktop)
+   3. MOBILE BOTTOM NAVIGATION BAR (Tersembunyi di Desktop)
    ---------------------------------------------------------------------------- */
 .mobile-bottom-nav {
   display: none;
 }
 
-/* Tablet / Desktop agak sempit: 5 kartu jadi 3 kolom agar nyaman dibaca */
-@media (max-width: 1180px) and (min-width: 769px) {
-  .beranda-cat-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 /* ----------------------------------------------------------------------------
-   4. RESPONSIVE MOBILE (<= 768px) — OPSI A: BOTTOM NAVIGATION ONLY
+   4. RESPONSIVE MOBILE (<= 768px) — BOTTOM NAVIGATION & HALAMAN KATEGORI
    ---------------------------------------------------------------------------- */
 @media (max-width: 768px) {
   /* Hilangkan sidebar drawer & tombol hamburger di mobile */
@@ -10635,8 +10765,76 @@ html.dark-mode .mnav-room-chip.is-active {
     padding: 14px 14px calc(108px + env(safe-area-inset-bottom, 0px)) 14px !important;
   }
 
-  /* 5 Ikon Kategori di Beranda bergaya Flutter App Launcher */
+  /* Halaman Kategori Mobile (/menu/{kategori}): full-bleed bersih seperti aplikasi native */
+  body.is-mobile-menu-page .app-header {
+    display: none !important;
+  }
+
+  body.is-mobile-menu-page .app-content {
+    padding: 0 0 calc(108px + env(safe-area-inset-bottom, 0px)) 0 !important;
+    background: var(--bg-surface);
+    min-height: 100vh;
+  }
+
+  body.is-mobile-menu-page .mcat-page {
+    max-width: 100%;
+    margin: 0;
+    background: var(--bg-surface);
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  body.is-mobile-menu-page .mcat-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: 56px;
+    padding: 0 10px;
+    background: var(--bg-surface);
+    border-bottom: none;
+  }
+
+  body.is-mobile-menu-page .mcat-search-area {
+    padding: 4px 16px 10px 16px;
+    background: var(--bg-surface);
+  }
+
+  body.is-mobile-menu-page .mcat-section {
+    padding: 18px 16px 22px 16px;
+    background: var(--bg-surface);
+  }
+
+  body.is-mobile-menu-page .mcat-icon-circle {
+    width: 54px;
+    height: 54px;
+  }
+
+  body.is-mobile-menu-page .mcat-icon-tile:hover .mcat-icon-circle {
+    transform: none;
+  }
+
+  body.is-mobile-menu-page .mcat-icon-tile.is-active .mcat-icon-circle {
+    box-shadow: 0 0 0 2.5px var(--bg-surface), 0 0 0 4.5px currentColor;
+  }
+
+  body.is-mobile-menu-page .mcat-icon-badge {
+    border-color: var(--bg-surface);
+  }
+
+  .mcat-icon-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px 8px;
+  }
+
+  .mcat-icon-label {
+    font-size: 11.5px;
+  }
+
+  /* 5 Ikon Kategori di Beranda (Hanya Tampil di Mobile) */
   .beranda-menu-section {
+    display: flex;
     gap: 10px;
   }
 
@@ -10979,83 +11177,6 @@ html.dark-mode .mnav-room-chip.is-active {
     border: 1.5px solid var(--mbn-surface, #FFFFFF);
   }
 
-  /* Category Sheet menjadi Flutter Bottom Sheet di Mobile */
-  .nav-cat-overlay {
-    align-items: flex-end;
-    padding: 0;
-  }
-
-  .nav-cat-sheet {
-    width: 100%;
-    max-width: 100%;
-    max-height: 82vh;
-    border-radius: 24px 24px 0 0;
-    border: none;
-    border-top: 1px solid var(--border-light);
-    transform: translateY(100%);
-  }
-
-  .nav-cat-overlay.is-open .nav-cat-sheet {
-    transform: translateY(0);
-  }
-
-  .nav-cat-handle {
-    display: flex;
-    justify-content: center;
-    padding: 10px 0 2px 0;
-    flex-shrink: 0;
-  }
-
-  .nav-cat-handle span {
-    width: 40px;
-    height: 4px;
-    border-radius: 999px;
-    background: #CBD5E1;
-  }
-
-  html.dark-mode .nav-cat-handle span {
-    background: #475569;
-  }
-
-  .nav-cat-sheet-header {
-    padding: 10px 18px 14px 18px;
-  }
-
-  .nav-cat-sheet-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 11px;
-  }
-
-  .nav-cat-sheet-title {
-    font-size: 15.5px;
-  }
-
-  .nav-cat-sheet-body {
-    padding: 14px 16px calc(22px + env(safe-area-inset-bottom, 0px)) 16px;
-  }
-
-  /* 1 Kolom List Tile yang lega & tanpa teks terpotong di layar HP */
-  .nav-cat-items-grid {
-    grid-template-columns: 1fr;
-    gap: 7px;
-  }
-
-  .nav-cat-item-tile {
-    min-height: 46px;
-    padding: 10px 14px;
-    border-radius: 13px;
-    font-size: 13.5px;
-  }
-
-  .nav-cat-item-tile:hover {
-    transform: none;
-  }
-
-  .nav-cat-item-tile:active {
-    transform: scale(0.985);
-  }
-
   /* Posisikan seluruh sticky action bar mobile di atas puncak Floating Notched Dock (98px + gap) */
   .fl-dw-bottom-bar,
   .ps-mobile-bottom-bar,
@@ -11129,12 +11250,27 @@ html.dark-mode .mnav-room-chip.is-active {
   .mbn-label {
     font-size: 9.8px;
   }
+
+  body.is-mobile-menu-page .mcat-icon-circle {
+    width: 48px;
+    height: 48px;
+  }
+
+  body.is-mobile-menu-page .mcat-icon-circle svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .mcat-icon-label {
+    font-size: 10.8px;
+  }
 }
 
-/* Pastikan navigasi mobile & modal kategori tidak pernah ikut tercetak */
+/* Pastikan navigasi mobile tidak pernah ikut tercetak */
 @media print {
   .mobile-bottom-nav,
-  .nav-cat-overlay {
+  .mcat-topbar,
+  .mcat-search-area {
     display: none !important;
   }
 }

@@ -9,7 +9,7 @@ class NavigationMenu
 {
     /**
      * Request-scoped cache agar build() tidak dijalankan berulang
-     * saat dipanggil di Beranda maupun Layout pada request yang sama.
+     * saat dipanggil di Beranda, halaman kategori, maupun Layout pada request yang sama.
      *
      * @var array<string, array<string, mixed>>
      */
@@ -18,13 +18,7 @@ class NavigationMenu
     /**
      * Bangun struktur lengkap navigasi 5 kategori berdasarkan hak akses pengguna aktif.
      *
-     * @return array{
-     *     categories: array<int, array<string, mixed>>,
-     *     categories_by_key: array<string, array<string, mixed>>,
-     *     launcher_categories: array<int, array<string, mixed>>,
-     *     mobile_tabs: array<int, array<string, mixed>>,
-     *     pending_guru_count: int
-     * }
+     * @return array<string, mixed>
      */
     public static function forCurrentRequest(?User $authUser): array
     {
@@ -36,7 +30,6 @@ class NavigationMenu
             return self::$cache[$cacheKey];
         }
 
-        // Batasi ukuran cache agar ramah memori pada suite test panjang
         if (count(self::$cache) > 8) {
             self::$cache = [];
         }
@@ -63,14 +56,24 @@ class NavigationMenu
         }
         $pendingGuruCount = $pendingGuruQuery->count();
 
+        // Deteksi bila sedang berada di halaman kategori mobile (/menu/{kategori})
+        $currentMenuPage = request()->routeIs('menu.category')
+            ? strtolower((string) request()->route('kategori'))
+            : null;
+        if ($currentMenuPage === 'lainnya') {
+            $currentMenuPage = 'pengaturan';
+        }
+
         // ============================================================
         // 1. KATEGORI: UTAMA & KESISWAAN
         // ============================================================
         $utamaDirect = [
             [
                 'label' => 'Beranda',
+                'short_label' => 'Beranda',
                 'url' => route('beranda'),
                 'icon' => 'beranda',
+                'tone' => 'blue',
                 'is_active' => request()->routeIs('beranda'),
             ],
         ];
@@ -87,12 +90,18 @@ class NavigationMenu
                 'items' => [
                     [
                         'label' => 'Link Penerimaan',
+                        'short_label' => 'Link SPMB',
                         'url' => route('penerimaan.index'),
+                        'icon' => 'item_link',
+                        'tone' => 'cyan',
                         'is_active' => request()->routeIs('penerimaan.*'),
                     ],
                     [
                         'label' => 'Data Pendaftar',
+                        'short_label' => 'Data Pendaftar',
                         'url' => route('pendaftaran.index'),
+                        'icon' => 'item_pendaftar',
+                        'tone' => 'blue',
                         'is_active' => request()->routeIs('pendaftaran.*'),
                     ],
                 ],
@@ -103,28 +112,40 @@ class NavigationMenu
         if ($can('siswa')) {
             $dataWargaItems[] = [
                 'label' => 'Siswa',
+                'short_label' => 'Siswa',
                 'url' => route('siswa'),
+                'icon' => 'item_siswa',
+                'tone' => 'indigo',
                 'is_active' => request()->routeIs('siswa*'),
             ];
         }
         if ($can('guru_warga')) {
             $dataWargaItems[] = [
                 'label' => 'Guru',
+                'short_label' => 'Guru',
                 'url' => route('data-warga.guru'),
+                'icon' => 'item_guru',
+                'tone' => 'emerald',
                 'is_active' => request()->routeIs('data-warga.guru*'),
             ];
         }
         if ($can('lulus_warga')) {
             $dataWargaItems[] = [
                 'label' => 'Lulus',
+                'short_label' => 'Alumni / Lulus',
                 'url' => route('data-warga.lulus'),
+                'icon' => 'item_lulus',
+                'tone' => 'amber',
                 'is_active' => request()->routeIs('data-warga.lulus*'),
             ];
         }
         if ($can('mutasi_warga')) {
             $dataWargaItems[] = [
                 'label' => 'Mutasi',
+                'short_label' => 'Mutasi',
                 'url' => route('data-warga.mutasi'),
+                'icon' => 'item_mutasi',
+                'tone' => 'rose',
                 'is_active' => request()->routeIs('data-warga.mutasi*'),
             ];
         }
@@ -148,35 +169,50 @@ class NavigationMenu
         if ($can('sekolah_jurnal')) {
             $sekolahItems[] = [
                 'label' => 'Jurnal',
+                'short_label' => 'Jurnal Kelas',
                 'url' => route('sekolah.jurnal'),
+                'icon' => 'item_jurnal',
+                'tone' => 'pink',
                 'is_active' => request()->routeIs('sekolah.jurnal*'),
             ];
         }
         if ($can('sekolah_rekap_jurnal')) {
             $sekolahItems[] = [
                 'label' => 'Rekap Jurnal',
+                'short_label' => 'Rekap Jurnal',
                 'url' => route('sekolah.rekap-jurnal'),
+                'icon' => 'item_rekap_jurnal',
+                'tone' => 'teal',
                 'is_active' => request()->routeIs('sekolah.rekap-jurnal*'),
             ];
         }
         if ($can('ekskul')) {
             $sekolahItems[] = [
                 'label' => 'Ekstrakurikuler',
+                'short_label' => 'Ekskul',
                 'url' => route('sekolah.ekskul.index'),
+                'icon' => 'item_ekskul',
+                'tone' => 'amber',
                 'is_active' => request()->routeIs('sekolah.ekskul.*'),
             ];
         }
         if ($can('jadwal_pelajaran')) {
             $sekolahItems[] = [
                 'label' => 'Jadwal Pelajaran',
+                'short_label' => 'Jadwal Mapel',
                 'url' => route('jadwal-pelajaran.index'),
+                'icon' => 'item_jadwal',
+                'tone' => 'blue',
                 'is_active' => request()->routeIs('jadwal-pelajaran.index') || request()->routeIs('jadwal-pelajaran.cetak'),
             ];
         }
         if ($can('jadwal_saya')) {
             $sekolahItems[] = [
                 'label' => 'Jadwal Mengajar Saya',
+                'short_label' => 'Jadwal Saya',
                 'url' => route('jadwal-pelajaran.saya'),
+                'icon' => 'item_jadwal_saya',
+                'tone' => 'violet',
                 'is_active' => request()->routeIs('jadwal-pelajaran.saya*'),
             ];
         }
@@ -198,7 +234,10 @@ class NavigationMenu
         if ($can('ujian_soal')) {
             $ujianItems[] = [
                 'label' => 'Soal Ujian',
+                'short_label' => 'Soal Ujian',
                 'url' => route('ujian.soal'),
+                'icon' => 'item_soal',
+                'tone' => 'indigo',
                 'is_active' => request()->routeIs('ujian.soal*')
                     || request()->routeIs('ujian.index*')
                     || request()->routeIs('ujian.create*')
@@ -211,21 +250,30 @@ class NavigationMenu
         if ($can('ujian_ljk')) {
             $ujianItems[] = [
                 'label' => 'LJK',
+                'short_label' => 'LJK',
                 'url' => route('ujian.ljk'),
+                'icon' => 'item_ljk',
+                'tone' => 'cyan',
                 'is_active' => request()->routeIs('ujian.ljk*'),
             ];
         }
         if ($can('ujian_sesi')) {
             $ujianItems[] = [
                 'label' => 'Sesi Ujian',
+                'short_label' => 'Sesi Ujian',
                 'url' => route('ujian.sesi'),
+                'icon' => 'item_sesi_ujian',
+                'tone' => 'amber',
                 'is_active' => request()->routeIs('ujian.sesi*') || request()->routeIs('ujian.proyektor*'),
             ];
         }
         if ($can('ujian_berita_acara')) {
             $ujianItems[] = [
                 'label' => 'Daftar Hadir & Berita Acara',
+                'short_label' => 'Berita Acara',
                 'url' => route('ujian.berita-acara'),
+                'icon' => 'item_berita_acara',
+                'tone' => 'pink',
                 'is_active' => request()->routeIs('ujian.berita-acara*')
                     || request()->routeIs('ujian.daftar-hadir*')
                     || request()->routeIs('ujian.cetak-daftar-hadir*')
@@ -235,14 +283,20 @@ class NavigationMenu
         if ($can('ujian_koreksi')) {
             $ujianItems[] = [
                 'label' => 'Koreksi Ujian',
+                'short_label' => 'Koreksi LJK',
                 'url' => route('ujian.koreksi'),
+                'icon' => 'item_koreksi',
+                'tone' => 'emerald',
                 'is_active' => request()->routeIs('ujian.koreksi*') || request()->routeIs('ujian.upload-scan*'),
             ];
         }
         if ($can('ujian_nilai')) {
             $ujianItems[] = [
                 'label' => 'Nilai Ujian',
+                'short_label' => 'Nilai Ujian',
                 'url' => route('ujian.nilai'),
+                'icon' => 'item_nilai',
+                'tone' => 'violet',
                 'is_active' => request()->routeIs('ujian.nilai*') || request()->routeIs('ujian.hasil*'),
             ];
         }
@@ -261,14 +315,20 @@ class NavigationMenu
         if ($can('daftar_buku')) {
             $perpusItems[] = [
                 'label' => 'Daftar Buku',
+                'short_label' => 'Daftar Buku',
                 'url' => route('perpustakaan.buku.index'),
+                'icon' => 'item_buku',
+                'tone' => 'teal',
                 'is_active' => request()->routeIs('perpustakaan.buku.*'),
             ];
         }
         if ($can('pinjam_buku')) {
             $perpusItems[] = [
                 'label' => 'Pinjam Buku',
+                'short_label' => 'Pinjam Buku',
                 'url' => route('perpustakaan.pinjam.index'),
+                'icon' => 'item_pinjam',
+                'tone' => 'orange',
                 'is_active' => request()->routeIs('perpustakaan.pinjam.*'),
             ];
         }
@@ -292,28 +352,40 @@ class NavigationMenu
         if ($can('materi_pondok')) {
             $pondokItems[] = [
                 'label' => 'Daftar Materi',
+                'short_label' => 'Daftar Materi',
                 'url' => route('pondok.materi.index'),
+                'icon' => 'item_materi',
+                'tone' => 'teal',
                 'is_active' => request()->routeIs('pondok.materi.*'),
             ];
         }
         if ($can('target_pengajian')) {
             $pondokItems[] = [
                 'label' => 'Target Pengajian',
+                'short_label' => 'Target Ngaji',
                 'url' => route('pondok.target.index'),
+                'icon' => 'item_target',
+                'tone' => 'amber',
                 'is_active' => request()->routeIs('pondok.target.*'),
             ];
         }
         if ($can('jurnal_mengaji')) {
             $pondokItems[] = [
                 'label' => 'Jurnal Mengaji',
+                'short_label' => 'Jurnal Mengaji',
                 'url' => route('pondok.jurnal.index'),
+                'icon' => 'item_jurnal_ngaji',
+                'tone' => 'emerald',
                 'is_active' => request()->routeIs('pondok.jurnal.*'),
             ];
         }
         if ($can('capaian_materi')) {
             $pondokItems[] = [
                 'label' => 'Capaian Materi',
+                'short_label' => 'Capaian Materi',
                 'url' => route('pondok.capaian.index'),
+                'icon' => 'item_capaian',
+                'tone' => 'blue',
                 'is_active' => request()->routeIs('pondok.capaian.*'),
             ];
         }
@@ -336,21 +408,30 @@ class NavigationMenu
         if ($can('perizinan_sambang')) {
             $perizinanItems[] = [
                 'label' => 'Sambang',
+                'short_label' => 'Izin Sambang',
                 'url' => route('perizinan.sambang'),
+                'icon' => 'item_sambang',
+                'tone' => 'indigo',
                 'is_active' => request()->routeIs('perizinan.sambang*'),
             ];
         }
         if ($can('perizinan_sakit')) {
             $perizinanItems[] = [
                 'label' => 'Sakit',
+                'short_label' => 'Izin Sakit',
                 'url' => route('perizinan.sakit'),
+                'icon' => 'item_sakit',
+                'tone' => 'cyan',
                 'is_active' => request()->routeIs('perizinan.sakit*'),
             ];
         }
         if ($can('perizinan_haid')) {
             $perizinanItems[] = [
                 'label' => 'Haid',
+                'short_label' => 'Udzur Haid',
                 'url' => route('perizinan.haid'),
+                'icon' => 'item_haid',
+                'tone' => 'pink',
                 'is_active' => request()->routeIs('perizinan.haid*'),
                 'dot_color' => '#ec4899',
             ];
@@ -370,14 +451,20 @@ class NavigationMenu
         if ($can('pelanggaran_input', 'view') || $can('pelanggaran_input', 'create')) {
             $pelanggaranItems[] = [
                 'label' => 'Input Pelanggaran',
+                'short_label' => 'Input Pelanggaran',
                 'url' => route('pelanggaran.input'),
+                'icon' => 'item_pelanggaran_input',
+                'tone' => 'rose',
                 'is_active' => request()->routeIs('pelanggaran.input'),
             ];
         }
         if ($can('pelanggaran_rekap')) {
             $pelanggaranItems[] = [
                 'label' => 'Rekap Pelanggaran',
+                'short_label' => 'Rekap Pelanggaran',
                 'url' => route('pelanggaran.rekap'),
+                'icon' => 'item_pelanggaran_rekap',
+                'tone' => 'orange',
                 'is_active' => request()->routeIs('pelanggaran.rekap'),
             ];
         }
@@ -401,21 +488,30 @@ class NavigationMenu
         if ($can('nfc')) {
             $rfidItems[] = [
                 'label' => 'Input NFC',
+                'short_label' => 'Input NFC',
                 'url' => route('nfc.index'),
+                'icon' => 'item_nfc',
+                'tone' => 'pink',
                 'is_active' => request()->routeIs('nfc.*'),
             ];
         }
         if ($can('monitor_rfid')) {
             $rfidItems[] = [
                 'label' => 'Monitor Live RFID',
+                'short_label' => 'Monitor RFID',
                 'url' => route('dashboard-presensi'),
+                'icon' => 'item_monitor_rfid',
+                'tone' => 'teal',
                 'is_active' => request()->routeIs('dashboard-presensi*'),
             ];
         }
         if ($can('pengaturan_sesi')) {
             $rfidItems[] = [
                 'label' => 'Sesi Presensi RFID',
+                'short_label' => 'Sesi RFID',
                 'url' => route('pengaturan.sesi'),
+                'icon' => 'item_sesi_rfid',
+                'tone' => 'amber',
                 'is_active' => request()->routeIs('pengaturan.sesi*'),
             ];
         }
@@ -436,28 +532,40 @@ class NavigationMenu
         if ($can('rekap_sholat')) {
             $rekapItems[] = [
                 'label' => 'Sholat',
+                'short_label' => 'Rekap Sholat',
                 'url' => route('rekap.sholat.index'),
+                'icon' => 'item_rekap_sholat',
+                'tone' => 'emerald',
                 'is_active' => request()->routeIs('rekap.sholat.*'),
             ];
         }
         if ($can('rekap_pengajian')) {
             $rekapItems[] = [
                 'label' => 'Pengajian',
+                'short_label' => 'Rekap Ngaji',
                 'url' => route('rekap.pengajian.index'),
+                'icon' => 'item_rekap_ngaji',
+                'tone' => 'cyan',
                 'is_active' => request()->routeIs('rekap.pengajian.*') || request()->routeIs('pondok.rekap-absensi*'),
             ];
         }
         if ($can('rekap_sekolah')) {
             $rekapItems[] = [
                 'label' => 'Sekolah',
+                'short_label' => 'Rekap Sekolah',
                 'url' => route('rekap-absensi.sekolah'),
+                'icon' => 'item_rekap_sekolah',
+                'tone' => 'blue',
                 'is_active' => request()->routeIs('rekap-absensi.sekolah*') || request()->routeIs('sekolah.rekap-absensi*'),
             ];
         }
         if ($can('rekap_guru')) {
             $rekapItems[] = [
                 'label' => 'Guru',
+                'short_label' => 'Rekap Guru',
                 'url' => route('rekap-absensi.guru'),
+                'icon' => 'item_rekap_guru',
+                'tone' => 'indigo',
                 'is_active' => request()->routeIs('rekap-absensi.guru*'),
                 'title' => 'Rekap Absensi Guru',
             ];
@@ -465,7 +573,10 @@ class NavigationMenu
         if ($can('rekap_ekskul')) {
             $rekapItems[] = [
                 'label' => 'Ekstrakurikuler',
+                'short_label' => 'Rekap Ekskul',
                 'url' => route('rekap-absensi.ekskul'),
+                'icon' => 'item_ekskul',
+                'tone' => 'orange',
                 'is_active' => request()->routeIs('rekap-absensi.ekskul*'),
             ];
         }
@@ -489,7 +600,10 @@ class NavigationMenu
         if ($can('analisis_ketertiban')) {
             $analisisItems[] = [
                 'label' => 'Ketertiban Siswa',
+                'short_label' => 'Ketertiban',
                 'url' => route('analisis.ketertiban.index'),
+                'icon' => 'item_ketertiban',
+                'tone' => 'violet',
                 'is_active' => request()->routeIs('analisis.ketertiban.*'),
             ];
         }
@@ -513,7 +627,10 @@ class NavigationMenu
         if ($can('guru_sekolah')) {
             $pengaturanSekolahItems[] = [
                 'label' => 'Guru Sekolah',
+                'short_label' => 'Guru Sekolah',
                 'url' => route('guru-sekolah.index'),
+                'icon' => 'item_guru',
+                'tone' => 'blue',
                 'is_active' => request()->routeIs('guru-sekolah*'),
                 'badge' => $pendingGuruCount > 0 ? $pendingGuruCount : null,
             ];
@@ -521,21 +638,30 @@ class NavigationMenu
         if ($can('plotting_mapel')) {
             $pengaturanSekolahItems[] = [
                 'label' => 'Plotting Mata Pelajaran',
+                'short_label' => 'Plotting Mapel',
                 'url' => route('plotting-mapel.index'),
+                'icon' => 'item_plotting_mapel',
+                'tone' => 'teal',
                 'is_active' => request()->routeIs('plotting-mapel*'),
             ];
         }
         if ($can('plotting_kelas')) {
             $pengaturanSekolahItems[] = [
                 'label' => 'Plotting Kelas',
+                'short_label' => 'Plotting Kelas',
                 'url' => route('plotting-kelas.index'),
+                'icon' => 'item_plotting_kelas',
+                'tone' => 'violet',
                 'is_active' => request()->routeIs('plotting-kelas*'),
             ];
         }
         if ($can('plotting_ekskul')) {
             $pengaturanSekolahItems[] = [
                 'label' => 'Ekstrakurikuler',
+                'short_label' => 'Atur Ekskul',
                 'url' => route('plotting-ekskul.index'),
+                'icon' => 'item_ekskul',
+                'tone' => 'amber',
                 'is_active' => request()->routeIs('plotting-ekskul*'),
             ];
         }
@@ -558,21 +684,30 @@ class NavigationMenu
         if ($can('plotting_kamar')) {
             $pengaturanPondokItems[] = [
                 'label' => 'Plotting Kamar',
+                'short_label' => 'Plotting Kamar',
                 'url' => route('plotting-kamar.index'),
+                'icon' => 'item_kamar',
+                'tone' => 'emerald',
                 'is_active' => request()->routeIs('plotting-kamar*'),
             ];
         }
         if ($can('plotting_pengajian')) {
             $pengaturanPondokItems[] = [
                 'label' => 'Plotting Pengajian',
+                'short_label' => 'Plotting Ngaji',
                 'url' => route('plotting-pengajian.index'),
+                'icon' => 'item_plotting_ngaji',
+                'tone' => 'cyan',
                 'is_active' => request()->routeIs('plotting-pengajian*'),
             ];
         }
         if ($can('guru_pondok')) {
             $pengaturanPondokItems[] = [
                 'label' => 'Plotting Guru Pondok',
+                'short_label' => 'Guru Pondok',
                 'url' => route('guru-pondok.index'),
+                'icon' => 'item_guru_pondok',
+                'tone' => 'pink',
                 'is_active' => request()->routeIs('guru-pondok*'),
             ];
         }
@@ -593,21 +728,30 @@ class NavigationMenu
         if ($can('master_jam')) {
             $masterItems[] = [
                 'label' => 'Jam Pelajaran',
+                'short_label' => 'Jam Pelajaran',
                 'url' => route('master.jam-pelajaran.index'),
+                'icon' => 'item_jam',
+                'tone' => 'orange',
                 'is_active' => request()->routeIs('master.jam-pelajaran.*'),
             ];
         }
         if ($can('master_lembaga')) {
             $masterItems[] = [
                 'label' => 'Lembaga',
+                'short_label' => 'Lembaga',
                 'url' => route('master.lembaga.index'),
+                'icon' => 'item_lembaga',
+                'tone' => 'indigo',
                 'is_active' => request()->routeIs('master.lembaga.*'),
             ];
         }
         if ($can('master_import_siswa')) {
             $masterItems[] = [
                 'label' => 'Import Siswa',
+                'short_label' => 'Import Siswa',
                 'url' => route('master.import-siswa.index'),
+                'icon' => 'item_import',
+                'tone' => 'teal',
                 'is_active' => request()->routeIs('master.import-siswa.*'),
             ];
         }
@@ -632,12 +776,18 @@ class NavigationMenu
                 'items' => [
                     [
                         'label' => 'Daftar Pengguna',
+                        'short_label' => 'Pengguna',
                         'url' => route('pengguna.index'),
+                        'icon' => 'item_pengguna',
+                        'tone' => 'blue',
                         'is_active' => request()->routeIs('pengguna.*'),
                     ],
                     [
                         'label' => 'Template Hak Akses',
+                        'short_label' => 'Hak Akses',
                         'url' => route('template-akses.index'),
+                        'icon' => 'item_akses',
+                        'tone' => 'rose',
                         'is_active' => request()->routeIs('template-akses.*'),
                     ],
                 ],
@@ -654,6 +804,7 @@ class NavigationMenu
                 'accent' => '#2563EB',
                 'accent_soft' => 'rgba(37, 99, 235, 0.12)',
                 'icon' => 'cat_utama',
+                'url' => route('menu.category', ['kategori' => 'utama']),
                 'direct_items' => $utamaDirect,
                 'groups' => $utamaGroups,
             ],
@@ -665,6 +816,7 @@ class NavigationMenu
                 'accent' => '#059669',
                 'accent_soft' => 'rgba(5, 150, 105, 0.12)',
                 'icon' => 'cat_sekolah',
+                'url' => route('menu.category', ['kategori' => 'sekolah']),
                 'direct_items' => [],
                 'groups' => $sekolahGroups,
             ],
@@ -676,6 +828,7 @@ class NavigationMenu
                 'accent' => '#0D9488',
                 'accent_soft' => 'rgba(13, 148, 136, 0.12)',
                 'icon' => 'cat_pondok',
+                'url' => route('menu.category', ['kategori' => 'pondok']),
                 'direct_items' => [],
                 'groups' => $pondokGroups,
             ],
@@ -687,6 +840,7 @@ class NavigationMenu
                 'accent' => '#7C3AED',
                 'accent_soft' => 'rgba(124, 58, 237, 0.12)',
                 'icon' => 'cat_presensi',
+                'url' => route('menu.category', ['kategori' => 'presensi']),
                 'direct_items' => [],
                 'groups' => $presensiGroups,
             ],
@@ -698,6 +852,7 @@ class NavigationMenu
                 'accent' => '#D97706',
                 'accent_soft' => 'rgba(217, 119, 6, 0.12)',
                 'icon' => 'cat_pengaturan',
+                'url' => route('menu.category', ['kategori' => 'pengaturan']),
                 'direct_items' => [],
                 'groups' => $pengaturanGroups,
             ],
@@ -741,19 +896,19 @@ class NavigationMenu
             $cat['item_count'] = $itemCount;
             $cat['badge_count'] = $badgeCount;
             $cat['group_active'] = $groupActive;
-            $cat['is_active'] = $groupActive || $directActive;
+            $cat['is_active'] = $groupActive || $directActive || ($currentMenuPage === $cat['key']);
 
             $categories[] = $cat;
             $categoriesByKey[$cat['key']] = $cat;
 
-            // Di Beranda launcher, kategori ditampilkan bila memiliki submenu grup
             if ($hasGroups) {
                 $launcherCategories[] = $cat;
             }
         }
 
-        // Bangun Tab Mobile Bottom Navigation (Opsi A — Notched Dock, Beranda di Tengah):
-        // 2 Kiri (Sekolah, Pondok / Kesiswaan) | [Beranda di Tengah] | 2 Kanan (Rekap, Lainnya)
+        // Bangun Tab Mobile Bottom Navigation (Notched Dock — Beranda di Tengah):
+        // Semua tab langsung pindah ke halaman kategori baru (/menu/{kategori})
+        // 2 Kiri (Sekolah, Pondok / Kesiswaan) | [Beranda di Tengah] | 2 Kanan (Rekap, Pengaturan)
         $isBerandaActive = request()->routeIs('beranda*') || request()->is('/');
         $hasMultiLembaga = $authUser && $authUser->accessibleLembagas()->count() > 1;
         $hasUtamaGroups = !empty($categoriesByKey['utama']['groups'] ?? []);
@@ -761,10 +916,11 @@ class NavigationMenu
         $hasPondok = isset($categoriesByKey['pondok']);
         $showKesiswaanTab = !$hasPondok && $hasUtamaGroups && ($hasPengaturanGroups || $hasMultiLembaga);
 
-        $lainnyaActive = $showKesiswaanTab
-            ? !empty($categoriesByKey['pengaturan']['group_active'])
-            : (!empty($categoriesByKey['utama']['group_active']) || !empty($categoriesByKey['pengaturan']['group_active']));
-        $lainnyaBadge = (int) ($categoriesByKey['pengaturan']['badge_count'] ?? 0);
+        $pengaturanTabActive = $currentMenuPage === 'pengaturan'
+            || ($showKesiswaanTab
+                ? !empty($categoriesByKey['pengaturan']['group_active'])
+                : (!empty($categoriesByKey['utama']['group_active']) || !empty($categoriesByKey['pengaturan']['group_active'])));
+        $pengaturanBadge = (int) ($categoriesByKey['pengaturan']['badge_count'] ?? 0);
 
         $centerTab = [
             'key' => 'beranda',
@@ -784,10 +940,10 @@ class NavigationMenu
             $leftTabs[] = [
                 'key' => 'utama',
                 'label' => 'Kesiswaan',
-                'type' => 'sheet',
-                'sheet' => 'utama',
+                'type' => 'link',
+                'url' => route('menu.category', ['kategori' => 'utama']),
                 'icon' => 'cat_utama',
-                'is_active' => (bool) ($categoriesByKey['utama']['group_active'] ?? false),
+                'is_active' => $currentMenuPage === 'utama' || (bool) ($categoriesByKey['utama']['group_active'] ?? false),
                 'badge' => (int) ($categoriesByKey['utama']['badge_count'] ?? 0),
             ];
         }
@@ -796,8 +952,8 @@ class NavigationMenu
             $leftTabs[] = [
                 'key' => 'sekolah',
                 'label' => 'Sekolah',
-                'type' => 'sheet',
-                'sheet' => 'sekolah',
+                'type' => 'link',
+                'url' => route('menu.category', ['kategori' => 'sekolah']),
                 'icon' => 'tab_sekolah',
                 'is_active' => (bool) $categoriesByKey['sekolah']['is_active'],
                 'badge' => (int) $categoriesByKey['sekolah']['badge_count'],
@@ -808,8 +964,8 @@ class NavigationMenu
             $leftTabs[] = [
                 'key' => 'pondok',
                 'label' => 'Pondok',
-                'type' => 'sheet',
-                'sheet' => 'pondok',
+                'type' => 'link',
+                'url' => route('menu.category', ['kategori' => 'pondok']),
                 'icon' => 'tab_pondok',
                 'is_active' => (bool) $categoriesByKey['pondok']['is_active'],
                 'badge' => (int) $categoriesByKey['pondok']['badge_count'],
@@ -820,8 +976,8 @@ class NavigationMenu
             $rightTabs[] = [
                 'key' => 'presensi',
                 'label' => 'Rekap',
-                'type' => 'sheet',
-                'sheet' => 'presensi',
+                'type' => 'link',
+                'url' => route('menu.category', ['kategori' => 'presensi']),
                 'icon' => 'tab_rekap',
                 'is_active' => (bool) $categoriesByKey['presensi']['is_active'],
                 'badge' => (int) $categoriesByKey['presensi']['badge_count'],
@@ -830,17 +986,16 @@ class NavigationMenu
 
         if ($hasUtamaGroups || $hasPengaturanGroups || $hasMultiLembaga) {
             $rightTabs[] = [
-                'key' => 'lainnya',
-                'label' => 'Lainnya',
-                'type' => 'sheet',
-                'sheet' => 'lainnya',
-                'icon' => 'tab_lainnya',
-                'is_active' => $lainnyaActive,
-                'badge' => $lainnyaBadge,
+                'key' => 'pengaturan',
+                'label' => 'Pengaturan',
+                'type' => 'link',
+                'url' => route('menu.category', ['kategori' => 'pengaturan']),
+                'icon' => 'tab_pengaturan',
+                'is_active' => $pengaturanTabActive,
+                'badge' => $pengaturanBadge,
             ];
         }
 
-        // Seimbangkan jika salah satu sisi kosong agar tombol Beranda tetap proporsional di tengah
         if (empty($leftTabs) && count($rightTabs) >= 2) {
             $leftTabs[] = array_shift($rightTabs);
         } elseif (empty($rightTabs) && count($leftTabs) >= 2) {
@@ -864,46 +1019,190 @@ class NavigationMenu
     }
 
     /**
+     * Siapkan data lengkap untuk halaman kategori menu (/menu/{kategori}).
+     * Mengembalikan null jika kategori tidak valid atau pengguna tidak memiliki akses apapun di dalamnya.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function categoryPageData(?User $authUser, string $rawKey): ?array
+    {
+        $key = strtolower(trim($rawKey));
+        if ($key === 'lainnya') {
+            $key = 'pengaturan';
+        }
+
+        $allowedKeys = ['utama', 'sekolah', 'pondok', 'presensi', 'pengaturan'];
+        if (!in_array($key, $allowedKeys, true)) {
+            return null;
+        }
+
+        $menu = self::forCurrentRequest($authUser);
+        $byKey = $menu['categories_by_key'];
+        $hasMultiLembaga = $authUser && $authUser->accessibleLembagas()->count() > 1;
+
+        $groups = [];
+        $includedCategoryKeys = [];
+        $showRoomSwitcher = false;
+
+        if ($key === 'pengaturan') {
+            $title = 'Pengaturan';
+            $subtitle = 'Kesiswaan, pengaturan sistem & ruang lembaga';
+            $showRoomSwitcher = $hasMultiLembaga;
+
+            // Isi halaman "Pengaturan" sementara mencakup Kesiswaan + Pengaturan & Sistem
+            if (!empty($byKey['utama']['groups'])) {
+                $includedCategoryKeys[] = 'utama';
+                foreach ($byKey['utama']['groups'] as $grp) {
+                    $groups[] = $grp;
+                }
+            }
+            if (!empty($byKey['pengaturan']['groups'])) {
+                $includedCategoryKeys[] = 'pengaturan';
+                foreach ($byKey['pengaturan']['groups'] as $grp) {
+                    $groups[] = $grp;
+                }
+            }
+
+            if (empty($groups) && !$showRoomSwitcher) {
+                return null;
+            }
+        } else {
+            if (empty($byKey[$key]['groups'])) {
+                return null;
+            }
+            $cat = $byKey[$key];
+            $title = $cat['label'];
+            $subtitle = $cat['subtitle'];
+            $includedCategoryKeys[] = $key;
+            $groups = $cat['groups'];
+        }
+
+        // Kumpulkan semua menu dari kategori lain untuk fitur pencarian lintas kategori
+        $otherItems = [];
+        foreach ($menu['categories'] as $otherCat) {
+            if (in_array($otherCat['key'], $includedCategoryKeys, true)) {
+                continue;
+            }
+            foreach ($otherCat['groups'] as $grp) {
+                foreach ($grp['items'] as $itm) {
+                    $otherItems[] = array_merge($itm, [
+                        'group_label' => $grp['label'],
+                        'category_label' => $otherCat['label'],
+                        'category_short' => $otherCat['short_label'],
+                        'search_text' => mb_strtolower(trim(
+                            ($itm['label'] ?? '') . ' ' .
+                            ($itm['short_label'] ?? '') . ' ' .
+                            ($grp['label'] ?? '') . ' ' .
+                            ($otherCat['label'] ?? '')
+                        )),
+                    ]);
+                }
+            }
+        }
+
+        return [
+            'key' => $key,
+            'title' => $title,
+            'subtitle' => $subtitle,
+            'show_room_switcher' => $showRoomSwitcher,
+            'groups' => $groups,
+            'other_items' => $otherItems,
+        ];
+    }
+
+    /**
      * Kembalikan markup SVG ikon berdasarkan nama kunci.
      */
     public static function iconSvg(string $name): string
     {
         return match ($name) {
+            // Ikon Sidebar, Kategori, & Bottom Bar
             'beranda' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>',
 
             'tab_beranda' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5"></path><path d="M9.5 21v-5.5a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5V21"></path></svg>',
 
-            'data_warga', 'cat_utama' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>',
+            'data_warga', 'cat_utama', 'item_siswa' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>',
 
-            'pendaftaran' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>',
+            'pendaftaran', 'item_pendaftar' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>',
 
-            'sekolah', 'cat_sekolah', 'tab_sekolah' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>',
+            'sekolah', 'cat_sekolah', 'tab_sekolah', 'item_lulus' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>',
 
-            'ujian' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>',
+            'ujian', 'item_soal' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>',
 
-            'perpustakaan' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>',
+            'perpustakaan', 'item_buku' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>',
 
-            'pondok', 'cat_pondok', 'tab_pondok' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path><path d="M12 7v6"></path><path d="M9 10h6"></path></svg>',
+            'pondok', 'cat_pondok', 'tab_pondok', 'item_materi' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path><path d="M12 7v6"></path><path d="M9 10h6"></path></svg>',
 
-            'perizinan' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M9 14l2 2 4-4"></path></svg>',
+            'perizinan', 'item_berita_acara' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M9 14l2 2 4-4"></path></svg>',
 
-            'pelanggaran' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',
+            'pelanggaran', 'item_pelanggaran_input' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',
 
-            'rfid' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>',
+            'rfid', 'item_nfc' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>',
 
-            'rekap' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>',
+            'rekap', 'item_rekap_sekolah' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>',
 
-            'analisis', 'cat_presensi', 'tab_rekap' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line><path d="M2 20h20"></path></svg>',
+            'analisis', 'cat_presensi', 'tab_rekap', 'item_ketertiban' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line><path d="M2 20h20"></path></svg>',
 
-            'pengaturan_sekolah', 'cat_pengaturan' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>',
+            'pengaturan_sekolah', 'cat_pengaturan', 'tab_pengaturan' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>',
 
-            'pengaturan_pondok' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>',
+            'pengaturan_pondok', 'item_kamar' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>',
 
             'data_master' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>',
 
-            'pengguna' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a5 5 0 1 0 5 5 5 5 0 0 0-5-5zm0 8a3 3 0 1 1 3-3 3 3 0 0 1-3 3z"></path><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="19" cy="11" r="2"></circle><path d="M22 20v-1a3 3 0 0 0-2-2.8"></path></svg>',
+            'pengguna', 'item_pengguna' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a5 5 0 1 0 5 5 5 5 0 0 0-5-5zm0 8a3 3 0 1 1 3-3 3 3 0 0 1-3 3z"></path><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="19" cy="11" r="2"></circle><path d="M22 20v-1a3 3 0 0 0-2-2.8"></path></svg>',
 
-            'tab_lainnya' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="4"></rect><circle cx="8" cy="12" r="1" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"></circle><circle cx="16" cy="12" r="1" fill="currentColor" stroke="none"></circle></svg>',
+            // Ikon Unik Per Item Menu pada Halaman Kategori Mobile
+            'item_link' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>',
+
+            'item_guru', 'item_guru_pondok' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
+
+            'item_mutasi' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>',
+
+            'item_jurnal', 'item_jurnal_ngaji' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>',
+
+            'item_rekap_jurnal', 'item_pelanggaran_rekap' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="13" y2="17"></line></svg>',
+
+            'item_ekskul' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>',
+
+            'item_jadwal' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>',
+
+            'item_jadwal_saya' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><path d="M9 15l2 2 4-4"></path></svg>',
+
+            'item_ljk' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"></rect><circle cx="9" cy="9" r="1.2" fill="currentColor"></circle><line x1="13" y1="9" x2="16" y2="9"></line><circle cx="9" cy="13" r="1.2" fill="currentColor"></circle><line x1="13" y1="13" x2="16" y2="13"></line><circle cx="9" cy="17" r="1.2" fill="currentColor"></circle><line x1="13" y1="17" x2="16" y2="17"></line></svg>',
+
+            'item_sesi_ujian', 'item_jam', 'item_sesi_rfid' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>',
+
+            'item_koreksi' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>',
+
+            'item_nilai', 'item_capaian' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"></circle><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"></path></svg>',
+
+            'item_pinjam' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path><polyline points="10 10 12 12 16 8"></polyline></svg>',
+
+            'item_target' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5" fill="currentColor"></circle></svg>',
+
+            'item_sambang' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>',
+
+            'item_sakit' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>',
+
+            'item_haid' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>',
+
+            'item_monitor_rfid' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>',
+
+            'item_rekap_sholat' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>',
+
+            'item_rekap_ngaji' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>',
+
+            'item_rekap_guru' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><polyline points="17 11 19 13 23 9"></polyline></svg>',
+
+            'item_plotting_mapel', 'item_plotting_ngaji' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>',
+
+            'item_plotting_kelas' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>',
+
+            'item_lembaga' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"></path><path d="M5 21V7l8-4v18"></path><path d="M19 21V11l-6-4"></path><path d="M9 9v.01"></path><path d="M9 12v.01"></path><path d="M9 15v.01"></path><path d="M9 18v.01"></path></svg>',
+
+            'item_import' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>',
+
+            'item_akses' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg>',
 
             default => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle></svg>',
         };

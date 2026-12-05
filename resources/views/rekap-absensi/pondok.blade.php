@@ -201,6 +201,24 @@
         background: #eff6ff;
         border-color: #93c5fd;
     }
+    .rp-filter-count-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: #2563eb;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+    }
+    .dark-mode .rp-filter-count-pill {
+        background: #3b82f6;
+        color: #ffffff;
+    }
     @media (max-width: 1200px) {
         .fi-ta-filters-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1285,8 +1303,26 @@
     </div>
     @endif
 
-    {{-- Tombol buka kembali panel filter jika ditutup --}}
-    <button type="button" id="btnBukaPanelFilter" class="rp-filter-reopen-btn" onclick="togglePanelFilter()" style="display:none;">
+    @php
+        $isFilterCollapsedDefault = (($routeBase ?? '') === 'rekap.sholat');
+        $todayDate = now()->timezone(config('app.timezone') ?: 'Asia/Jakarta')->format('Y-m-d');
+        $activeFilterCount = 0;
+        if (($rentang ?? 'harian') !== 'harian') $activeFilterCount++;
+        if (!empty($sesi_id) && $sesi_id !== 'semua') $activeFilterCount++;
+        if (!empty($kamar)) $activeFilterCount++;
+        if (!empty($statusAbsensi)) $activeFilterCount++;
+        if (($urutan ?? 'kehadiran_desc') !== 'kehadiran_desc') $activeFilterCount++;
+        if (($rentang ?? 'harian') !== 'bulanan' && !empty($tanggal) && $tanggal !== $todayDate) $activeFilterCount++;
+    @endphp
+
+    {{-- Tombol buka kembali panel filter jika ditutup (tampil default pada Rekap Sholat) --}}
+    <button type="button"
+            id="btnBukaPanelFilter"
+            class="rp-filter-reopen-btn"
+            onclick="togglePanelFilter()"
+            aria-controls="panelFilterRekap"
+            aria-expanded="{{ $isFilterCollapsedDefault ? 'false' : 'true' }}"
+            style="{{ $isFilterCollapsedDefault ? 'display:inline-flex;' : 'display:none;' }}">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="4" y1="21" x2="4" y2="14"></line>
             <line x1="4" y1="10" x2="4" y2="3"></line>
@@ -1299,10 +1335,13 @@
             <line x1="17" y1="16" x2="23" y2="16"></line>
         </svg>
         <span>Tampilkan Filter Rekap</span>
+        @if($activeFilterCount > 0)
+            <span class="rp-filter-count-pill">{{ $activeFilterCount }}</span>
+        @endif
     </button>
 
     {{-- 1. PANEL FILTER REKAP PRESENSI --}}
-    <div class="fi-filter-card" id="panelFilterRekap">
+    <div class="fi-filter-card" id="panelFilterRekap" @if($isFilterCollapsedDefault) style="display:none;" @endif>
         <form action="{{ route(($routeBase ?? 'rekap.pondok') . '.index') }}" method="GET" id="formFilamentFilters">
             <input type="hidden" name="search" id="filterHiddenSearch" value="{{ $search }}">
             <input type="hidden" name="per_page" value="{{ $perPage }}">
@@ -1898,10 +1937,16 @@
         if (!panel) return;
         if (panel.style.display === 'none') {
             panel.style.display = 'block';
-            if (btnReopen) btnReopen.style.display = 'none';
+            if (btnReopen) {
+                btnReopen.style.display = 'none';
+                btnReopen.setAttribute('aria-expanded', 'true');
+            }
         } else {
             panel.style.display = 'none';
-            if (btnReopen) btnReopen.style.display = 'inline-flex';
+            if (btnReopen) {
+                btnReopen.style.display = 'inline-flex';
+                btnReopen.setAttribute('aria-expanded', 'false');
+            }
         }
     }
 

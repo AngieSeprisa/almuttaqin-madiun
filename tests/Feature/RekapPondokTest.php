@@ -971,4 +971,30 @@ class RekapPondokTest extends TestCase
         $searchRes->assertSee('Rodhiya Nisfa Layla');
         $searchRes->assertDontSee('Ahmad Danish Zafron');
     }
+
+    public function test_panel_filter_rekap_sholat_tertutup_default_saat_halaman_dibuka(): void
+    {
+        // 1. Buka Rekap Sholat default: panel filter tertutup & tombol buka filter tampil
+        $resSholat = $this->actingAs($this->admin)->get(route('rekap.sholat.index'));
+        $resSholat->assertStatus(200);
+        $resSholat->assertSee('id="panelFilterRekap"  style="display:none;"', false);
+        $resSholat->assertSee('aria-expanded="false"', false);
+        $resSholat->assertSee('style="display:inline-flex;"', false);
+        $resSholat->assertSee('Tampilkan Filter Rekap');
+
+        // 2. Saat ada filter aktif (mis. rentang mingguan & sesi dzuhur), tombol buka menampilkan jumlah filter aktif
+        $resFiltered = $this->actingAs($this->admin)->get(route('rekap.sholat.index', [
+            'rentang' => 'mingguan',
+            'sesi_id' => 'dzuhur',
+        ]));
+        $resFiltered->assertStatus(200);
+        $resFiltered->assertSee('id="panelFilterRekap"  style="display:none;"', false);
+        $resFiltered->assertSee('<span class="rp-filter-count-pill">2</span>', false);
+
+        // 3. Halaman Rekap Pondok umum tetap menampilkan panel filter terbuka default
+        $resPondok = $this->actingAs($this->admin)->get(route('rekap.pondok.index'));
+        $resPondok->assertStatus(200);
+        $resPondok->assertSee('<div class="fi-filter-card" id="panelFilterRekap" >', false);
+        $resPondok->assertSee('aria-expanded="true"', false);
+    }
 }
