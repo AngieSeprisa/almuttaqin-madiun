@@ -166,6 +166,17 @@
         min-width: 14px;
         text-align: center;
     }
+    .status-badge-s {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 6px;
+        background: #e0f2fe;
+        color: #0284c7;
+        font-weight: 700;
+        font-size: 11px;
+        min-width: 14px;
+        text-align: center;
+    }
     .status-badge-t {
         display: inline-block;
         padding: 3px 8px;
@@ -332,6 +343,11 @@
             </div>
         </div>
         <div class="pj-table-scroll">
+            @if(empty($dateColumns))
+                <div style="padding: 42px 20px; color: #64748b; text-align: center; font-size: 13.5px;">
+                    Belum ada absensi jurnal mengajar pengajian yang dimasukkan untuk kelas dan bulan ini.
+                </div>
+            @else
             <table class="pj-matrix-table">
                 <thead>
                     {{-- Baris 1: Angka Tanggal --}}
@@ -376,16 +392,13 @@
                     @empty
                     <tr>
                         <td colspan="{{ 2 + max(1, count($dateColumns)) }}" style="padding: 40px; color: #94a3b8; text-align: center;">
-                            @if($dateColumns)
-                                Tidak ada data santri pada kelas pengajian ini.
-                            @else
-                                Belum ada jurnal pengajian yang diisi oleh guru untuk kelas dan bulan ini.
-                            @endif
+                            Tidak ada data santri pada kelas pengajian ini.
                         </td>
                     </tr>
                     @endforelse
                 </tbody>
             </table>
+            @endif
         </div>
     </div>
 
@@ -537,42 +550,42 @@
         var totalTelatIzin = 0;
         var totalAlfa = 0;
 
+        if (sessions.length === 0) {
+            textarea.value = "Belum ada absensi jurnal mengajar pengajian yang dimasukkan untuk kelas dan bulan ini.";
+            return;
+        }
+
         filtered.forEach(function(r, idx) {
             var emojis = [];
             var ketNotes = [];
-            if (sessions.length === 0) {
-                emojis.push('✅');
-            } else {
-                sessions.forEach(function(sess) {
-                    var cellKey = (dateObj ? dateObj.date : selDate) + '_' + sess.key;
-                    var cell = (r.cells && r.cells[cellKey]) ? r.cells[cellKey] : null;
-                    var code = cell ? cell.code : 'H';
-                    var sessName = (sess.short || sess.label || sess.key || '').toLowerCase();
-                    if (code === 'H') {
-                        emojis.push('✅');
-                        totalHadir++;
-                    } else if (code === 'T') {
-                        emojis.push('⚠️');
-                        ketNotes.push('telat - ' + sessName);
-                        totalTelatIzin++;
-                    } else if (code === 'I') {
-                        emojis.push('✉️');
-                        ketNotes.push('izin - ' + sessName);
-                        totalTelatIzin++;
-                    } else if (code === 'S') {
-                        emojis.push('✉️');
-                        ketNotes.push('sakit - ' + sessName);
-                        totalTelatIzin++;
-                    } else if (code === 'A') {
-                        emojis.push('❌');
-                        ketNotes.push('tidak absen - ' + sessName);
-                        totalAlfa++;
-                    } else {
-                        emojis.push('✅');
-                        totalHadir++;
-                    }
-                });
-            }
+            sessions.forEach(function(sess) {
+                var cellKey = (dateObj ? dateObj.date : selDate) + '_' + sess.key;
+                var cell = (r.cells && r.cells[cellKey]) ? r.cells[cellKey] : null;
+                var code = cell ? cell.code : '-';
+                var sessName = (sess.short || sess.label || sess.key || '').toLowerCase();
+                if (code === 'H') {
+                    emojis.push('✅');
+                    totalHadir++;
+                } else if (code === 'T') {
+                    emojis.push('⚠️');
+                    ketNotes.push('telat - ' + sessName);
+                    totalTelatIzin++;
+                } else if (code === 'I') {
+                    emojis.push('✉️');
+                    ketNotes.push('izin - ' + sessName);
+                    totalTelatIzin++;
+                } else if (code === 'S') {
+                    emojis.push('🏥');
+                    ketNotes.push('sakit - ' + sessName);
+                    totalTelatIzin++;
+                } else if (code === 'A') {
+                    emojis.push('❌');
+                    ketNotes.push('alpa - ' + sessName);
+                    totalAlfa++;
+                } else {
+                    emojis.push('➖');
+                }
+            });
             var ketStr = ketNotes.length > 0 ? ' (' + ketNotes.join(', ') + ')' : '';
             lines.push((idx + 1) + '. ' + (r.nama_bersih || r.nama_lengkap) + ' ' + emojis.join(' ') + ketStr);
         });

@@ -233,6 +233,7 @@ class RekapPondokController extends Controller
             $header[] = 'Total H';
             $header[] = 'Total T';
             $header[] = 'Total I';
+            $header[] = 'Total S';
             $header[] = 'Total A';
             fputcsv($handle, $header);
 
@@ -247,6 +248,7 @@ class RekapPondokController extends Controller
                 $row[] = $r['total_h'];
                 $row[] = $r['total_t'];
                 $row[] = $r['total_i'];
+                $row[] = $r['total_s'] ?? 0;
                 $row[] = $r['total_a'];
                 fputcsv($handle, $row);
             }
@@ -1519,7 +1521,7 @@ class RekapPondokController extends Controller
             $kelasList = MasterKelasPengajian::orderBy('nama_kelas')->get();
         }
 
-        $selectedKelasId = $request->get('kelas_pengajian_id');
+        $selectedKelasId = $request->get('kelas_pengajian_id') ?: $request->get('kelas_ngaji');
         if (!$selectedKelasId) {
             $selectedKelasId = $kelasList->first()?->id;
         }
@@ -1550,71 +1552,8 @@ class RekapPondokController extends Controller
 
         $startDate = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth();
         $endDate = (clone $startDate)->endOfMonth();
-        $todayStr = Carbon::today()->toDateString();
 
-        // 1. Ambil Santri sesuai Kelas Pengajian
-        $santriQuery = Siswa::with(['pendaftaran', 'kelasPengajian'])
-            ->where(function ($q) {
-                $q->whereNull('status')
-                  ->orWhere('status', '')
-                  ->orWhere(function ($sub) {
-                      $sub->whereNotIn('status', ['keluar', 'lulus', 'alumni', 'nonaktif', 'ditolak', 'Ditolak', 'Lulus']);
-                  });
-            });
-
-        if ($selectedKelas) {
-            $santriQuery->where('kelas_pengajian_id', $selectedKelas->id);
-        }
-
-        $santris = $santriQuery->orderBy('nama_lengkap')->get();
-
-        if ($santris->isEmpty()) {
-            $santris = Siswa::with(['pendaftaran', 'kelasPengajian'])
-                ->where(function ($q) {
-                    $q->whereNull('status')
-                      ->orWhere('status', '')
-                      ->orWhere(function ($sub) {
-                          $sub->whereNotIn('status', ['keluar', 'lulus', 'alumni', 'nonaktif', 'ditolak', 'Ditolak', 'Lulus']);
-                      });
-                })
-                ->orderBy('nama_lengkap')
-                ->take(30)
-                ->get();
-        }
-
-        $santriIds = $santris->pluck('id')->all();
-
-        // 2. Query Presensi & Perizinan pada rentang bulan tersebut
-        $presensisBySantri = [];
-        if (!empty($santriIds)) {
-            $pList = Presensi::with('sesi')
-                ->where('tipe_entitas', 'santri')
-                ->whereIn('entitas_id', $santriIds)
-                ->whereBetween('waktu_tap', [
-                    $startDate->copy()->startOfDay()->toDateTimeString(),
-                    $endDate->copy()->endOfDay()->toDateTimeString(),
-                ])
-                ->orderBy('waktu_tap', 'asc')
-                ->get();
-
-            foreach ($pList as $p) {
-                $d = $p->waktu_tap ? $p->waktu_tap->toDateString() : null;
-                if (!$d) continue;
-                $presensisBySantri[$p->entitas_id][$d][] = $p;
-            }
-        }
-
-        $sakits = PerizinanSakit::whereDate('tanggal_sakit', '<=', $endDate->toDateString())
-            ->where(function ($q) use ($startDate) {
-                $q->whereDate('tanggal_sakit', '>=', $startDate->toDateString())
-                  ->orWhere('status', 'sakit');
-            })->get();
-
-        $sambangs = PerizinanSambang::whereDate('tanggal_mulai', '<=', $endDate->toDateString())
-            ->whereDate('tanggal_kembali', '>=', $startDate->toDateString())
-            ->get();
-
-        // 3. Susun Kolom Tanggal & Sub-sesi (Dua Tingkat)
+        // 1. Definisi urutan resmi sesi pengajian
         $sesiDefs = [
             'bada_subuh'   => ['label' => 'BADA SUBUH',   'short' => 'BADA S...'],
             'pagi_1'       => ['label' => 'PAGI 1',       'short' => 'PAGI 1'],
@@ -1623,23 +1562,17 @@ class RekapPondokController extends Controller
             'bada_maghrib' => ['label' => 'BADA MAGHRIB', 'short' => 'BADA M...'],
             'malam'        => ['label' => 'MALAM',        'short' => 'MALAM'],
         ];
+        $sesiOrder = array_flip(array_keys($sesiDefs));
 
-        // Cari tanggal-tanggal yang memiliki tap RFID maupun Jurnal Mengaji pada bulan ini
+        // 2. Sumber data 100% HANYA dari Absensi Jurnal Mengaji Pengajian yang dimasukkan guru
         $datesWithData = [];
-        foreach ($presensisBySantri as $sId => $dates) {
-            foreach ($dates as $d => $taps) {
-                foreach ($taps as $tap) {
-                    $slot = self::detectSlotPengajian($tap->sesi, $tap->waktu_tap);
-                    $datesWithData[$d][$slot] = true;
-                }
-            }
-        }
-
-        // Integrasikan data Absensi dari Jurnal Mengaji Pondok
         $jurnalAbsensiBySantri = [];
+        $jurnalSiswaIds = [];
+
         try {
             $jurnalQuery = PondokJurnalMengaji::with('absensis')
                 ->whereBetween('tanggal', [$startDate->toDateString(), $endDate->toDateString()])
+                ->orderBy('tanggal', 'asc')
                 ->orderBy('id', 'asc');
 
             if ($selectedKelas) {
@@ -1647,31 +1580,65 @@ class RekapPondokController extends Controller
             }
 
             $jurnalRecords = $jurnalQuery->get();
-            // Track sesi mana yang benar-benar ada jurnalnya (agar santri tidak tercatat = Alpa)
-            $jurnalSesiExists = [];
+
             foreach ($jurnalRecords as $jm) {
                 $dStr = Carbon::parse($jm->tanggal)->toDateString();
-                $slot = $jm->sesi_pengajian ?: 'bada_maghrib';
+                $slot = trim((string) ($jm->sesi_pengajian ?: 'bada_maghrib'));
                 $datesWithData[$dStr][$slot] = true;
-                $jurnalSesiExists[$dStr][$slot] = true;
 
                 foreach ($jm->absensis as $abs) {
-                    $jurnalAbsensiBySantri[$abs->siswa_id][$dStr][$slot] = $abs->status;
+                    $sId = (int) $abs->siswa_id;
+                    $jurnalSiswaIds[$sId] = $sId;
+                    $jurnalAbsensiBySantri[$sId][$dStr][$slot] = strtolower(trim((string) $abs->status));
                 }
             }
         } catch (\Throwable $e) {
             // Abaikan jika tabel belum dimigrasikan
-            $jurnalSesiExists = [];
         }
 
+        // 3. Ambil Santri pada Kelas Pengajian terpilih (atau santri yang tercatat pada jurnal kelas ini)
+        $santriQuery = Siswa::with(['pendaftaran', 'kelasPengajian'])
+            ->where(function ($q) use ($selectedKelas, $jurnalSiswaIds) {
+                if ($selectedKelas) {
+                    $q->where(function ($activeInClass) use ($selectedKelas) {
+                        $activeInClass->where('kelas_pengajian_id', $selectedKelas->id)
+                            ->where(function ($st) {
+                                $st->whereNull('status')
+                                   ->orWhere('status', '')
+                                   ->orWhereNotIn('status', ['keluar', 'lulus', 'alumni', 'nonaktif', 'ditolak', 'Ditolak', 'Lulus']);
+                            });
+                    });
+                    if (!empty($jurnalSiswaIds)) {
+                        $q->orWhereIn('id', array_values($jurnalSiswaIds));
+                    }
+                } else {
+                    $q->whereNull('status')
+                      ->orWhere('status', '')
+                      ->orWhereNotIn('status', ['keluar', 'lulus', 'alumni', 'nonaktif', 'ditolak', 'Ditolak', 'Lulus']);
+                }
+            });
+
+        $santris = $santriQuery->orderBy('nama_lengkap')->get();
+
+        // 4. Susun Kolom Tanggal & Sub-sesi (terurut kronologis per tanggal, hanya dari Jurnal Mengaji)
         ksort($datesWithData);
 
         $dateColumns = [];
         foreach ($datesWithData as $dStr => $slotsMap) {
             $dayNum = (int) Carbon::parse($dStr)->day;
+            $slotKeys = array_keys($slotsMap);
+            usort($slotKeys, function (string $a, string $b) use ($sesiOrder) {
+                $ordA = $sesiOrder[$a] ?? 999;
+                $ordB = $sesiOrder[$b] ?? 999;
+                if ($ordA !== $ordB) {
+                    return $ordA <=> $ordB;
+                }
+                return strcmp($a, $b);
+            });
+
             $sessions = [];
-            foreach (array_keys($slotsMap) as $slotKey) {
-                $meta = $sesiDefs[$slotKey] ?? ['label' => strtoupper($slotKey), 'short' => strtoupper($slotKey)];
+            foreach ($slotKeys as $slotKey) {
+                $meta = $sesiDefs[$slotKey] ?? ['label' => strtoupper(str_replace('_', ' ', $slotKey)), 'short' => strtoupper(str_replace('_', ' ', $slotKey))];
                 $sessions[] = [
                     'key'   => $slotKey,
                     'label' => $meta['label'],
@@ -1685,11 +1652,12 @@ class RekapPondokController extends Controller
             ];
         }
 
-        // 4. Bangun Matriks Status Kehadiran Santri
+        // 5. Bangun Matriks Status Kehadiran Santri (HANYA berdasarkan absensi Jurnal Mengaji)
         $matrixRows = [];
         $grandHadir = 0;
         $grandTelat = 0;
         $grandIzin = 0;
+        $grandSakit = 0;
         $grandAlpa = 0;
 
         foreach ($santris as $idx => $siswa) {
@@ -1705,60 +1673,34 @@ class RekapPondokController extends Controller
                 'total_h'      => 0,
                 'total_t'      => 0,
                 'total_i'      => 0,
+                'total_s'      => 0,
                 'total_a'      => 0,
             ];
 
             foreach ($dateColumns as $dStr => $colData) {
-                $tapsToday = $presensisBySantri[$siswa->id][$dStr] ?? [];
-                $izinInfo = $this->findSantriIzin($siswa, $dStr, $sakits, $sambangs);
-
                 foreach ($colData['sessions'] as $sess) {
                     $slotKey = $sess['key'];
                     $cellKey = "{$dStr}_{$slotKey}";
 
                     $jurnalStatus = $jurnalAbsensiBySantri[$siswa->id][$dStr][$slotKey] ?? null;
 
-                    $matchedTap = null;
-                    foreach ($tapsToday as $tap) {
-                        $detected = self::detectSlotPengajian($tap->sesi, $tap->waktu_tap);
-                        if ($detected === $slotKey) {
-                            $matchedTap = $tap;
-                            break;
-                        }
-                    }
-
-                    if ($jurnalStatus) {
-                        if ($jurnalStatus === 'terlambat') {
-                            $row['total_t']++;
-                            $row['cells'][$cellKey] = ['code' => 'T', 'badge' => 'status-badge-t'];
-                        } elseif (in_array($jurnalStatus, ['izin', 'sakit'], true)) {
-                            $row['total_i']++;
-                            $row['cells'][$cellKey] = ['code' => 'I', 'badge' => 'status-badge-i'];
-                        } elseif ($jurnalStatus === 'alpa') {
-                            $row['total_a']++;
-                            $row['cells'][$cellKey] = ['code' => 'A', 'badge' => 'status-badge-a'];
-                        } else {
-                            $row['total_h']++;
-                            $row['cells'][$cellKey] = ['code' => 'H', 'badge' => 'status-badge-h'];
-                        }
-                    } elseif ($matchedTap) {
-                        $isLate = ($matchedTap->status_kehadiran === 'terlambat');
-                        if ($isLate) {
-                            $row['total_t']++;
-                            $row['cells'][$cellKey] = ['code' => 'T', 'badge' => 'status-badge-t'];
-                        } else {
-                            $row['total_h']++;
-                            $row['cells'][$cellKey] = ['code' => 'H', 'badge' => 'status-badge-h'];
-                        }
-                    } elseif ($izinInfo) {
+                    if ($jurnalStatus === 'hadir') {
+                        $row['total_h']++;
+                        $row['cells'][$cellKey] = ['code' => 'H', 'badge' => 'status-badge-h'];
+                    } elseif ($jurnalStatus === 'terlambat') {
+                        $row['total_t']++;
+                        $row['cells'][$cellKey] = ['code' => 'T', 'badge' => 'status-badge-t'];
+                    } elseif ($jurnalStatus === 'izin') {
                         $row['total_i']++;
                         $row['cells'][$cellKey] = ['code' => 'I', 'badge' => 'status-badge-i'];
-                    } elseif (isset($jurnalSesiExists[$dStr][$slotKey])) {
-                        // Jurnal ada tapi santri tidak tercatat = Alpa
+                    } elseif ($jurnalStatus === 'sakit') {
+                        $row['total_s']++;
+                        $row['cells'][$cellKey] = ['code' => 'S', 'badge' => 'status-badge-s'];
+                    } elseif ($jurnalStatus === 'alpa') {
                         $row['total_a']++;
                         $row['cells'][$cellKey] = ['code' => 'A', 'badge' => 'status-badge-a'];
                     } else {
-                        // Tidak ada jurnal untuk sesi ini = kosong/belum tercatat
+                        // Santri tidak tercantum di absensi jurnal sesi ini -> kosongkan (-)
                         $row['cells'][$cellKey] = ['code' => '-', 'badge' => 'status-badge-empty'];
                     }
                 }
@@ -1767,12 +1709,13 @@ class RekapPondokController extends Controller
             $grandHadir += $row['total_h'];
             $grandTelat += $row['total_t'];
             $grandIzin += $row['total_i'];
+            $grandSakit += $row['total_s'];
             $grandAlpa += $row['total_a'];
 
             $matrixRows[] = $row;
         }
 
-        // 5. Teks WhatsApp Laporan Pengajian & Filter Data
+        // 6. Teks WhatsApp Laporan Pengajian & Filter Data
         $kamarList = $santris->pluck('kamar')->filter(function ($k) {
             return !empty($k) && $k !== '-';
         })->unique()->sort()->values();
@@ -1801,10 +1744,20 @@ class RekapPondokController extends Controller
         $namaKelasUpper = strtoupper($selectedKelas ? $selectedKelas->nama_kelas : 'SEMUA KELAS');
         $waLines = [];
         foreach ($matrixRows as $r) {
-            $waLines[] = sprintf('%d. %s (Hadir: %d, Izin: %d, Alfa: %d)', $r['no'], $r['nama_bersih'], $r['total_h'], $r['total_i'], $r['total_a']);
+            $waLines[] = sprintf(
+                '%d. %s (Hadir: %d, Telat: %d, Izin: %d, Sakit: %d, Alfa: %d)',
+                $r['no'],
+                $r['nama_bersih'],
+                $r['total_h'],
+                $r['total_t'],
+                $r['total_i'],
+                $r['total_s'],
+                $r['total_a']
+            );
         }
         $waBody = implode("\n", $waLines);
-        $waText = "📅 *LAPORAN ABSENSI PENGAJIAN KELAS {$namaKelasUpper}*\n_{$monthName}_\n\n*Daftar Kehadiran Santri:*\n{$waBody}\n\n*Ringkasan Kehadiran:*\n• Total Santri: " . count($matrixRows) . "\n• Total Hadir: {$grandHadir}\n• Total Izin/Sakit: {$grandIzin}\n• Total Alfa: {$grandAlpa}";
+        $grandIzinSakit = $grandIzin + $grandSakit;
+        $waText = "📅 *LAPORAN ABSENSI PENGAJIAN KELAS {$namaKelasUpper}*\n_{$monthName}_\n\n*Daftar Kehadiran Santri:*\n{$waBody}\n\n*Ringkasan Kehadiran:*\n• Total Santri: " . count($matrixRows) . "\n• Total Hadir: {$grandHadir}\n• Total Terlambat: {$grandTelat}\n• Total Izin/Sakit: {$grandIzinSakit}\n• Total Alfa: {$grandAlpa}";
 
         return [
             'kelasList'        => $kelasList,

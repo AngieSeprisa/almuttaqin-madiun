@@ -9,6 +9,9 @@ use App\Models\MasterSesi;
 use App\Models\Pendaftaran;
 use App\Models\PerizinanSakit;
 use App\Models\PerizinanSambang;
+use App\Models\PondokJurnalAbsensi;
+use App\Models\PondokJurnalMengaji;
+use App\Models\PondokMateri;
 use App\Models\Presensi;
 use App\Models\Siswa;
 use App\Models\User;
@@ -757,5 +760,182 @@ class RekapPondokTest extends TestCase
         $resView->assertSee('id="popoverStatusPresensi"', false);
         $resView->assertSee('toggleStatusPopover', false);
         $resView->assertSee('selectQuickStatus', false);
+    }
+
+    public function test_rekap_pengajian_hanya_mengambil_data_dari_absensi_jurnal_mengaji(): void
+    {
+        $kelasA = MasterKelasPengajian::create([
+            'kode_kelas' => 'KLS_TEST_A',
+            'nama_kelas' => 'Kelas Test A',
+            'jenjang'    => 'smp',
+        ]);
+        $kelasB = MasterKelasPengajian::create([
+            'kode_kelas' => 'KLS_TEST_B',
+            'nama_kelas' => 'Kelas Test B',
+            'jenjang'    => 'smp',
+        ]);
+        $kelasKosong = MasterKelasPengajian::create([
+            'kode_kelas' => 'KLS_TEST_KOSONG',
+            'nama_kelas' => 'Kelas Test Kosong',
+            'jenjang'    => 'sma',
+        ]);
+
+        $santriHadir = $this->createSantriWithPendaftaran([
+            'nama_lengkap'       => 'Santri Jurnal Hadir',
+            'kelas_pengajian_id' => $kelasA->id,
+            'rfid_uid'           => 'UID-PJ-1',
+        ]);
+        $santriSakit = $this->createSantriWithPendaftaran([
+            'nama_lengkap'       => 'Santri Jurnal Sakit',
+            'kelas_pengajian_id' => $kelasA->id,
+            'rfid_uid'           => 'UID-PJ-2',
+        ]);
+        $santriTidakDiabsen = $this->createSantriWithPendaftaran([
+            'nama_lengkap'       => 'Santri Belum Diabsen',
+            'kelas_pengajian_id' => $kelasA->id,
+            'rfid_uid'           => 'UID-PJ-3',
+        ]);
+        $santriKelasB = $this->createSantriWithPendaftaran([
+            'nama_lengkap'       => 'Santri Kelas B',
+            'kelas_pengajian_id' => $kelasB->id,
+            'rfid_uid'           => 'UID-PJ-4',
+        ]);
+
+        // Buat tap RFID sholat & perizinan di tanggal 2026-12-03 (BUKAN dari Jurnal Mengaji)
+        $sesiSholat = MasterSesi::create([
+            'kode_sesi'       => 'SHOLAT_SUBUH',
+            'nama_sesi'       => 'Subuh',
+            'kategori'        => 'sholat',
+            'jam_mulai'       => '04:30:00',
+            'jam_selesai'     => '05:30:00',
+            'toleransi_menit' => 15,
+            'is_active'       => true,
+        ]);
+
+        Presensi::create([
+            'device_id'        => 'utara_masjid',
+            'sesi_id'          => $sesiSholat->id,
+            'tipe_entitas'     => 'santri',
+            'entitas_id'       => $santriHadir->id,
+            'rfid_uid'         => 'UID-PJ-1',
+            'waktu_tap'        => Carbon::parse('2026-12-03 04:45:00'),
+            'status_kehadiran' => 'tepat_waktu',
+        ]);
+
+        PerizinanSakit::create([
+            'siswa_id'      => $santriTidakDiabsen->id,
+            'nama'          => $santriTidakDiabsen->nama_lengkap,
+            'kamar'         => $santriTidakDiabsen->kamar,
+            'jenjang'       => 'SMP',
+            'tanggal_sakit' => Carbon::parse('2026-12-03'),
+            'sakit'         => 'Flu',
+            'status'        => 'sakit',
+        ]);
+
+        PerizinanSambang::create([
+            'siswa_id'        => $santriSakit->id,
+            'nama'            => $santriSakit->nama_lengkap,
+            'kamar'           => $santriSakit->kamar,
+            'jenjang'         => 'SMP',
+            'tanggal_mulai'   => '2026-12-02',
+            'tanggal_kembali' => '2026-12-05',
+            'keterangan'      => 'Izin pulang',
+            'status'          => 'sambang',
+        ]);
+
+        // 1. Sebelum ada Jurnal Mengaji: Rekap Pengajian harus KOSONG (tidak boleh menarik tap RFID maupun perizinan!)
+        $resBefore = $this->actingAs($this->admin)->get(route('rekap.pengajian.index', [
+            'kelas_pengajian_id' => $kelasA->id,
+            'bulan'              => 12,
+            'tahun'              => 2026,
+        ]));
+        $resBefore->assertStatus(200);
+        $this->assertEmpty($resBefore->viewData('dateColumns'));
+        $resBefore->assertSee('Belum ada absensi jurnal mengajar pengajian yang dimasukkan untuk kelas dan bulan ini.');
+
+        // 2. Kelas kosong TIDAK boleh menarik 30 santri acak dari kelas lain
+        $resEmptyClass = $this->actingAs($this->admin)->get(route('rekap.pengajian.index', [
+            'kelas_pengajian_id' => $kelasKosong->id,
+            'bulan'              => 12,
+            'tahun'              => 2026,
+        ]));
+        $resEmptyClass->assertStatus(200);
+        $this->assertCount(0, $resEmptyClass->viewData('matrixRows'));
+
+        // 3. Masukkan Jurnal Mengaji pada 2026-12-04 sesi bada_maghrib di Kelas A & 2026-12-05 di Kelas B
+        $materi = PondokMateri::create([
+            'kode_materi'    => 'QRN-01',
+            'nama_materi'    => 'Al-Quran Juz 1',
+            'kategori'       => PondokMateri::KATEGORI_AL_QURAN,
+            'halaman_awal'   => 1,
+            'halaman_akhir'  => 20,
+            'jumlah_halaman' => 20,
+            'is_active'      => true,
+        ]);
+
+        $jurnalA = PondokJurnalMengaji::create([
+            'tanggal'             => '2026-12-04',
+            'sesi_pengajian'      => 'bada_maghrib',
+            'kelas_pengajian_id'  => $kelasA->id,
+            'pondok_materi_id'    => $materi->id,
+            'pengajar_id'         => $this->admin->id,
+            'nama_pengajar'       => 'Ustadz Pengajar',
+            'status_ketercapaian' => PondokJurnalMengaji::STATUS_TERCAPAI,
+        ]);
+
+        PondokJurnalAbsensi::create([
+            'jurnal_mengaji_id' => $jurnalA->id,
+            'siswa_id'          => $santriHadir->id,
+            'status'            => PondokJurnalAbsensi::STATUS_HADIR,
+        ]);
+        PondokJurnalAbsensi::create([
+            'jurnal_mengaji_id' => $jurnalA->id,
+            'siswa_id'          => $santriSakit->id,
+            'status'            => PondokJurnalAbsensi::STATUS_SAKIT,
+        ]);
+        // Sengaja TIDAK membuat baris PondokJurnalAbsensi untuk $santriTidakDiabsen
+
+        $jurnalB = PondokJurnalMengaji::create([
+            'tanggal'             => '2026-12-05',
+            'sesi_pengajian'      => 'malam',
+            'kelas_pengajian_id'  => $kelasB->id,
+            'pondok_materi_id'    => $materi->id,
+            'pengajar_id'         => $this->admin->id,
+            'nama_pengajar'       => 'Ustadz B',
+            'status_ketercapaian' => PondokJurnalMengaji::STATUS_TERCAPAI,
+        ]);
+        PondokJurnalAbsensi::create([
+            'jurnal_mengaji_id' => $jurnalB->id,
+            'siswa_id'          => $santriKelasB->id,
+            'status'            => PondokJurnalAbsensi::STATUS_HADIR,
+        ]);
+
+        // 4. Cek Rekap Pengajian Kelas A: HANYA menampilkan tanggal 2026-12-04 (bada_maghrib),
+        // TIDAK memunculkan 2026-12-03 (tap RFID) maupun 2026-12-05 (jurnal Kelas B)!
+        $resAfter = $this->actingAs($this->admin)->get(route('rekap.pengajian.index', [
+            'kelas_pengajian_id' => $kelasA->id,
+            'bulan'              => 12,
+            'tahun'              => 2026,
+        ]));
+        $resAfter->assertStatus(200);
+
+        $dateCols = $resAfter->viewData('dateColumns');
+        $this->assertSame(['2026-12-04'], array_keys($dateCols));
+        $this->assertSame(['bada_maghrib'], array_column($dateCols['2026-12-04']['sessions'], 'key'));
+
+        $rows = collect($resAfter->viewData('matrixRows'))->keyBy('nama_lengkap');
+        $this->assertSame('H', $rows['Santri Jurnal Hadir']['cells']['2026-12-04_bada_maghrib']['code']);
+        $this->assertSame(1, $rows['Santri Jurnal Hadir']['total_h']);
+
+        // Meskipun punya PerizinanSambang (izin), nilai harus mengikuti Jurnal Mengaji ('S' sakit)
+        $this->assertSame('S', $rows['Santri Jurnal Sakit']['cells']['2026-12-04_bada_maghrib']['code']);
+        $this->assertSame(1, $rows['Santri Jurnal Sakit']['total_s']);
+        $this->assertSame(0, $rows['Santri Jurnal Sakit']['total_i']);
+
+        // Santri yang tidak dimasukkan di absensi jurnal harus '-' (bukan A/I/S dari perizinan luar jurnal)
+        $this->assertSame('-', $rows['Santri Belum Diabsen']['cells']['2026-12-04_bada_maghrib']['code']);
+        $this->assertSame(0, $rows['Santri Belum Diabsen']['total_a']);
+        $this->assertSame(0, $rows['Santri Belum Diabsen']['total_i']);
+        $this->assertSame(0, $rows['Santri Belum Diabsen']['total_s']);
     }
 }
