@@ -6759,6 +6759,17 @@ html.dark-mode .fi-ta-bulk-divider {
   height: 15px;
   color: #9CA3AF;
   pointer-events: none;
+  transition: color 0.15s ease;
+}
+
+.fi-ta-search-wrap.is-searching .fi-ta-search-icon {
+  color: #0052FF;
+  animation: fiSearchPulse 0.85s ease-in-out infinite;
+}
+
+@keyframes fiSearchPulse {
+  0%, 100% { opacity: 1; transform: translateY(-50%) scale(1); }
+  50% { opacity: 0.45; transform: translateY(-50%) scale(0.92); }
 }
 
 .fi-ta-search-input {

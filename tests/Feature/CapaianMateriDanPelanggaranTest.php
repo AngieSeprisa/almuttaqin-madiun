@@ -315,4 +315,54 @@ class CapaianMateriDanPelanggaranTest extends TestCase
 
         $this->assertDatabaseMissing('pelanggarans', ['id' => $record->id]);
     }
+
+    public function test_capaian_materi_pencarian_menemukan_santri_lintas_halaman_dan_kelas_pengajian(): void
+    {
+        $kelasReguler = \App\Models\MasterKelasPengajian::create([
+            'kode_kelas' => 'REG',
+            'nama_kelas' => 'Kelas Reguler',
+        ]);
+
+        // Buat 22 santri berawalan huruf A..V agar Zeri berada di halaman 2
+        for ($i = 1; $i <= 22; $i++) {
+            Siswa::create([
+                'nama_lengkap' => sprintf('A%02d Santri Contoh', $i),
+                'jenjang'      => 'SMP',
+                'kelas'        => '7A',
+                'status'       => 'aktif',
+            ]);
+        }
+
+        Siswa::create([
+            'nama_lengkap'       => 'ZERI KENCANA MELATI',
+            'jenjang'            => 'SMP',
+            'kelas'              => '9A',
+            'status'             => 'aktif',
+            'kelas_pengajian_id' => $kelasReguler->id,
+        ]);
+
+        // Halaman 1 tanpa pencarian: Zeri berada di halaman 2
+        $this->actingAs($this->yayasanUser)
+            ->get(route('pondok.capaian.index'))
+            ->assertOk()
+            ->assertDontSee('ZERI KENCANA MELATI');
+
+        // Pencarian server (yang kini dipicu otomatis oleh live AJAX search di halaman 1) langsung menemukan Zeri
+        $this->actingAs($this->yayasanUser)
+            ->get(route('pondok.capaian.index', ['search' => 'zer']))
+            ->assertOk()
+            ->assertSee('ZERI KENCANA MELATI');
+
+        // Pencarian berdasarkan nama kelas pengajian juga menemukan Zeri
+        $this->actingAs($this->yayasanUser)
+            ->get(route('pondok.capaian.index', ['search' => 'Kelas Reguler']))
+            ->assertOk()
+            ->assertSee('ZERI KENCANA MELATI');
+
+        // Pencarian tidak cocok menampilkan pesan yang jelas
+        $this->actingAs($this->yayasanUser)
+            ->get(route('pondok.capaian.index', ['search' => 'tidak-ada-nama-ini-xyz']))
+            ->assertOk()
+            ->assertSee('Tidak ada data siswa yang cocok dengan pencarian atau filter.');
+    }
 }

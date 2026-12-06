@@ -971,9 +971,10 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function initFilamentTables() {
-    var candidateTables = document.querySelectorAll('.table-card table, table.permission-table, table.mapel-data-table');
+    var candidateSelector = '.table-card table, table.permission-table, table.mapel-data-table';
+    var candidateTables = document.querySelectorAll(candidateSelector);
 
-    candidateTables.forEach(function (table) {
+    candidateTables.forEach(function (table, tableIdx) {
       if (table.closest('.fi-ta-ctn')) return;
       if (table.closest('form')) return;
       if (table.closest('.app-modal, .pk-modal-backdrop, [role="dialog"]')) return;
@@ -1116,59 +1117,72 @@ document.addEventListener('DOMContentLoaded', function () {
         };
       });
 
-      var rowMeta = dataRows.map(function (tr, idx) {
-        var tdCheck = document.createElement('td');
-        tdCheck.className = 'fi-ta-td-check';
-        var cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.className = 'fi-ta-checkbox';
-        cb.setAttribute('aria-label', 'Pilih baris ' + (idx + 1));
-        tdCheck.appendChild(cb);
-        tr.insertBefore(tdCheck, tr.firstChild);
-
-        var mCard = mobileCards[idx] || null;
-        var mCb = null;
-        if (mCard) {
-          mCb = document.createElement('input');
-          mCb.type = 'checkbox';
-          mCb.className = 'fi-ta-checkbox';
-          mCb.setAttribute('aria-label', 'Pilih item ' + (idx + 1));
-          mCb.addEventListener('click', function (e) {
-            e.stopPropagation();
-          });
-          var titleWrap = mCard.querySelector('.mobile-siswa-nama-wrap, .mobile-card-title-wrap');
-          if (titleWrap) {
-            titleWrap.insertBefore(mCb, titleWrap.firstChild);
+      function buildRowMetaList(targetDataRows, targetMobileCards) {
+        return targetDataRows.map(function (tr, idx) {
+          var tdCheck = tr.querySelector(':scope > td.fi-ta-td-check');
+          var cb;
+          if (!tdCheck) {
+            tdCheck = document.createElement('td');
+            tdCheck.className = 'fi-ta-td-check';
+            cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.className = 'fi-ta-checkbox';
+            cb.setAttribute('aria-label', 'Pilih baris ' + (idx + 1));
+            tdCheck.appendChild(cb);
+            tr.insertBefore(tdCheck, tr.firstChild);
           } else {
-            var wrapDiv = document.createElement('div');
-            wrapDiv.className = 'fi-mobile-check-wrap';
-            wrapDiv.appendChild(mCb);
-            mCard.insertBefore(wrapDiv, mCard.firstChild);
+            cb = tdCheck.querySelector('input[type="checkbox"]');
           }
-        }
 
-        // Detect delete form inside row (or paired mobile card)
-        var deleteForm = null;
-        var formsInRow = tr.querySelectorAll('form');
-        formsInRow.forEach(function (f) {
-          var methodInput = f.querySelector('input[name="_method"]');
-          var delBtn = f.querySelector('.action-btn-delete, .btn-delete, [title*="Hapus"], [aria-label*="Hapus"]');
-          if ((methodInput && methodInput.value.toUpperCase() === 'DELETE') || delBtn) {
-            deleteForm = f;
+          var mCard = targetMobileCards[idx] || null;
+          var mCb = null;
+          if (mCard) {
+            mCb = mCard.querySelector('input.fi-ta-checkbox');
+            if (!mCb) {
+              mCb = document.createElement('input');
+              mCb.type = 'checkbox';
+              mCb.className = 'fi-ta-checkbox';
+              mCb.setAttribute('aria-label', 'Pilih item ' + (idx + 1));
+              mCb.addEventListener('click', function (e) {
+                e.stopPropagation();
+              });
+              var titleWrap = mCard.querySelector('.mobile-siswa-nama-wrap, .mobile-card-title-wrap');
+              if (titleWrap) {
+                titleWrap.insertBefore(mCb, titleWrap.firstChild);
+              } else {
+                var wrapDiv = document.createElement('div');
+                wrapDiv.className = 'fi-mobile-check-wrap';
+                wrapDiv.appendChild(mCb);
+                mCard.insertBefore(wrapDiv, mCard.firstChild);
+              }
+            }
           }
+
+          // Detect delete form inside row (or paired mobile card)
+          var deleteForm = null;
+          var formsInRow = tr.querySelectorAll('form');
+          formsInRow.forEach(function (f) {
+            var methodInput = f.querySelector('input[name="_method"]');
+            var delBtn = f.querySelector('.action-btn-delete, .btn-delete, [title*="Hapus"], [aria-label*="Hapus"]');
+            if ((methodInput && methodInput.value.toUpperCase() === 'DELETE') || delBtn) {
+              deleteForm = f;
+            }
+          });
+
+          return {
+            idx: idx,
+            tr: tr,
+            cb: cb,
+            mCard: mCard,
+            mCb: mCb,
+            selected: false,
+            deleteForm: deleteForm,
+            searchText: ((tr.textContent || '') + ' ' + (mCard ? mCard.textContent : '')).replace(/\s+/g, ' ').toLowerCase()
+          };
         });
+      }
 
-        return {
-          idx: idx,
-          tr: tr,
-          cb: cb,
-          mCard: mCard,
-          mCb: mCb,
-          selected: false,
-          deleteForm: deleteForm,
-          searchText: ((tr.textContent || '') + ' ' + (mCard ? mCard.textContent : '')).replace(/\s+/g, ' ').toLowerCase()
-        };
-      });
+      var rowMeta = buildRowMetaList(dataRows, mobileCards);
 
       var hasDeletableRows = rowMeta.some(function (m) { return !!m.deleteForm; });
 
@@ -2060,28 +2074,237 @@ document.addEventListener('DOMContentLoaded', function () {
         syncSelectionUI(filtered, pageItems);
       }
 
-      // Wire row & mobile checkboxes + click to select
-      rowMeta.forEach(function (m) {
-        m.cb.addEventListener('change', function () {
-          m.selected = m.cb.checked;
-          var filtered = getFilteredMeta();
-          syncSelectionUI(filtered, getPageMeta(filtered));
-        });
-        m.tr.addEventListener('click', function (ev) {
-          if (ev.target.closest('input, button, a, label, select, textarea')) return;
-          m.cb.checked = !m.cb.checked;
-          m.selected = m.cb.checked;
-          var filtered = getFilteredMeta();
-          syncSelectionUI(filtered, getPageMeta(filtered));
-        });
-        if (m.mCb) {
-          m.mCb.addEventListener('change', function () {
-            m.selected = m.mCb.checked;
+      var isGetServerForm = !!(
+        origForm &&
+        origSearchInput &&
+        origSearchInput.getAttribute('name') &&
+        (origForm.getAttribute('method') || 'GET').toUpperCase() === 'GET'
+      );
+      var useLiveServerSearch = !!(isGetServerForm && (hasServerPages || initialSearchVal.trim() !== ''));
+      var isServerFetching = false;
+      var liveSearchTimer = null;
+      var liveSearchAbort = null;
+      var lastFetchedQuery = initialSearchVal.trim();
+
+      function wireRowMetaListeners() {
+        rowMeta.forEach(function (m) {
+          if (m.cb) {
+            m.cb.addEventListener('change', function () {
+              m.selected = m.cb.checked;
+              var filtered = getFilteredMeta();
+              syncSelectionUI(filtered, getPageMeta(filtered));
+            });
+          }
+          m.tr.addEventListener('click', function (ev) {
+            if (ev.target.closest('input, button, a, label, select, textarea')) return;
+            if (!m.cb) return;
+            m.cb.checked = !m.cb.checked;
+            m.selected = m.cb.checked;
             var filtered = getFilteredMeta();
             syncSelectionUI(filtered, getPageMeta(filtered));
           });
+          if (m.mCb) {
+            m.mCb.addEventListener('change', function () {
+              m.selected = m.mCb.checked;
+              var filtered = getFilteredMeta();
+              syncSelectionUI(filtered, getPageMeta(filtered));
+            });
+          }
+        });
+      }
+
+      function applyAllSavedColVisibility() {
+        Array.from(headRow.cells).forEach(function (th, idx) {
+          if (idx === 0 || th.classList.contains('fi-ta-th-check')) return;
+          applyColVisibility(idx, th.style.display !== 'none');
+        });
+      }
+
+      function buildServerSearchUrl(queryText) {
+        var actionAttr = origForm.getAttribute('action') || window.location.href;
+        var targetUrl = new URL(actionAttr, window.location.origin);
+        var params = new URLSearchParams();
+        var fd = new FormData(origForm);
+        var searchFieldName = origSearchInput.getAttribute('name') || 'search';
+
+        fd.forEach(function (val, key) {
+          if (key === 'page' || key === searchFieldName) return;
+          var sVal = String(val || '').trim();
+          if (sVal !== '') {
+            params.append(key, sVal);
+          }
+        });
+
+        var qTrim = String(queryText || '').trim();
+        if (qTrim !== '') {
+          params.set(searchFieldName, qTrim);
         }
-      });
+
+        targetUrl.search = params.toString();
+        return targetUrl;
+      }
+
+      function runLiveServerSearch(queryText) {
+        if (!useLiveServerSearch || !origForm || !origSearchInput) return;
+
+        var qTrim = String(queryText || '').trim();
+        if (qTrim === lastFetchedQuery && !isServerFetching) {
+          return;
+        }
+
+        if (liveSearchAbort) {
+          try { liveSearchAbort.abort(); } catch (e) {}
+        }
+        liveSearchAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        isServerFetching = true;
+        searchWrap.classList.add('is-searching');
+        if (noMatchTd) {
+          noMatchTd.textContent = 'Mencari di seluruh data...';
+        }
+        if (flAuto && flAuto.emptyEl) {
+          flAuto.emptyEl.textContent = 'Mencari di seluruh data...';
+        }
+
+        var targetUrl = buildServerSearchUrl(qTrim);
+        var fetchOpts = {
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        };
+        if (liveSearchAbort) {
+          fetchOpts.signal = liveSearchAbort.signal;
+        }
+
+        fetch(targetUrl.toString(), fetchOpts)
+          .then(function (resp) {
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            return resp.text();
+          })
+          .then(function (html) {
+            var parser = new DOMParser();
+            var doc = parser.parseFromString(html, 'text/html');
+            var docTable = table.id
+              ? doc.getElementById(table.id)
+              : (doc.querySelectorAll(candidateSelector)[tableIdx] || null);
+
+            if (!docTable || !docTable.tBodies || !docTable.tBodies.length) {
+              throw new Error('Target table not found');
+            }
+
+            var docCard = docTable.closest('.table-card, .mapel-table-card, .form-section-card');
+            var docTbody = docTable.tBodies[0];
+
+            // Replace tbody rows cleanly while keeping searchInput focus intact
+            tbody.innerHTML = '';
+            dataRows = [];
+            emptyRows = [];
+
+            Array.from(docTbody.rows).forEach(function (srcTr) {
+              var importedTr = document.importNode(srcTr, true);
+              var onlyCell = importedTr.cells.length === 1 ? importedTr.cells[0] : null;
+              if (onlyCell && (onlyCell.colSpan > 1 || onlyCell.classList.contains('cell-empty'))) {
+                onlyCell.colSpan = onlyCell.colSpan + 1;
+                emptyRows.push(importedTr);
+              } else {
+                dataRows.push(importedTr);
+              }
+              tbody.appendChild(importedTr);
+            });
+
+            if (noMatchTd) {
+              noMatchTd.textContent = 'Tidak ada data yang cocok dengan pencarian atau filter.';
+            }
+            noMatchRow.style.display = 'none';
+            if (dataRows.length > 0) {
+              tbody.appendChild(noMatchRow);
+            }
+
+            // Sync manual mobile list if present
+            mobileCards = [];
+            if (mobileList && docCard) {
+              var docMobileList = docCard.querySelector('.mobile-card-list, .mobile-siswa-list');
+              if (!docMobileList && docCard.nextElementSibling && docCard.nextElementSibling.matches('.mobile-card-list, .mobile-siswa-list')) {
+                docMobileList = docCard.nextElementSibling;
+              }
+              if (docMobileList) {
+                mobileList.innerHTML = docMobileList.innerHTML;
+                Array.from(mobileList.children).forEach(function (mc) {
+                  if (!mc.classList.contains('mobile-card-item') && !mc.classList.contains('mobile-siswa-card') && !mc.classList.contains('mobile-empty-card')) {
+                    if (mc.querySelector('nav, .pagination')) {
+                      mc.style.display = 'none';
+                    }
+                  }
+                });
+                mobileCards = Array.from(mobileList.querySelectorAll('.mobile-card-item, .mobile-siswa-card'));
+              }
+            }
+
+            // Sync server pagination footer dynamically
+            var docPagination = null;
+            if (docCard) {
+              Array.from(docCard.children).forEach(function (ch) {
+                if (
+                  !ch.classList.contains('mobile-card-list') &&
+                  !ch.classList.contains('mobile-siswa-list') &&
+                  !ch.contains(docTable) &&
+                  (ch.querySelector('nav[role="navigation"], .pagination') || ch.matches('nav[role="navigation"]'))
+                ) {
+                  docPagination = ch;
+                }
+              });
+            }
+
+            if (docPagination) {
+              if (!desktopServerPagination) {
+                desktopServerPagination = document.createElement('div');
+                desktopServerPagination.className = 'fi-ta-footer';
+                desktopServerPagination.style.padding = '12px 16px';
+                card.appendChild(desktopServerPagination);
+              }
+              desktopServerPagination.innerHTML = docPagination.innerHTML;
+              desktopServerPagination.style.display = '';
+              hasServerPages = true;
+            } else if (desktopServerPagination) {
+              desktopServerPagination.innerHTML = '';
+              desktopServerPagination.style.display = 'none';
+            }
+
+            rowMeta = buildRowMetaList(dataRows, mobileCards);
+            wireRowMetaListeners();
+            applyAllSavedColVisibility();
+            updateColspans();
+
+            if (shouldAutoFlutterTable(table, card)) {
+              flAuto = buildAutoFlutterCardsForTable(table, card, tableWrap, rowMeta, function () {
+                var filtered = getFilteredMeta();
+                syncSelectionUI(filtered, getPageMeta(filtered));
+              });
+            }
+
+            initialSearchVal = qTrim;
+            lastFetchedQuery = qTrim;
+            isServerFetching = false;
+            searchWrap.classList.remove('is-searching');
+
+            if (qTrim === (searchInput.value || '').trim() && window.history && typeof window.history.replaceState === 'function') {
+              var newRelativeUrl = targetUrl.pathname + targetUrl.search + window.location.hash;
+              window.history.replaceState(null, '', newRelativeUrl);
+            }
+
+            renderTableState();
+          })
+          .catch(function (err) {
+            if (err && err.name === 'AbortError') return;
+            isServerFetching = false;
+            searchWrap.classList.remove('is-searching');
+            if (noMatchTd) {
+              noMatchTd.textContent = 'Tidak ada data yang cocok dengan pencarian atau filter.';
+            }
+            renderTableState();
+          });
+      }
+
+      // Wire row & mobile checkboxes + click to select
+      wireRowMetaListeners();
 
       masterCheck.addEventListener('change', function () {
         var filtered = getFilteredMeta();
@@ -2114,27 +2337,52 @@ document.addEventListener('DOMContentLoaded', function () {
         bulkMenu.classList.toggle('is-open');
       });
 
-      // Wire Search Input (live client filter + Enter submits server search if present)
+      // Wire Search Input (live client filter + seamless AJAX server search for paginated tables)
       searchInput.addEventListener('input', function () {
         searchClear.classList.toggle('is-visible', searchInput.value.length > 0);
         if (origSearchInput) origSearchInput.value = searchInput.value;
         currentPage = 1;
-        renderTableState();
+
+        if (useLiveServerSearch) {
+          if (searchInput.value.trim() !== lastFetchedQuery) {
+            if (noMatchTd) noMatchTd.textContent = 'Mencari di seluruh data...';
+            if (flAuto && flAuto.emptyEl) flAuto.emptyEl.textContent = 'Mencari di seluruh data...';
+          }
+          renderTableState();
+          if (liveSearchTimer) clearTimeout(liveSearchTimer);
+          var qVal = searchInput.value;
+          liveSearchTimer = setTimeout(function () {
+            runLiveServerSearch(qVal);
+          }, 220);
+        } else {
+          renderTableState();
+        }
       });
 
       searchInput.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter' && origForm) {
           ev.preventDefault();
           if (origSearchInput) origSearchInput.value = searchInput.value;
-          origForm.submit();
+          if (useLiveServerSearch) {
+            if (liveSearchTimer) clearTimeout(liveSearchTimer);
+            runLiveServerSearch(searchInput.value);
+          } else {
+            origForm.submit();
+          }
         }
       });
 
       searchClear.addEventListener('click', function () {
         searchInput.value = '';
         searchClear.classList.remove('is-visible');
+        if (origSearchInput) origSearchInput.value = '';
+        if (useLiveServerSearch) {
+          if (liveSearchTimer) clearTimeout(liveSearchTimer);
+          runLiveServerSearch('');
+          searchInput.focus();
+          return;
+        }
         if (origSearchInput && initialSearchVal && origForm) {
-          origSearchInput.value = '';
           origForm.submit();
           return;
         }

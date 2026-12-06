@@ -227,7 +227,7 @@
                     @empty
                     <tr>
                         <td colspan="6" style="text-align:center; padding:42px 16px; color:var(--text-secondary); font-weight:600;">
-                            Belum ada data siswa
+                            {{ request()->filled('search') || request()->filled('kelas') ? 'Tidak ada data siswa yang cocok dengan pencarian atau filter.' : 'Belum ada data siswa' }}
                         </td>
                     </tr>
                     @endforelse
