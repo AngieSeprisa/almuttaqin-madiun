@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Kamar;
 use App\Models\Lembaga;
 use App\Models\PondokCapaianMateri;
 use App\Models\PondokMateri;
@@ -101,23 +102,35 @@ class PondokCapaianMateriController extends Controller
     {
         $baseQuery = $this->activeSiswaQuery();
 
-        $kelasList = (clone $baseQuery)
-            ->whereNotNull('kelas')
-            ->where('kelas', '!=', '')
-            ->distinct()
-            ->orderBy('kelas')
-            ->pluck('kelas');
+        $masterKamars = (class_exists(Kamar::class) && method_exists(Kamar::class, 'daftarNamaKamarAktif'))
+            ? Kamar::daftarNamaKamarAktif()
+            : collect();
 
-        if ($request->filled('kelas')) {
-            $baseQuery->where('kelas', trim((string) $request->kelas));
+        $siswaKamars = (clone $baseQuery)
+            ->whereNotNull('kamar')
+            ->where('kamar', '!=', '')
+            ->where('kamar', '!=', '-')
+            ->distinct()
+            ->orderBy('kamar')
+            ->pluck('kamar');
+
+        $kamarList = $masterKamars
+            ->merge($siswaKamars)
+            ->map(fn ($v) => trim((string) $v))
+            ->filter(fn ($v) => $v !== '' && $v !== '-')
+            ->unique()
+            ->values();
+
+        if ($request->filled('kamar')) {
+            $baseQuery->where('kamar', trim((string) $request->kamar));
         }
 
         if ($request->filled('search')) {
             $s = trim((string) $request->search);
             $baseQuery->where(function ($q) use ($s) {
                 $q->where('nama_lengkap', 'like', "%{$s}%")
-                  ->orWhere('kelas', 'like', "%{$s}%")
                   ->orWhere('kamar', 'like', "%{$s}%")
+                  ->orWhere('kelas', 'like', "%{$s}%")
                   ->orWhereHas('pendaftaran', function ($p) use ($s) {
                       $p->where('nisn', 'like', "%{$s}%");
                   })
@@ -177,7 +190,7 @@ class PondokCapaianMateriController extends Controller
 
         return view('pondok.capaian_index', compact(
             'siswas',
-            'kelasList',
+            'kamarList',
             'summaryMap',
             'canEdit'
         ));

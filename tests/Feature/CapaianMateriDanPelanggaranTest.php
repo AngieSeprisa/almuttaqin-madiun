@@ -329,6 +329,7 @@ class CapaianMateriDanPelanggaranTest extends TestCase
                 'nama_lengkap' => sprintf('A%02d Santri Contoh', $i),
                 'jenjang'      => 'SMP',
                 'kelas'        => '7A',
+                'kamar'        => 'Asrama Putra 1',
                 'status'       => 'aktif',
             ]);
         }
@@ -337,15 +338,27 @@ class CapaianMateriDanPelanggaranTest extends TestCase
             'nama_lengkap'       => 'ZERI KENCANA MELATI',
             'jenjang'            => 'SMP',
             'kelas'              => '9A',
+            'kamar'              => 'Kamar Reguler Putri',
             'status'             => 'aktif',
             'kelas_pengajian_id' => $kelasReguler->id,
         ]);
 
-        // Halaman 1 tanpa pencarian: Zeri berada di halaman 2
+        // Halaman 1 menampilkan kolom & filter Kamar (bukan Kelas sekolah), Zeri berada di halaman 2
         $this->actingAs($this->yayasanUser)
             ->get(route('pondok.capaian.index'))
             ->assertOk()
+            ->assertSee('Semua Kamar')
+            ->assertSee('Asrama Putra 1')
+            ->assertSee('Kamar Reguler Putri')
+            ->assertDontSee('Semua Kelas')
             ->assertDontSee('ZERI KENCANA MELATI');
+
+        // Filter berdasarkan kamar langsung menyaring santri di kamar tersebut
+        $this->actingAs($this->yayasanUser)
+            ->get(route('pondok.capaian.index', ['kamar' => 'Kamar Reguler Putri']))
+            ->assertOk()
+            ->assertSee('ZERI KENCANA MELATI')
+            ->assertDontSee('A01 Santri Contoh');
 
         // Pencarian server (yang kini dipicu otomatis oleh live AJAX search di halaman 1) langsung menemukan Zeri
         \Illuminate\Support\Facades\DB::enableQueryLog();
@@ -353,7 +366,8 @@ class CapaianMateriDanPelanggaranTest extends TestCase
         $this->actingAs($this->yayasanUser)
             ->get(route('pondok.capaian.index', ['search' => 'zer']))
             ->assertOk()
-            ->assertSee('ZERI KENCANA MELATI');
+            ->assertSee('ZERI KENCANA MELATI')
+            ->assertSee('Kamar Reguler Putri');
 
         // Pastikan SQL tidak pernah menanyakan kolom siswas.nisn yang tidak ada di MySQL
         $queries = collect(\Illuminate\Support\Facades\DB::getQueryLog())->pluck('query')->implode("\n");
@@ -371,6 +385,6 @@ class CapaianMateriDanPelanggaranTest extends TestCase
         $this->actingAs($this->yayasanUser)
             ->get(route('pondok.capaian.index', ['search' => 'tidak-ada-nama-ini-xyz']))
             ->assertOk()
-            ->assertSee('Tidak ada data siswa yang cocok dengan pencarian atau filter.');
+            ->assertSee('Tidak ada data santri yang cocok dengan pencarian atau filter.');
     }
 }

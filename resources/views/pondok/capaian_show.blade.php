@@ -508,12 +508,15 @@
      data-csrf="{{ csrf_token() }}"
      data-editable="{{ $isEditMode ? '1' : '0' }}">
 
-    {{-- Identitas Siswa --}}
+    {{-- Identitas Santri --}}
+    @php
+        $kamarTampil = trim((string) ($siswa->kamar ?? ''));
+    @endphp
     <div class="cm-student-bar">
         <div class="cm-student-identity">
             <div class="cm-student-avatar">{{ $initials ?: 'S' }}</div>
             <span class="cm-student-name">{{ $siswa->nama_lengkap }}</span>
-            <span class="cm-student-kelas">{{ $siswa->kelas_tampil }}</span>
+            <span class="cm-student-kelas">{{ $kamarTampil !== '' && $kamarTampil !== '-' ? $kamarTampil : 'Belum diplot' }}</span>
         </div>
     </div>
 

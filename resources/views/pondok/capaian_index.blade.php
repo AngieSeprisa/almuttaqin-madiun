@@ -130,28 +130,28 @@
     {{-- Filter Card --}}
     <div class="filter-card" style="display:none;">
         <form action="{{ route('pondok.capaian.index') }}" method="GET">
-            @if($kelasList->isNotEmpty())
-            <select name="kelas" class="form-select" aria-label="Kelas" onchange="this.form.submit()">
-                <option value="">Semua Kelas</option>
-                @foreach($kelasList as $kls)
-                    <option value="{{ $kls }}" {{ request('kelas') === $kls ? 'selected' : '' }}>{{ $kls }}</option>
+            @if($kamarList->isNotEmpty())
+            <select name="kamar" class="form-select" aria-label="Kamar" onchange="this.form.submit()">
+                <option value="">Semua Kamar</option>
+                @foreach($kamarList as $kmr)
+                    <option value="{{ $kmr }}" {{ request('kamar') === $kmr ? 'selected' : '' }}>{{ $kmr }}</option>
                 @endforeach
             </select>
             @endif
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama siswa...">
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama santri atau kamar...">
             <a href="{{ route('pondok.capaian.index') }}" class="filter-btn-reset" title="Reset">Reset</a>
         </form>
     </div>
 
-    {{-- Tabel Capaian Materi Siswa --}}
+    {{-- Tabel Capaian Materi Santri --}}
     <div class="table-card">
         <div class="table-wrapper">
             <table class="modern-table">
                 <thead>
                     <tr>
                         <th style="width:52px; text-align:center;">No</th>
-                        <th>Nama Siswa</th>
-                        <th style="width:140px;">Kelas</th>
+                        <th>Nama Santri</th>
+                        <th style="width:185px;">Kamar</th>
                         <th style="width:210px;">Al-Qur'an</th>
                         <th style="width:210px;">Al-Hadist</th>
                         <th style="width:170px; text-align:center;">Aksi</th>
@@ -179,7 +179,10 @@
                             {{ $siswa->nama_lengkap }}
                         </td>
                         <td>
-                            <span class="cm-kelas-badge">{{ $siswa->kelas_tampil }}</span>
+                            @php
+                                $kamarTampil = trim((string) ($siswa->kamar ?? ''));
+                            @endphp
+                            <span class="cm-kelas-badge">{{ $kamarTampil !== '' && $kamarTampil !== '-' ? $kamarTampil : 'Belum diplot' }}</span>
                         </td>
                         <td>
                             <div class="cm-prog-wrap">
@@ -227,7 +230,7 @@
                     @empty
                     <tr>
                         <td colspan="6" style="text-align:center; padding:42px 16px; color:var(--text-secondary); font-weight:600;">
-                            {{ request()->filled('search') || request()->filled('kelas') ? 'Tidak ada data siswa yang cocok dengan pencarian atau filter.' : 'Belum ada data siswa' }}
+                            {{ request()->filled('search') || request()->filled('kamar') ? 'Tidak ada data santri yang cocok dengan pencarian atau filter.' : 'Belum ada data santri' }}
                         </td>
                     </tr>
                     @endforelse
