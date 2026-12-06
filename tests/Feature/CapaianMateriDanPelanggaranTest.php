@@ -348,10 +348,18 @@ class CapaianMateriDanPelanggaranTest extends TestCase
             ->assertDontSee('ZERI KENCANA MELATI');
 
         // Pencarian server (yang kini dipicu otomatis oleh live AJAX search di halaman 1) langsung menemukan Zeri
+        \Illuminate\Support\Facades\DB::enableQueryLog();
+        \Illuminate\Support\Facades\DB::flushQueryLog();
         $this->actingAs($this->yayasanUser)
             ->get(route('pondok.capaian.index', ['search' => 'zer']))
             ->assertOk()
             ->assertSee('ZERI KENCANA MELATI');
+
+        // Pastikan SQL tidak pernah menanyakan kolom siswas.nisn yang tidak ada di MySQL
+        $queries = collect(\Illuminate\Support\Facades\DB::getQueryLog())->pluck('query')->implode("\n");
+        $this->assertStringNotContainsString('or "nisn" like', strtolower($queries));
+        $this->assertStringNotContainsString('or `nisn` like', strtolower($queries));
+        \Illuminate\Support\Facades\DB::disableQueryLog();
 
         // Pencarian berdasarkan nama kelas pengajian juga menemukan Zeri
         $this->actingAs($this->yayasanUser)

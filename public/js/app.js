@@ -2121,8 +2121,9 @@ document.addEventListener('DOMContentLoaded', function () {
       }
 
       function buildServerSearchUrl(queryText) {
-        var actionAttr = origForm.getAttribute('action') || window.location.href;
-        var targetUrl = new URL(actionAttr, window.location.origin);
+        var actionAttr = origForm.getAttribute('action') || window.location.pathname;
+        var parsedAction = new URL(actionAttr, window.location.origin);
+        var targetUrl = new URL(parsedAction.pathname, window.location.origin);
         var params = new URLSearchParams();
         var fd = new FormData(origForm);
         var searchFieldName = origSearchInput.getAttribute('name') || 'search';

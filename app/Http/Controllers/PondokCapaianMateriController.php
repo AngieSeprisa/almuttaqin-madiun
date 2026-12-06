@@ -116,9 +116,11 @@ class PondokCapaianMateriController extends Controller
             $s = trim((string) $request->search);
             $baseQuery->where(function ($q) use ($s) {
                 $q->where('nama_lengkap', 'like', "%{$s}%")
-                  ->orWhere('nisn', 'like', "%{$s}%")
                   ->orWhere('kelas', 'like', "%{$s}%")
                   ->orWhere('kamar', 'like', "%{$s}%")
+                  ->orWhereHas('pendaftaran', function ($p) use ($s) {
+                      $p->where('nisn', 'like', "%{$s}%");
+                  })
                   ->orWhereHas('kelasPengajian', function ($kp) use ($s) {
                       $kp->where('nama_kelas', 'like', "%{$s}%");
                   });
