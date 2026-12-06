@@ -59,7 +59,23 @@ class Kamar extends Model
     }
 
     /**
-     * Gabungkan daftar kamar aktif dari tabel kamars dan kolom siswas.kamar yang ada.
+     * Deteksi nama kamar placeholder kosong atau default "Reguler" polos (bukan "Kamar Reguler Putra/Putri").
+     */
+    public static function isPlaceholderKamar(?string $nama): bool
+    {
+        $clean = mb_strtolower(trim((string) $nama), 'UTF-8');
+        if ($clean === '' || $clean === '-') {
+            return true;
+        }
+
+        $clean = trim((string) preg_replace('/\s+/u', ' ', $clean));
+
+        return in_array($clean, ['reguler', 'kamar reguler'], true);
+    }
+
+    /**
+     * Gabungkan daftar kamar aktif dari tabel kamars dan kolom siswas.kamar yang ada
+     * (mengecualikan kamar placeholder kosong / "Reguler" polos).
      */
     public static function daftarNamaKamarAktif(): Collection
     {
@@ -86,7 +102,7 @@ class Kamar extends Model
 
         foreach ($masterKamars->concat($siswaKamars) as $nama) {
             $clean = trim((string) $nama);
-            if ($clean === '' || $clean === '-') {
+            if (self::isPlaceholderKamar($clean)) {
                 continue;
             }
 
@@ -96,6 +112,10 @@ class Kamar extends Model
             // Kunci perbandingan tanpa awalan "Kamar "
             $baseName = trim((string) preg_replace('/^kamar\s+/iu', '', $clean));
             $key = mb_strtolower($baseName);
+
+            if ($key === '' || $key === 'reguler') {
+                continue;
+            }
 
             if (!isset($seenKeys[$key])) {
                 $seenKeys[$key] = $clean;

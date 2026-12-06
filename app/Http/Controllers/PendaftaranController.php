@@ -277,7 +277,7 @@ class PendaftaranController extends Controller
                     'nama_lengkap'   => $pendaftaran->nama_lengkap,
                     'jenjang'        => $pendaftaran->jenjang ?? 'Reguler',
                     'jenis_kelamin'  => $pendaftaran->jenis_kelamin,
-                    'kamar'          => 'Reguler',
+                    'kamar'          => null,
                     'status'         => 'aktif',
                     'pendaftaran_id' => $pendaftaran->id,
                 ]);

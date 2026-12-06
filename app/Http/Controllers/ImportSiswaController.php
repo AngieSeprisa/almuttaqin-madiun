@@ -720,11 +720,12 @@ class ImportSiswaController extends Controller
                     $pendaftaranData['jenjang'] = $finalJenjang;
                     $pendaftaran = Pendaftaran::create($pendaftaranData);
 
+                    $cleanKamar = ($kamar !== null && !\App\Models\Kamar::isPlaceholderKamar($kamar)) ? $kamar : null;
                     $newSiswa = Siswa::create([
                         'nama_lengkap' => $nama,
                         'jenjang' => $finalJenjang,
                         'kelas' => $kelas,
-                        'kamar' => $kamar ?? 'Reguler',
+                        'kamar' => $cleanKamar,
                         'status' => $finalStatus,
                         'pendaftaran_id' => $pendaftaran->id,
                     ]);

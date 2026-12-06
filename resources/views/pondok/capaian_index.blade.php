@@ -130,12 +130,15 @@
     {{-- Filter Card --}}
     <div class="filter-card" style="display:none;">
         <form action="{{ route('pondok.capaian.index') }}" method="GET">
-            @if($kamarList->isNotEmpty())
+            @if($kamarList->isNotEmpty() || !empty($hasUnplottedKamar))
             <select name="kamar" class="form-select" aria-label="Kamar" onchange="this.form.submit()">
                 <option value="">Semua Kamar</option>
                 @foreach($kamarList as $kmr)
                     <option value="{{ $kmr }}" {{ request('kamar') === $kmr ? 'selected' : '' }}>{{ $kmr }}</option>
                 @endforeach
+                @if(!empty($hasUnplottedKamar))
+                    <option value="__belum_diplot__" {{ request('kamar') === '__belum_diplot__' ? 'selected' : '' }}>Belum diplot</option>
+                @endif
             </select>
             @endif
             <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama santri atau kamar...">
@@ -182,7 +185,7 @@
                             @php
                                 $kamarTampil = trim((string) ($siswa->kamar ?? ''));
                             @endphp
-                            <span class="cm-kelas-badge">{{ $kamarTampil !== '' && $kamarTampil !== '-' ? $kamarTampil : 'Belum diplot' }}</span>
+                            <span class="cm-kelas-badge">{{ !\App\Models\Kamar::isPlaceholderKamar($kamarTampil) ? $kamarTampil : 'Belum diplot' }}</span>
                         </td>
                         <td>
                             <div class="cm-prog-wrap">

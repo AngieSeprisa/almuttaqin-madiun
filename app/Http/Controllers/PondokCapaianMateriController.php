@@ -117,12 +117,27 @@ class PondokCapaianMateriController extends Controller
         $kamarList = $masterKamars
             ->merge($siswaKamars)
             ->map(fn ($v) => trim((string) $v))
-            ->filter(fn ($v) => $v !== '' && $v !== '-')
-            ->unique()
+            ->filter(fn ($v) => !Kamar::isPlaceholderKamar($v))
+            ->unique(fn ($v) => mb_strtolower($v, 'UTF-8'))
             ->values();
 
+        $hasUnplottedKamar = (clone $baseQuery)
+            ->where(function ($q) {
+                $q->whereNull('kamar')
+                  ->orWhereRaw("LOWER(TRIM(COALESCE(kamar, ''))) IN ('', '-', 'reguler', 'kamar reguler')");
+            })
+            ->exists();
+
         if ($request->filled('kamar')) {
-            $baseQuery->where('kamar', trim((string) $request->kamar));
+            $kamarFilter = trim((string) $request->kamar);
+            if ($kamarFilter === '__belum_diplot__') {
+                $baseQuery->where(function ($q) {
+                    $q->whereNull('kamar')
+                      ->orWhereRaw("LOWER(TRIM(COALESCE(kamar, ''))) IN ('', '-', 'reguler', 'kamar reguler')");
+                });
+            } else {
+                $baseQuery->where('kamar', $kamarFilter);
+            }
         }
 
         if ($request->filled('search')) {
@@ -191,6 +206,7 @@ class PondokCapaianMateriController extends Controller
         return view('pondok.capaian_index', compact(
             'siswas',
             'kamarList',
+            'hasUnplottedKamar',
             'summaryMap',
             'canEdit'
         ));

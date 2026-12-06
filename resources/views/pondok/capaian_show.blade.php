@@ -516,7 +516,7 @@
         <div class="cm-student-identity">
             <div class="cm-student-avatar">{{ $initials ?: 'S' }}</div>
             <span class="cm-student-name">{{ $siswa->nama_lengkap }}</span>
-            <span class="cm-student-kelas">{{ $kamarTampil !== '' && $kamarTampil !== '-' ? $kamarTampil : 'Belum diplot' }}</span>
+            <span class="cm-student-kelas">{{ !\App\Models\Kamar::isPlaceholderKamar($kamarTampil) ? $kamarTampil : 'Belum diplot' }}</span>
         </div>
     </div>
 

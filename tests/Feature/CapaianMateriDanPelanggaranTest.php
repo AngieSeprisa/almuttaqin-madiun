@@ -386,5 +386,49 @@ class CapaianMateriDanPelanggaranTest extends TestCase
             ->get(route('pondok.capaian.index', ['search' => 'tidak-ada-nama-ini-xyz']))
             ->assertOk()
             ->assertSee('Tidak ada data santri yang cocok dengan pencarian atau filter.');
+
+        // Pastikan kamar placeholder "Reguler" polos tidak masuk dropdown, sementara "Kamar Reguler Putri" tetap ada
+        \App\Models\Kamar::create([
+            'nama_kamar'      => 'Reguler',
+            'kategori_asrama' => 'Umum',
+            'urutan'          => 1,
+            'is_active'       => true,
+        ]);
+        $santriBaru = Siswa::create([
+            'nama_lengkap' => 'Santri Baru Belum Diplot',
+            'jenjang'      => 'SMP',
+            'kelas'        => '7A',
+            'kamar'        => null,
+            'status'       => 'aktif',
+        ]);
+
+        $daftarKamar = \App\Models\Kamar::daftarNamaKamarAktif();
+        $this->assertFalse($daftarKamar->contains('Reguler'));
+        $this->assertTrue($daftarKamar->contains('Kamar Reguler Putri'));
+
+        $this->actingAs($this->yayasanUser)
+            ->get(route('pondok.capaian.index', ['kamar' => '__belum_diplot__']))
+            ->assertOk()
+            ->assertSee('Santri Baru Belum Diplot')
+            ->assertSee('Belum diplot')
+            ->assertDontSee('ZERI KENCANA MELATI');
+
+        $santriRegulerPolos = Siswa::create([
+            'nama_lengkap' => 'Santri Legacy Reguler Polos',
+            'jenjang'      => 'SMP',
+            'kelas'        => '7B',
+            'kamar'        => 'Reguler',
+            'status'       => 'aktif',
+        ]);
+
+        // Verifikasi migration pembersihan menghapus "Reguler" polos namun mempertahankan "Kamar Reguler Putri" & "Abu Bakar"
+        $migration = require database_path('migrations/2026_12_06_163000_cleanup_placeholder_reguler_kamar.php');
+        $migration->up();
+
+        $this->assertDatabaseMissing('kamars', ['nama_kamar' => 'Reguler']);
+        $this->assertSame('Kamar Reguler Putri', Siswa::where('nama_lengkap', 'ZERI KENCANA MELATI')->value('kamar'));
+        $this->assertSame('Abu Bakar', $this->siswaSmp->fresh()->kamar);
+        $this->assertNull($santriRegulerPolos->fresh()->kamar);
+        $this->assertNull($santriBaru->fresh()->kamar);
     }
 }

@@ -101,14 +101,13 @@ class PlottingKamarController extends Controller
     public static function seedStandar(?Lembaga $pondok = null): int
     {
         $standarKamars = [
-            ['nama_kamar' => 'Reguler',   'kategori_asrama' => 'Umum',  'urutan' => 1],
-            ['nama_kamar' => 'Abu Bakar', 'kategori_asrama' => 'Putra', 'urutan' => 2],
-            ['nama_kamar' => 'Umar',      'kategori_asrama' => 'Putra', 'urutan' => 3],
-            ['nama_kamar' => 'Utsman',    'kategori_asrama' => 'Putra', 'urutan' => 4],
-            ['nama_kamar' => 'Ali',       'kategori_asrama' => 'Putra', 'urutan' => 5],
-            ['nama_kamar' => 'Khadijah',  'kategori_asrama' => 'Putri', 'urutan' => 6],
-            ['nama_kamar' => 'Aisyah',    'kategori_asrama' => 'Putri', 'urutan' => 7],
-            ['nama_kamar' => 'Fathimah',  'kategori_asrama' => 'Putri', 'urutan' => 8],
+            ['nama_kamar' => 'Abu Bakar', 'kategori_asrama' => 'Putra', 'urutan' => 1],
+            ['nama_kamar' => 'Umar',      'kategori_asrama' => 'Putra', 'urutan' => 2],
+            ['nama_kamar' => 'Utsman',    'kategori_asrama' => 'Putra', 'urutan' => 3],
+            ['nama_kamar' => 'Ali',       'kategori_asrama' => 'Putra', 'urutan' => 4],
+            ['nama_kamar' => 'Khadijah',  'kategori_asrama' => 'Putri', 'urutan' => 5],
+            ['nama_kamar' => 'Aisyah',    'kategori_asrama' => 'Putri', 'urutan' => 6],
+            ['nama_kamar' => 'Fathimah',  'kategori_asrama' => 'Putri', 'urutan' => 7],
         ];
 
         $existingKamars = Kamar::all();
@@ -177,10 +176,10 @@ class PlottingKamarController extends Controller
             ->orderBy('nama_kamar')
             ->get();
 
-        // Auto-sinkronisasi nama kamar yang sudah ada di tabel siswas ke tabel kamars
+        // Auto-sinkronisasi nama kamar yang sudah ada di tabel siswas ke tabel kamars (kecuali placeholder kosong/Reguler polos)
         foreach ($allActiveSiswa as $s) {
             $namaKamarSiswa = trim((string) ($s->kamar ?? ''));
-            if ($namaKamarSiswa !== '' && $namaKamarSiswa !== '-') {
+            if (!Kamar::isPlaceholderKamar($namaKamarSiswa)) {
                 $matched = $dbKamars->first(fn ($k) => self::isSameKamar($namaKamarSiswa, $k->nama_kamar));
                 if (!$matched) {
                     $penghuniKamarIni = $allActiveSiswa->filter(fn ($item) => self::isSameKamar($item->kamar, $namaKamarSiswa));
@@ -236,10 +235,9 @@ class PlottingKamarController extends Controller
             ];
         }
 
-        // Santri aktif yang belum memiliki kamar
+        // Santri aktif yang belum memiliki kamar (termasuk yang masih bernilai placeholder kosong/Reguler polos)
         $belumTerdaftar = $filteredSiswa->filter(function ($s) {
-            $kamarVal = trim((string) ($s->kamar ?? ''));
-            return $kamarVal === '' || $kamarVal === '-';
+            return Kamar::isPlaceholderKamar($s->kamar);
         })->values();
 
         $activeTab = $request->get('tab', 'kamar');
