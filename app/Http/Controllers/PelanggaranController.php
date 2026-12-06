@@ -7,6 +7,7 @@ use App\Models\Pelanggaran;
 use App\Models\Siswa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class PelanggaranController extends Controller
 {
@@ -51,33 +52,74 @@ class PelanggaranController extends Controller
     }
 
     /**
-     * Simpan data pelanggaran baru.
+     * Simpan data pelanggaran baru (mendukung 1 siswa atau banyak siswa sekaligus,
+     * masing-masing tersimpan sebagai baris tersendiri di tabel pelanggarans).
      */
     public function store(Request $request)
     {
+        $rawIds = $request->input('siswa_ids', []);
+        if (!is_array($rawIds)) {
+            $rawIds = ($rawIds !== null && $rawIds !== '') ? [$rawIds] : [];
+        }
+        if (empty($rawIds) && $request->filled('siswa_id')) {
+            $rawIds = [$request->input('siswa_id')];
+        }
+
+        $cleanIds = array_values(array_unique(array_filter(
+            array_map('intval', $rawIds),
+            fn (int $id) => $id > 0
+        )));
+
+        $request->merge(['siswa_ids' => $cleanIds]);
+
         $validated = $request->validate([
-            'siswa_id'    => ['required', 'integer', 'exists:siswas,id'],
+            'siswa_ids'   => ['required', 'array', 'min:1'],
+            'siswa_ids.*' => ['required', 'integer', 'exists:siswas,id'],
             'pelanggaran' => ['required', 'string', 'max:2000'],
         ], [
-            'siswa_id.required'    => 'Nama siswa wajib dipilih.',
-            'siswa_id.exists'      => 'Siswa yang dipilih tidak ditemukan.',
+            'siswa_ids.required'   => 'Pilih minimal satu nama siswa.',
+            'siswa_ids.min'        => 'Pilih minimal satu nama siswa.',
+            'siswa_ids.*.exists'   => 'Salah satu siswa yang dipilih tidak ditemukan.',
             'pelanggaran.required' => 'Pelanggaran wajib diisi.',
         ]);
 
-        $this->ensureSiswaInRoom((int) $validated['siswa_id']);
+        foreach ($validated['siswa_ids'] as $siswaId) {
+            $this->ensureSiswaInRoom((int) $siswaId);
+        }
 
-        $siswa = Siswa::with('kelasPengajian')->findOrFail($validated['siswa_id']);
+        $siswasById = Siswa::with('kelasPengajian')
+            ->whereIn('id', $validated['siswa_ids'])
+            ->get()
+            ->keyBy('id');
 
-        Pelanggaran::create([
-            'siswa_id'    => $siswa->id,
-            'nama_siswa'  => $siswa->nama_lengkap,
-            'kelas'       => $siswa->kelas_tampil,
-            'pelanggaran' => trim($validated['pelanggaran']),
-            'created_by'  => Auth::id(),
-        ]);
+        $pelanggaranText = trim($validated['pelanggaran']);
+        $creatorId = Auth::id();
+        $savedCount = 0;
+
+        DB::transaction(function () use ($validated, $siswasById, $pelanggaranText, $creatorId, &$savedCount) {
+            foreach ($validated['siswa_ids'] as $siswaId) {
+                $siswa = $siswasById->get((int) $siswaId);
+                if (!$siswa) {
+                    continue;
+                }
+
+                Pelanggaran::create([
+                    'siswa_id'    => $siswa->id,
+                    'nama_siswa'  => $siswa->nama_lengkap,
+                    'kelas'       => $siswa->kelas_tampil,
+                    'pelanggaran' => $pelanggaranText,
+                    'created_by'  => $creatorId,
+                ]);
+                $savedCount++;
+            }
+        });
+
+        $msg = $savedCount > 1
+            ? "Data pelanggaran berhasil disimpan untuk {$savedCount} siswa."
+            : 'Data pelanggaran berhasil disimpan.';
 
         return redirect()->route('pelanggaran.input')
-            ->with('success', 'Data pelanggaran berhasil disimpan.');
+            ->with('success', $msg);
     }
 
     /**

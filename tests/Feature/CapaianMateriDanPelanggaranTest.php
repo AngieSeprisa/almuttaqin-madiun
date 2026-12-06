@@ -431,4 +431,58 @@ class CapaianMateriDanPelanggaranTest extends TestCase
         $this->assertNull($santriRegulerPolos->fresh()->kamar);
         $this->assertNull($santriBaru->fresh()->kamar);
     }
+
+    public function test_input_pelanggaran_bersama_banyak_siswa_tersimpan_terpisah_per_baris_dan_terisolasi_room(): void
+    {
+        $siswaSmp2 = Siswa::create([
+            'nama_lengkap' => 'Budi Pratama',
+            'jenjang'      => 'SMP',
+            'kelas'        => '8B',
+            'kamar'        => 'Umar',
+            'status'       => 'aktif',
+        ]);
+
+        // 1. Input 1 pelanggaran bersama untuk 2 siswa sekaligus (Ahmad Fauzan 7A & Budi Pratama 8B)
+        $res = $this->actingAs($this->yayasanUser)
+            ->post(route('pelanggaran.store'), [
+                'siswa_ids'   => [$this->siswaSmp->id, $siswaSmp2->id, $this->siswaSmp->id],
+                'pelanggaran' => 'Keluar area pondok tanpa izin bersama-sama',
+            ]);
+
+        $res->assertRedirect(route('pelanggaran.input'));
+        $res->assertSessionHas('success', 'Data pelanggaran berhasil disimpan untuk 2 siswa.');
+
+        // 2. Tersimpan sebagai 2 baris terpisah di tabel pelanggarans dengan nama & kelas masing-masing
+        $records = Pelanggaran::where('pelanggaran', 'Keluar area pondok tanpa izin bersama-sama')->get();
+        $this->assertCount(2, $records);
+
+        $recAhmad = $records->firstWhere('siswa_id', $this->siswaSmp->id);
+        $recBudi = $records->firstWhere('siswa_id', $siswaSmp2->id);
+        $this->assertNotNull($recAhmad);
+        $this->assertNotNull($recBudi);
+        $this->assertSame('Ahmad Fauzan', $recAhmad->nama_siswa);
+        $this->assertSame('7A', $recAhmad->kelas);
+        $this->assertSame('Budi Pratama', $recBudi->nama_siswa);
+        $this->assertSame('8B', $recBudi->kelas);
+
+        // 3. Rekap Pelanggaran menampilkan kedua nama sendiri-sendiri
+        $this->actingAs($this->yayasanUser)
+            ->get(route('pelanggaran.rekap'))
+            ->assertOk()
+            ->assertSee('Ahmad Fauzan')
+            ->assertSee('Budi Pratama')
+            ->assertSee('Keluar area pondok tanpa izin bersama-sama');
+
+        // 4. Isolasi room: admin SD IT tidak bisa menyisipkan siswa SMP dalam batch multi-siswa
+        $this->actingAs($this->adminSdit)
+            ->post(route('pelanggaran.store'), [
+                'siswa_ids'   => [$this->siswaSdit->id, $this->siswaSmp->id],
+                'pelanggaran' => 'Pelanggaran lintas lembaga harus ditolak',
+            ])
+            ->assertStatus(403);
+
+        $this->assertDatabaseMissing('pelanggarans', [
+            'pelanggaran' => 'Pelanggaran lintas lembaga harus ditolak',
+        ]);
+    }
 }
