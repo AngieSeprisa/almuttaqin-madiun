@@ -32,6 +32,8 @@ class SelfRegistrationAndApprovalTest extends TestCase
         $regRes->assertStatus(200);
         $regRes->assertSee('DAFTAR AKUN BARU');
         $regRes->assertSee('Nama Lengkap (ID Login)');
+        $regRes->assertSee('lembagaDropdownTrigger');
+        $regRes->assertSee('lembagaDropdownPanel');
         $regRes->assertSee('Pondok Pesantren Al Muttaqin');
         $regRes->assertSee('SMP Al Muttaqin');
         $regRes->assertSee('SMA Al Muttaqin');
