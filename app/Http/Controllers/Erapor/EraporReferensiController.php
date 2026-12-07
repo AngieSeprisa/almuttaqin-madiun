@@ -69,9 +69,7 @@ class EraporReferensiController extends Controller
         if ($activeTab === 'siswa') {
             $sq = Siswa::with('pendaftaran')
                 ->forLembaga($lembaga->kode)
-                ->where(function ($q) {
-                    $q->whereNull('status')->orWhereRaw("LOWER(status) = 'aktif'");
-                });
+                ->masihTerdaftar();
 
             if ($siswaKelasFilter !== '') {
                 $sq->where('kelas', $siswaKelasFilter);

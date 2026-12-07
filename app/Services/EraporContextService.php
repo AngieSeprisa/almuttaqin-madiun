@@ -185,12 +185,10 @@ class EraporContextService
         }
 
         // Fallback untuk periode aktif yang belum disinkron snapshot-nya
+        // Tetap sertakan siswa yang sedang pulang / izin / sakit (hanya kecualikan lulus & mutasi)
         $lembaga = $periode->lembaga ?: Lembaga::find($periode->lembaga_id);
         $siswaQuery = Siswa::with('pendaftaran')
-            ->where(function ($q) {
-                $q->whereNull('status')
-                  ->orWhereRaw("LOWER(status) = 'aktif'");
-            });
+            ->masihTerdaftar();
 
         if ($lembaga) {
             $siswaQuery->forLembaga($lembaga->kode);
@@ -212,10 +210,7 @@ class EraporContextService
             ? collect([$onlyClassroom])
             : $this->classroomsForLembaga($lembaga);
 
-        $allSiswas = Siswa::where(function ($q) {
-                $q->whereNull('status')
-                  ->orWhereRaw("LOWER(status) = 'aktif'");
-            })
+        $allSiswas = Siswa::masihTerdaftar()
             ->forLembaga($lembaga->kode)
             ->get();
 

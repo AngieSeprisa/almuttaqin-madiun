@@ -624,4 +624,81 @@ class EraporPhase1Test extends TestCase
                 ->assertStatus(200);
         }
     }
+
+    public function test_students_with_pulang_or_sakit_status_are_included_in_erapor_while_lulus_and_mutasi_are_excluded(): void
+    {
+        $siswaPulang = Siswa::create([
+            'nama_lengkap'  => 'Rafi Sedang Pulang',
+            'jenjang'       => 'SMP',
+            'kelas'         => 'VII A',
+            'jenis_kelamin' => 'Laki-laki',
+            'status'        => 'pulang',
+        ]);
+
+        $siswaSakit = Siswa::create([
+            'nama_lengkap'  => 'Nadia Sedang Sakit',
+            'jenjang'       => 'SMP',
+            'kelas'         => 'VII A',
+            'jenis_kelamin' => 'Perempuan',
+            'status'        => 'sakit',
+        ]);
+
+        $siswaLulus = Siswa::create([
+            'nama_lengkap'  => 'Alumni Sudah Lulus',
+            'jenjang'       => 'SMP',
+            'kelas'         => 'VII A',
+            'jenis_kelamin' => 'Laki-laki',
+            'status'        => 'lulus',
+        ]);
+
+        $siswaMutasi = Siswa::create([
+            'nama_lengkap'  => 'Siswa Sudah Mutasi',
+            'jenjang'       => 'SMP',
+            'kelas'         => 'VII A',
+            'jenis_kelamin' => 'Perempuan',
+            'status'        => 'mutasi',
+        ]);
+
+        $periode = EraporPeriode::resolveActiveForLembaga($this->smp);
+        $ctx = app(\App\Services\EraporContextService::class);
+
+        // 1. Tanpa snapshot: siswa aktif (2) + pulang (1) + sakit (1) = 4 siswa; lulus & mutasi dikecualikan
+        $students = $ctx->studentsForClassroom($periode, $this->kelas7a);
+        $this->assertCount(4, $students);
+        $this->assertTrue($students->contains('id', $siswaPulang->id));
+        $this->assertTrue($students->contains('id', $siswaSakit->id));
+        $this->assertFalse($students->contains('id', $siswaLulus->id));
+        $this->assertFalse($students->contains('id', $siswaMutasi->id));
+
+        // 2. Setelah Sinkron Snapshot: pulang & sakit tetap masuk snapshot, lulus & mutasi tidak
+        $synced = $ctx->syncRombelSnapshot($periode, $this->kelas7a);
+        $this->assertSame(4, $synced);
+
+        $this->assertDatabaseHas('erapor_rombel_anggotas', [
+            'periode_id' => $periode->id,
+            'siswa_id'   => $siswaPulang->id,
+        ]);
+        $this->assertDatabaseHas('erapor_rombel_anggotas', [
+            'periode_id' => $periode->id,
+            'siswa_id'   => $siswaSakit->id,
+        ]);
+        $this->assertDatabaseMissing('erapor_rombel_anggotas', [
+            'periode_id' => $periode->id,
+            'siswa_id'   => $siswaLulus->id,
+        ]);
+        $this->assertDatabaseMissing('erapor_rombel_anggotas', [
+            'periode_id' => $periode->id,
+            'siswa_id'   => $siswaMutasi->id,
+        ]);
+
+        // 3. Tampil di Referensi tab siswa & Nilai Ekskul
+        $this->actingAs($this->adminSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->get(route('erapor.referensi.index', ['tab' => 'siswa']))
+            ->assertStatus(200)
+            ->assertSee('Rafi Sedang Pulang')
+            ->assertSee('Nadia Sedang Sakit')
+            ->assertDontSee('Alumni Sudah Lulus')
+            ->assertDontSee('Siswa Sudah Mutasi');
+    }
 }

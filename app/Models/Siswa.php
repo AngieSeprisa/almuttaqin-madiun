@@ -200,6 +200,20 @@ class Siswa extends Model
     }
 
     /**
+     * Scope siswa yang masih terdaftar aktif sebagai peserta didik
+     * (mencakup status 'aktif', 'pulang' / izin sambang, 'sakit', atau null;
+     * hanya mengecualikan siswa yang sudah 'lulus', 'mutasi', 'keluar', 'alumni', 'nonaktif', atau 'ditolak').
+     */
+    public function scopeMasihTerdaftar(Builder $query): Builder
+    {
+        return $query->where(function ($q) {
+            $q->whereNull('siswas.status')
+              ->orWhere('siswas.status', '')
+              ->orWhereRaw("LOWER(TRIM(siswas.status)) NOT IN ('lulus', 'mutasi', 'keluar', 'alumni', 'nonaktif', 'ditolak')");
+        });
+    }
+
+    /**
      * Scope filter santri/siswa berdasarkan room/lembaga yang aktif.
      * Room 'pondok' & 'yayasan' menampilkan semua santri,
      * sedangkan room lembaga formal (SMP, SMA, SD IT, RA, dll) hanya menyaring siswa lembaga tersebut.

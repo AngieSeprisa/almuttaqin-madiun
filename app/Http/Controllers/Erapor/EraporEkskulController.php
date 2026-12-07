@@ -64,9 +64,7 @@ class EraporEkskulController extends Controller
                 ->with('pendaftaran')
                 ->wherePivot('is_active', true)
                 ->forLembaga($lembaga->kode)
-                ->where(function ($q) {
-                    $q->whereNull('siswas.status')->orWhereRaw("LOWER(siswas.status) = 'aktif'");
-                });
+                ->masihTerdaftar();
 
             if ($filterKelas !== '') {
                 $memberQuery->where('siswas.kelas', $filterKelas);
@@ -174,6 +172,7 @@ class EraporEkskulController extends Controller
             ->with('pendaftaran')
             ->wherePivot('is_active', true)
             ->forLembaga($context['lembaga']->kode)
+            ->masihTerdaftar()
             ->orderBy('siswas.kelas')
             ->orderBy('siswas.nama_lengkap')
             ->get();
