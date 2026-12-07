@@ -1033,7 +1033,10 @@
 
                 {{-- SEKSI AL-QUR'AN: PENCAPAIAN KELAS (AWAL SURAT & AKHIR SURAT) --}}
                 <div id="jm_add_quran_wrap" style="display:flex; flex-direction:column; gap:10px; padding:12px 14px; border-radius:12px; background:var(--bg-card-header); border:1px solid var(--border-light);">
-                    <strong style="font-size:12px; color:#2563eb; text-transform:uppercase;">Pencapaian Kelas</strong>
+                    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                        <strong style="font-size:12px; color:#2563eb; text-transform:uppercase;">Pencapaian Kelas</strong>
+                        <span id="jm_add_quran_hint" style="font-size:11px; color:var(--text-muted);"></span>
+                    </div>
                     <div class="jm-quran-grid">
                         <div class="jm-surat-pair">
                             <div class="form-group" style="margin:0;">
@@ -1074,7 +1077,7 @@
                 <div id="jm_add_hadist_wrap" style="display:none; flex-direction:column; gap:12px; padding:12px 14px; border-radius:12px; background:var(--bg-card-header); border:1px solid var(--border-light);">
                     <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
                         <strong style="font-size:12px; color:#2563eb; text-transform:uppercase;">Pencapaian Kelas (Al-Hadist)</strong>
-                        <span style="font-size:11px; color:var(--text-muted);">Tentukan halaman & baris awal s/d akhir</span>
+                        <span id="jm_add_hadist_hint" style="font-size:11px; color:var(--text-muted);">Tentukan halaman & baris awal s/d akhir</span>
                     </div>
 
                     {{-- Baris Awal Hadist --}}
@@ -1489,6 +1492,185 @@
 <script>
 var SANTRI_BY_KELAS = @json($santriByKelas ?? []);
 var TARGET_LIST = @json($targetsForJs ?? []);
+var LATEST_CAPAIAN_MAP = @json($latestCapaianByKelasMateri ?? []);
+
+function getLatestCapaian(kelasId, materiId) {
+    if (!kelasId || !materiId || !LATEST_CAPAIAN_MAP) return null;
+    var key = String(kelasId) + '_' + String(materiId);
+    return LATEST_CAPAIAN_MAP[key] || null;
+}
+
+function updateCapaianHint(prefix, latestObj) {
+    var hHint = document.getElementById('jm_' + prefix + '_hadist_hint');
+    var qHint = document.getElementById('jm_' + prefix + '_quran_hint');
+
+    if (latestObj && latestObj.label) {
+        var suffix = latestObj.tanggal_label ? ' (' + latestObj.tanggal_label + ')' : '';
+        var msg = 'Melanjutkan pencapaian terakhir: ' + latestObj.label + suffix;
+        if (latestObj.kategori === 'al_hadist') {
+            if (hHint) {
+                hHint.textContent = msg;
+                hHint.style.color = '#0369a1';
+                hHint.style.fontWeight = '600';
+            }
+            if (qHint) {
+                qHint.textContent = '';
+            }
+        } else {
+            if (qHint) {
+                qHint.textContent = msg;
+                qHint.style.color = '#0369a1';
+                qHint.style.fontWeight = '600';
+            }
+            if (hHint) {
+                hHint.textContent = 'Tentukan halaman & baris awal s/d akhir';
+                hHint.style.color = 'var(--text-muted)';
+                hHint.style.fontWeight = '';
+            }
+        }
+        return;
+    }
+
+    if (hHint) {
+        hHint.textContent = 'Tentukan halaman & baris awal s/d akhir';
+        hHint.style.color = 'var(--text-muted)';
+        hHint.style.fontWeight = '';
+    }
+    if (qHint) {
+        qHint.textContent = '';
+        qHint.style.color = 'var(--text-muted)';
+        qHint.style.fontWeight = '';
+    }
+}
+
+function applyCapaianDefaults(prefix, targetObj) {
+    var elKls = document.getElementById('jm_' + prefix + '_kelas');
+    var elMat = document.getElementById('jm_' + prefix + '_materi');
+    var kelasId = (elKls && elKls.value) ? String(elKls.value) : (targetObj ? String(targetObj.kelas_id) : '');
+    var materiId = (elMat && elMat.value) ? String(elMat.value) : (targetObj ? String(targetObj.materi_id) : '');
+    var kat = targetObj ? targetObj.kategori : getMateriKategori(prefix);
+
+    var elCSurat = document.getElementById('jm_' + prefix + '_capaian_surat');
+    var elCAyat = document.getElementById('jm_' + prefix + '_capaian_ayat');
+    var elCSuratAkhir = document.getElementById('jm_' + prefix + '_capaian_surat_akhir');
+    var elCAyatAkhir = document.getElementById('jm_' + prefix + '_capaian_ayat_akhir');
+    var elCHal = document.getElementById('jm_' + prefix + '_capaian_hal');
+    var elCBar = document.getElementById('jm_' + prefix + '_capaian_baris');
+    var elCHalAwal = document.getElementById('jm_' + prefix + '_halaman_awal');
+    var elCBarAwal = document.getElementById('jm_' + prefix + '_baris_awal');
+    var elCHalAkhir = document.getElementById('jm_' + prefix + '_halaman_akhir');
+    var elCBarAkhir = document.getElementById('jm_' + prefix + '_baris_akhir');
+
+    var latest = (prefix === 'add') ? getLatestCapaian(kelasId, materiId) : null;
+    if (latest && latest.kategori !== kat) {
+        latest = null;
+    }
+
+    // Prioritaskan posisi terakhir pencapaian kelas pada kombinasi kelas & materi yang sama
+    if (latest) {
+        if (kat === 'al_hadist') {
+            var lHal = latest.halaman || 1;
+            var lBar = latest.baris || 1;
+            if (elCHalAwal) elCHalAwal.value = lHal;
+            if (elCBarAwal) elCBarAwal.value = lBar;
+            if (elCHalAkhir) elCHalAkhir.value = lHal;
+            if (elCBarAkhir) elCBarAkhir.value = lBar;
+            if (elCHal) elCHal.value = lHal;
+            if (elCBar) elCBar.value = lBar;
+            updateCapaianHint(prefix, latest);
+            return;
+        }
+
+        if (latest.surat_nomor && latest.ayat) {
+            var sVal = String(latest.surat_nomor);
+            var optValid = true;
+            if (elCSurat) {
+                var matchedOpt = elCSurat.querySelector('option[value="' + sVal + '"]');
+                if (!matchedOpt || matchedOpt.disabled) {
+                    optValid = false;
+                }
+            }
+            if (optValid) {
+                if (elCSurat) {
+                    elCSurat.value = sVal;
+                    syncFiSelect(elCSurat);
+                }
+                if (elCAyat) elCAyat.value = latest.ayat;
+                if (elCSuratAkhir) {
+                    elCSuratAkhir.value = sVal;
+                    syncFiSelect(elCSuratAkhir);
+                }
+                if (elCAyatAkhir) elCAyatAkhir.value = latest.ayat;
+                updateCapaianHint(prefix, latest);
+                return;
+            }
+        }
+    }
+
+    updateCapaianHint(prefix, null);
+
+    if (targetObj) {
+        if (targetObj.kategori === 'al_hadist') {
+            var hAwal = targetObj.halaman_awal || targetObj.target_halaman || 1;
+            var bAwal = targetObj.baris_awal || targetObj.target_baris || 1;
+            var hAkhir = targetObj.halaman_akhir || targetObj.halaman_awal || targetObj.target_halaman || 1;
+            var bAkhir = targetObj.baris_akhir || targetObj.baris_awal || targetObj.target_baris || 1;
+
+            if (elCHalAwal) elCHalAwal.value = hAwal;
+            if (elCBarAwal) elCBarAwal.value = bAwal;
+            if (elCHalAkhir) elCHalAkhir.value = hAkhir;
+            if (elCBarAkhir) elCBarAkhir.value = bAkhir;
+            if (elCHal) elCHal.value = hAkhir;
+            if (elCBar) elCBar.value = bAkhir;
+        } else {
+            var sAwal = String(targetObj.surat_nomor || 1);
+            var sAkhir = String(targetObj.surat_akhir_nomor || targetObj.surat_nomor || 1);
+            if (elCSurat) {
+                elCSurat.value = sAwal;
+                syncFiSelect(elCSurat);
+            }
+            if (elCAyat) elCAyat.value = targetObj.ayat || 1;
+            if (elCSuratAkhir) {
+                elCSuratAkhir.value = sAkhir;
+                syncFiSelect(elCSuratAkhir);
+            }
+            if (elCAyatAkhir) elCAyatAkhir.value = targetObj.ayat_akhir || targetObj.ayat || 1;
+        }
+        return;
+    }
+
+    // Jika belum ada jurnal sebelumnya maupun target, reset ke awal agar nilai materi sebelumnya tidak terbawa
+    if (prefix === 'add') {
+        if (kat === 'al_hadist') {
+            if (elCHalAwal) elCHalAwal.value = 1;
+            if (elCBarAwal) elCBarAwal.value = 1;
+            if (elCHalAkhir) elCHalAkhir.value = 1;
+            if (elCBarAkhir) elCBarAkhir.value = 1;
+            if (elCHal) elCHal.value = 1;
+            if (elCBar) elCBar.value = 1;
+        } else {
+            var firstEnabled = null;
+            if (elCSurat) {
+                for (var oi = 0; oi < elCSurat.options.length; oi++) {
+                    if (!elCSurat.options[oi].disabled) {
+                        firstEnabled = elCSurat.options[oi].value;
+                        break;
+                    }
+                }
+                if (firstEnabled !== null) {
+                    elCSurat.value = firstEnabled;
+                    syncFiSelect(elCSurat);
+                }
+            }
+            if (elCAyat) elCAyat.value = 1;
+            if (elCSuratAkhir && firstEnabled !== null) {
+                elCSuratAkhir.value = firstEnabled;
+                syncFiSelect(elCSuratAkhir);
+            }
+            if (elCAyatAkhir) elCAyatAkhir.value = 1;
+        }
+    }
+}
 
 function syncFiSelect(selectEl) {
     if (!selectEl) return;
@@ -1657,6 +1839,12 @@ function applyTargetToForm(prefix, targetObj, autoFillCapaian, candidateTargets)
             if (subEl) subEl.innerHTML = 'Silakan tambahkan target di menu <a href="{{ route("pondok.target.index") }}" style="color:#2563eb;font-weight:700;text-decoration:underline;">Target Pengajian</a> atau langsung isi pencapaian kelas di bawah.';
         }
         syncJurnalMateriMode(prefix);
+        if (autoFillCapaian) {
+            applyCapaianDefaults(prefix, null);
+        } else {
+            updateCapaianHint(prefix, null);
+        }
+        updateLiveIndikator(prefix);
         return;
     }
 
@@ -1719,32 +1907,7 @@ function applyTargetToForm(prefix, targetObj, autoFillCapaian, candidateTargets)
     syncJurnalMateriMode(prefix);
 
     if (autoFillCapaian) {
-        if (targetObj.kategori === 'al_hadist') {
-            var hAwal = targetObj.halaman_awal || targetObj.target_halaman || 1;
-            var bAwal = targetObj.baris_awal || targetObj.target_baris || 1;
-            var hAkhir = targetObj.halaman_akhir || targetObj.halaman_awal || targetObj.target_halaman || 1;
-            var bAkhir = targetObj.baris_akhir || targetObj.baris_awal || targetObj.target_baris || 1;
-
-            if (elCHalAwal) elCHalAwal.value = hAwal;
-            if (elCBarAwal) elCBarAwal.value = bAwal;
-            if (elCHalAkhir) elCHalAkhir.value = hAkhir;
-            if (elCBarAkhir) elCBarAkhir.value = bAkhir;
-            if (elCHal) elCHal.value = hAkhir;
-            if (elCBar) elCBar.value = bAkhir;
-        } else {
-            var sAwal = String(targetObj.surat_nomor || 1);
-            var sAkhir = String(targetObj.surat_akhir_nomor || targetObj.surat_nomor || 1);
-            if (elCSurat) {
-                elCSurat.value = sAwal;
-                syncFiSelect(elCSurat);
-            }
-            if (elCAyat) elCAyat.value = targetObj.ayat || 1;
-            if (elCSuratAkhir) {
-                elCSuratAkhir.value = sAkhir;
-                syncFiSelect(elCSuratAkhir);
-            }
-            if (elCAyatAkhir) elCAyatAkhir.value = targetObj.ayat_akhir || targetObj.ayat || 1;
-        }
+        applyCapaianDefaults(prefix, targetObj);
     }
 
     updateLiveIndikator(prefix);
@@ -1814,7 +1977,7 @@ function onJurnalKelasOrTanggalChanged(prefix, autoFillCapaian) {
 
     var candidates = getCandidateTargetsForKelas(kelasId, tanggalStr);
     if (candidates.length === 0) {
-        applyTargetToForm(prefix, null, false, []);
+        applyTargetToForm(prefix, null, autoFillCapaian !== false && prefix === 'add', []);
         return;
     }
 
@@ -1860,12 +2023,14 @@ function onJurnalMateriChanged(prefix) {
             applyTargetToForm(prefix, matched, prefix === 'add', candidates);
             return;
         }
-        // Tidak ada target untuk kombinasi kelas + materi ini: kosongkan target sebelumnya agar tidak bocor
-        applyTargetToForm(prefix, null, false, candidates);
+        // Tidak ada target untuk kombinasi kelas + materi ini: kosongkan target sebelumnya agar tidak bocor,
+        // lalu tetap isi capaian otomatis dari jurnal terakhir jika tersedia
+        applyTargetToForm(prefix, null, prefix === 'add', candidates);
         return;
     }
 
     syncJurnalMateriMode(prefix);
+    updateCapaianHint(prefix, null);
 }
 
 function updateLiveIndikator(prefix) {

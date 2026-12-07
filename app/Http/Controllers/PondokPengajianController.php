@@ -781,6 +781,8 @@ class PondokPengajianController extends Controller
 
         $jurnals = $query->orderByDesc('tanggal')->orderByDesc('id')->get();
 
+        $latestCapaianByKelasMateri = $this->buildLatestCapaianByKelasMateri();
+
         $stats = [
             'total'      => $jurnals->count(),
             'tercapai'   => $jurnals->where('status_ketercapaian', PondokJurnalMengaji::STATUS_TERCAPAI)->count(),
@@ -798,8 +800,110 @@ class PondokPengajianController extends Controller
             'daftarSurat',
             'sesiList',
             'santriByKelas',
+            'latestCapaianByKelasMateri',
             'isRekapPage'
         ));
+    }
+
+    /**
+     * Peta posisi akhir Pencapaian Kelas terbaru per kombinasi (kelas_pengajian_id, pondok_materi_id)
+     * tanpa terpengaruh filter tabel, agar form Input Jurnal otomatis melanjutkan halaman/ayat terakhir.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    protected function buildLatestCapaianByKelasMateri(): array
+    {
+        $rows = PondokJurnalMengaji::with('materi:id,kategori')
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id')
+            ->get([
+                'id',
+                'tanggal',
+                'kelas_pengajian_id',
+                'pondok_materi_id',
+                'halaman_akhir',
+                'baris_akhir',
+                'capaian_halaman',
+                'capaian_baris',
+                'capaian_surat_nomor',
+                'capaian_nama_surat',
+                'capaian_ayat',
+                'capaian_surat_akhir_nomor',
+                'capaian_nama_surat_akhir',
+                'capaian_ayat_akhir',
+                'is_khatam',
+                'lanjutan_materi_id',
+                'lanjutan_halaman_awal',
+                'lanjutan_baris_awal',
+                'lanjutan_halaman_akhir',
+                'lanjutan_baris_akhir',
+            ]);
+
+        $map = [];
+
+        foreach ($rows as $row) {
+            $kelasId  = (int) $row->kelas_pengajian_id;
+            $materiId = (int) $row->pondok_materi_id;
+            if ($kelasId <= 0 || $materiId <= 0) {
+                continue;
+            }
+
+            $tglStr   = Carbon::parse($row->tanggal)->format('Y-m-d');
+            $tglLabel = Carbon::parse($row->tanggal)->format('d/m/Y');
+            $isHadist = $row->materi?->isAlHadist() ?? false;
+
+            if ($isHadist && $row->is_khatam && !empty($row->lanjutan_materi_id)) {
+                $lanjutKey = $kelasId . '_' . (int) $row->lanjutan_materi_id;
+                if (!isset($map[$lanjutKey])) {
+                    $lHal = max(1, (int) ($row->lanjutan_halaman_akhir ?: $row->lanjutan_halaman_awal ?: 1));
+                    $lBar = max(1, (int) ($row->lanjutan_baris_akhir ?: $row->lanjutan_baris_awal ?: 1));
+                    $map[$lanjutKey] = [
+                        'kategori'      => PondokMateri::KATEGORI_AL_HADIST,
+                        'halaman'       => $lHal,
+                        'baris'         => $lBar,
+                        'label'         => "Hal. {$lHal} Baris {$lBar}",
+                        'tanggal'       => $tglStr,
+                        'tanggal_label' => $tglLabel,
+                    ];
+                }
+            }
+
+            $key = $kelasId . '_' . $materiId;
+            if (isset($map[$key])) {
+                continue;
+            }
+
+            if ($isHadist) {
+                $hal = max(1, (int) ($row->halaman_akhir ?: $row->capaian_halaman ?: 1));
+                $bar = max(1, (int) ($row->baris_akhir ?: $row->capaian_baris ?: 1));
+                $map[$key] = [
+                    'kategori'      => PondokMateri::KATEGORI_AL_HADIST,
+                    'halaman'       => $hal,
+                    'baris'         => $bar,
+                    'label'         => "Hal. {$hal} Baris {$bar}",
+                    'tanggal'       => $tglStr,
+                    'tanggal_label' => $tglLabel,
+                ];
+            } else {
+                $sAkhir = (int) ($row->capaian_surat_akhir_nomor ?: $row->capaian_surat_nomor ?: 0);
+                $aAkhir = (int) ($row->capaian_ayat_akhir ?: $row->capaian_ayat ?: 0);
+                if ($sAkhir > 0 && $aAkhir > 0) {
+                    $namaSurat = $row->capaian_nama_surat_akhir
+                        ?: ($row->capaian_nama_surat ?: (MushafMadinah::getSurat($sAkhir)['nama'] ?? "Surat {$sAkhir}"));
+                    $map[$key] = [
+                        'kategori'      => PondokMateri::KATEGORI_AL_QURAN,
+                        'surat_nomor'   => $sAkhir,
+                        'nama_surat'    => $namaSurat,
+                        'ayat'          => $aAkhir,
+                        'label'         => "QS. {$namaSurat} Ayat {$aAkhir}",
+                        'tanggal'       => $tglStr,
+                        'tanggal_label' => $tglLabel,
+                    ];
+                }
+            }
+        }
+
+        return $map;
     }
 
     public function storeJurnal(Request $request)

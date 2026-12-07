@@ -527,4 +527,101 @@ class PondokPengajianMenuTest extends TestCase
         $this->assertSame('Hal. 92 Baris 1 – Hal. 95 Baris 1', $jurnalHadist->target_label);
         $this->assertSame(PondokJurnalMengaji::STATUS_TERCAPAI, $jurnalHadist->status_ketercapaian);
     }
+
+    public function test_jurnal_mengaji_menyediakan_peta_capaian_terakhir_untuk_autofill_al_hadist_dan_al_quran(): void
+    {
+        MasterKelasPengajian::seedStandar();
+        $kelasReguler = MasterKelasPengajian::where('kode_kelas', 'KLS_REGULER')->firstOrFail();
+
+        $materiQuran = PondokMateri::create([
+            'kode_materi'    => 'QUR-AUTO',
+            'nama_materi'    => 'Al Quran',
+            'kategori'       => 'al_quran',
+            'paket_quran'    => 'reguler',
+            'halaman_awal'   => 1,
+            'halaman_akhir'  => 604,
+            'jumlah_halaman' => 604,
+        ]);
+
+        $materiHadist1 = PondokMateri::create([
+            'kode_materi'    => 'HAD-AUTO-1',
+            'nama_materi'    => 'kitabu tholaq',
+            'kategori'       => 'al_hadist',
+            'jumlah_halaman' => 150,
+            'jumlah_baris'   => 16,
+        ]);
+
+        $materiHadist2 = PondokMateri::create([
+            'kode_materi'    => 'HAD-AUTO-2',
+            'nama_materi'    => 'kitabu nikah',
+            'kategori'       => 'al_hadist',
+            'jumlah_halaman' => 120,
+            'jumlah_baris'   => 16,
+        ]);
+
+        // Jurnal lama Hadist: Hal. 90 Baris 1 - Hal. 92 Baris 1
+        $this->actingAs($this->user)->post(route('pondok.jurnal.store'), [
+            'tanggal'            => '2026-12-06',
+            'sesi_pengajian'     => 'pagi_1',
+            'kelas_pengajian_id' => $kelasReguler->id,
+            'pondok_materi_id'   => $materiHadist1->id,
+            'halaman_awal'       => 90,
+            'baris_awal'         => 1,
+            'halaman_akhir'      => 92,
+            'baris_akhir'        => 1,
+        ])->assertRedirect(route('pondok.jurnal.index'));
+
+        // Jurnal terbaru Hadist: Hal. 92 Baris 1 - Hal. 95 Baris 1 (khatam lanjut ke materiHadist2 s/d Hal. 3 Baris 6)
+        $this->actingAs($this->user)->post(route('pondok.jurnal.store'), [
+            'tanggal'                => '2026-12-07',
+            'sesi_pengajian'         => 'pagi_1',
+            'kelas_pengajian_id'     => $kelasReguler->id,
+            'pondok_materi_id'       => $materiHadist1->id,
+            'halaman_awal'           => 92,
+            'baris_awal'             => 1,
+            'halaman_akhir'          => 95,
+            'baris_akhir'            => 1,
+            'is_khatam'              => 1,
+            'lanjutan_materi_id'     => $materiHadist2->id,
+            'lanjutan_halaman_akhir' => 3,
+            'lanjutan_baris_akhir'   => 6,
+        ])->assertRedirect(route('pondok.jurnal.index'));
+
+        // Jurnal terbaru Al-Qur'an: QS. Maryam Ayat 73 - 93
+        $this->actingAs($this->user)->post(route('pondok.jurnal.store'), [
+            'tanggal'                   => '2026-12-07',
+            'sesi_pengajian'            => 'pagi_2',
+            'kelas_pengajian_id'        => $kelasReguler->id,
+            'pondok_materi_id'          => $materiQuran->id,
+            'capaian_surat_nomor'       => 19,
+            'capaian_ayat'              => 73,
+            'capaian_surat_akhir_nomor' => 19,
+            'capaian_ayat_akhir'        => 93,
+        ])->assertRedirect(route('pondok.jurnal.index'));
+
+        // Meskipun tabel difilter ke tanggal lain yang kosong, peta latestCapaianByKelasMateri tetap memuat capaian terakhir sebenarnya
+        $response = $this->actingAs($this->user)->get(route('pondok.jurnal.index', ['tanggal' => '2026-12-01']));
+        $response->assertStatus(200);
+        $response->assertSee('LATEST_CAPAIAN_MAP', false);
+        $response->assertSee('applyCapaianDefaults', false);
+
+        $latestMap = $response->viewData('latestCapaianByKelasMateri');
+        $keyHadist1 = $kelasReguler->id . '_' . $materiHadist1->id;
+        $keyHadist2 = $kelasReguler->id . '_' . $materiHadist2->id;
+        $keyQuran   = $kelasReguler->id . '_' . $materiQuran->id;
+
+        $this->assertArrayHasKey($keyHadist1, $latestMap);
+        $this->assertSame(95, $latestMap[$keyHadist1]['halaman']);
+        $this->assertSame(1, $latestMap[$keyHadist1]['baris']);
+        $this->assertSame('Hal. 95 Baris 1', $latestMap[$keyHadist1]['label']);
+
+        $this->assertArrayHasKey($keyHadist2, $latestMap);
+        $this->assertSame(3, $latestMap[$keyHadist2]['halaman']);
+        $this->assertSame(6, $latestMap[$keyHadist2]['baris']);
+
+        $this->assertArrayHasKey($keyQuran, $latestMap);
+        $this->assertSame(19, $latestMap[$keyQuran]['surat_nomor']);
+        $this->assertSame(93, $latestMap[$keyQuran]['ayat']);
+        $this->assertSame('QS. Maryam Ayat 93', $latestMap[$keyQuran]['label']);
+    }
 }
