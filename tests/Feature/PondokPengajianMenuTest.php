@@ -431,4 +431,100 @@ class PondokPengajianMenuTest extends TestCase
         $response->assertDontSee('Halaman Awal Lanjutan');
         $response->assertDontSee('Khatam Hadist saat ini', false);
     }
+
+    public function test_jurnal_mengaji_tidak_bocor_target_materi_lain_dan_sinkron_saat_target_ditambah_atau_diubah(): void
+    {
+        MasterKelasPengajian::seedStandar();
+        $kelasReguler = MasterKelasPengajian::where('kode_kelas', 'KLS_REGULER')->firstOrFail();
+
+        $materiQuran = PondokMateri::create([
+            'kode_materi'    => 'QUR-REG',
+            'nama_materi'    => 'Al Quran',
+            'kategori'       => 'al_quran',
+            'paket_quran'    => 'reguler',
+            'halaman_awal'   => 1,
+            'halaman_akhir'  => 604,
+            'jumlah_halaman' => 604,
+        ]);
+
+        $materiHadist = PondokMateri::create([
+            'kode_materi'    => 'HAD-THO',
+            'nama_materi'    => 'kitabu tholaq',
+            'kategori'       => 'al_hadist',
+            'jumlah_halaman' => 150,
+            'jumlah_baris'   => 16,
+        ]);
+
+        // 1. Target Al-Qur'an (QS. Maryam: 73 - Taha: 37 -> estimasi Hal. 314) sudah ada terlebih dahulu
+        $this->actingAs($this->user)->post(route('pondok.target.store'), [
+            'tanggal'            => '2026-12-07',
+            'kelas_pengajian_id' => $kelasReguler->id,
+            'pondok_materi_id'   => $materiQuran->id,
+            'surat_nomor'        => 19,
+            'ayat'               => 73,
+            'surat_akhir_nomor'  => 20,
+            'ayat_akhir'         => 37,
+        ])->assertRedirect(route('pondok.target.index'));
+
+        $targetQuran = PondokTargetPengajian::where('pondok_materi_id', $materiQuran->id)->firstOrFail();
+
+        // 2. Pengajar mencatat jurnal kitabu tholaq (Al-Hadist) dengan input hidden basi dari target Al-Qur'an (id & hal 314)
+        $this->actingAs($this->user)->post(route('pondok.jurnal.store'), [
+            'tanggal'              => '2026-12-07',
+            'sesi_pengajian'       => 'pagi_1',
+            'kelas_pengajian_id'   => $kelasReguler->id,
+            'pondok_materi_id'     => $materiHadist->id,
+            'target_pengajian_id'  => $targetQuran->id, // ID target Al-Qur'an yang berbeda materi!
+            'target_halaman_awal'  => 314,
+            'target_halaman_akhir' => 314,
+            'halaman_awal'         => 92,
+            'baris_awal'           => 1,
+            'halaman_akhir'        => 95,
+            'baris_akhir'          => 1,
+        ])->assertRedirect(route('pondok.jurnal.index'));
+
+        $jurnalHadist = PondokJurnalMengaji::where('pondok_materi_id', $materiHadist->id)->firstOrFail();
+        // Tidak boleh menautkan ke target Al-Qur'an!
+        $this->assertNull($jurnalHadist->target_pengajian_id);
+
+        // 3. Admin menambahkan Target Pengajian kitabu tholaq (Hal. 92 Baris 1 - Hal. 98 Baris 1) SETELAH jurnal dicatat
+        $this->actingAs($this->user)->post(route('pondok.target.store'), [
+            'tanggal'            => '2026-12-07',
+            'kelas_pengajian_id' => $kelasReguler->id,
+            'pondok_materi_id'   => $materiHadist->id,
+            'halaman_awal'       => 92,
+            'baris_awal'         => 1,
+            'halaman_akhir'      => 98,
+            'baris_akhir'        => 1,
+        ])->assertRedirect(route('pondok.target.index'));
+
+        $targetHadist = PondokTargetPengajian::where('pondok_materi_id', $materiHadist->id)->firstOrFail();
+        $jurnalHadist->refresh();
+
+        // Jurnal otomatis tertaut ke targetHadist & menampilkan Hal. 92 Baris 1 – Hal. 98 Baris 1 (-3 Hal, Kurang)
+        $this->assertSame($targetHadist->id, $jurnalHadist->target_pengajian_id);
+        $this->assertSame(92, $jurnalHadist->target_halaman_awal);
+        $this->assertSame(98, $jurnalHadist->target_halaman_akhir);
+        $this->assertSame(98, $jurnalHadist->target_halaman);
+        $this->assertSame('Hal. 92 Baris 1 – Hal. 98 Baris 1', $jurnalHadist->target_label);
+        $this->assertSame(PondokJurnalMengaji::STATUS_KURANG, $jurnalHadist->status_ketercapaian);
+        $this->assertSame('-3 Hal', $jurnalHadist->selisih_label);
+
+        // 4. Admin mengubah Target Pengajian kitabu tholaq menjadi Hal. 92 Baris 1 - Hal. 95 Baris 1 -> Jurnal otomatis berubah & jadi Tercapai!
+        $this->actingAs($this->user)->put(route('pondok.target.update', $targetHadist), [
+            'tanggal'            => '2026-12-07',
+            'kelas_pengajian_id' => $kelasReguler->id,
+            'pondok_materi_id'   => $materiHadist->id,
+            'halaman_awal'       => 92,
+            'baris_awal'         => 1,
+            'halaman_akhir'      => 95,
+            'baris_akhir'        => 1,
+        ])->assertRedirect(route('pondok.target.index'));
+
+        $jurnalHadist->refresh();
+        $this->assertSame(92, $jurnalHadist->target_halaman_awal);
+        $this->assertSame(95, $jurnalHadist->target_halaman_akhir);
+        $this->assertSame('Hal. 92 Baris 1 – Hal. 95 Baris 1', $jurnalHadist->target_label);
+        $this->assertSame(PondokJurnalMengaji::STATUS_TERCAPAI, $jurnalHadist->status_ketercapaian);
+    }
 }

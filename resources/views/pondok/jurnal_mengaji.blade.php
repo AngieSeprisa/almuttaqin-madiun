@@ -944,16 +944,16 @@
                 {{-- KARTU TARGET PENGAJIAN DI BAGIAN ATAS FORM (SINKRON OTOMATIS KETIKA KELAS DIPILIH) --}}
                 <div class="jm-target-card" id="jm_add_target_card">
                     <input type="hidden" name="target_pengajian_id" id="jm_add_target_ref" value="{{ old('target_pengajian_id', request('target_id')) }}">
-                    <input type="hidden" name="target_surat_nomor" id="jm_add_target_surat" value="{{ old('target_surat_nomor', 1) }}">
-                    <input type="hidden" name="target_ayat" id="jm_add_target_ayat" value="{{ old('target_ayat', 1) }}">
-                    <input type="hidden" name="target_surat_akhir_nomor" id="jm_add_target_surat_akhir" value="{{ old('target_surat_akhir_nomor', 1) }}">
-                    <input type="hidden" name="target_ayat_akhir" id="jm_add_target_ayat_akhir" value="{{ old('target_ayat_akhir', 1) }}">
-                    <input type="hidden" name="target_halaman" id="jm_add_target_hal" value="{{ old('target_halaman', 1) }}">
-                    <input type="hidden" name="target_baris" id="jm_add_target_baris" value="{{ old('target_baris', 1) }}">
-                    <input type="hidden" name="target_halaman_awal" id="jm_add_target_hal_awal" value="{{ old('target_halaman_awal', 1) }}">
-                    <input type="hidden" name="target_baris_awal" id="jm_add_target_baris_awal" value="{{ old('target_baris_awal', 1) }}">
-                    <input type="hidden" name="target_halaman_akhir" id="jm_add_target_hal_akhir" value="{{ old('target_halaman_akhir', 1) }}">
-                    <input type="hidden" name="target_baris_akhir" id="jm_add_target_baris_akhir" value="{{ old('target_baris_akhir', 1) }}">
+                    <input type="hidden" name="target_surat_nomor" id="jm_add_target_surat" value="{{ old('target_surat_nomor') }}">
+                    <input type="hidden" name="target_ayat" id="jm_add_target_ayat" value="{{ old('target_ayat') }}">
+                    <input type="hidden" name="target_surat_akhir_nomor" id="jm_add_target_surat_akhir" value="{{ old('target_surat_akhir_nomor') }}">
+                    <input type="hidden" name="target_ayat_akhir" id="jm_add_target_ayat_akhir" value="{{ old('target_ayat_akhir') }}">
+                    <input type="hidden" name="target_halaman" id="jm_add_target_hal" value="{{ old('target_halaman') }}">
+                    <input type="hidden" name="target_baris" id="jm_add_target_baris" value="{{ old('target_baris') }}">
+                    <input type="hidden" name="target_halaman_awal" id="jm_add_target_hal_awal" value="{{ old('target_halaman_awal') }}">
+                    <input type="hidden" name="target_baris_awal" id="jm_add_target_baris_awal" value="{{ old('target_baris_awal') }}">
+                    <input type="hidden" name="target_halaman_akhir" id="jm_add_target_hal_akhir" value="{{ old('target_halaman_akhir') }}">
+                    <input type="hidden" name="target_baris_akhir" id="jm_add_target_baris_akhir" value="{{ old('target_baris_akhir') }}">
 
                     <div class="jm-target-card-top">
                         <div style="min-width:0; flex:1;">
@@ -1460,6 +1460,7 @@
 
 @php
     $targetsForJs = $targetList->map(function ($t) {
+        $isHadist = ($t->materi?->kategori ?? 'al_quran') === 'al_hadist';
         return [
             'id'                => (int) $t->id,
             'tanggal'           => \Carbon\Carbon::parse($t->tanggal)->format('Y-m-d'),
@@ -1468,18 +1469,18 @@
             'nama_kelas'        => $t->kelasPengajian?->nama_kelas ?? '-',
             'materi_id'         => (int) $t->pondok_materi_id,
             'nama_materi'       => $t->materi?->nama_materi ?? '-',
-            'kategori'          => $t->materi?->kategori ?? 'al_quran',
+            'kategori'          => $isHadist ? 'al_hadist' : 'al_quran',
             'target_label'      => $t->target_label,
-            'surat_nomor'       => (int) ($t->surat_nomor ?: 1),
-            'ayat'              => (int) ($t->ayat ?: 1),
-            'surat_akhir_nomor' => (int) ($t->surat_akhir_nomor ?: ($t->surat_nomor ?: 1)),
-            'ayat_akhir'        => (int) ($t->ayat_akhir ?: ($t->ayat ?: 1)),
-            'halaman_awal'      => (int) ($t->halaman_awal ?: $t->target_halaman ?: 1),
-            'baris_awal'        => (int) ($t->baris_awal ?: $t->target_baris ?: 1),
-            'halaman_akhir'     => (int) ($t->halaman_akhir ?: $t->target_halaman ?: 1),
-            'baris_akhir'       => (int) ($t->baris_akhir ?: $t->target_baris ?: 1),
+            'surat_nomor'       => $isHadist ? null : (int) ($t->surat_nomor ?: 1),
+            'ayat'              => $isHadist ? null : (int) ($t->ayat ?: 1),
+            'surat_akhir_nomor' => $isHadist ? null : (int) ($t->surat_akhir_nomor ?: ($t->surat_nomor ?: 1)),
+            'ayat_akhir'        => $isHadist ? null : (int) ($t->ayat_akhir ?: ($t->ayat ?: 1)),
+            'halaman_awal'      => $isHadist ? (int) ($t->halaman_awal ?: $t->target_halaman ?: 1) : null,
+            'baris_awal'        => $isHadist ? (int) ($t->baris_awal ?: $t->target_baris ?: 1) : null,
+            'halaman_akhir'     => $isHadist ? (int) ($t->halaman_akhir ?: $t->target_halaman ?: 1) : null,
+            'baris_akhir'       => $isHadist ? (int) ($t->baris_akhir ?: $t->target_baris ?: 1) : null,
             'target_halaman'    => (int) $t->target_halaman,
-            'target_baris'      => (int) ($t->target_baris ?? 0),
+            'target_baris'      => $isHadist ? (int) ($t->target_baris ?? 0) : null,
             'keterangan'        => $t->keterangan ?: '',
         ];
     })->values()->all();
@@ -1615,19 +1616,44 @@ function applyTargetToForm(prefix, targetObj, autoFillCapaian, candidateTargets)
     var pillsWrap = document.getElementById('jm_' + prefix + '_card_pills');
 
     if (!targetObj) {
+        // Bersihkan seluruh input target tersembunyi agar nilai target materi lain tidak ikut terkirim
         if (elRef) elRef.value = '';
+        if (elTSurat) elTSurat.value = '';
+        if (elTAyat) elTAyat.value = '';
+        if (elTSuratAkhir) elTSuratAkhir.value = '';
+        if (elTAyatAkhir) elTAyatAkhir.value = '';
+        if (elTHal) elTHal.value = '';
+        if (elTBar) elTBar.value = '';
+        if (elTHalAwal) elTHalAwal.value = '';
+        if (elTBarAwal) elTBarAwal.value = '';
+        if (elTHalAkhir) elTHalAkhir.value = '';
+        if (elTBarAkhir) elTBarAkhir.value = '';
+
         if (datePill) datePill.style.display = 'none';
         if (matPill) matPill.style.display = 'none';
         if (pillsWrap) {
-            pillsWrap.style.display = 'none';
-            pillsWrap.innerHTML = '';
+            var availList = candidateTargets || [];
+            if (availList.length > 0) {
+                var htmlAvail = '';
+                for (var pIdx = 0; pIdx < availList.length; pIdx++) {
+                    var av = availList[pIdx];
+                    htmlAvail += '<button type="button" class="jm-target-pill-btn" onclick="selectTargetFromCardPill(\'' + prefix + '\', ' + av.id + ')">';
+                    htmlAvail += av.nama_materi + ' • ' + av.target_label;
+                    htmlAvail += '</button>';
+                }
+                pillsWrap.innerHTML = htmlAvail;
+                pillsWrap.style.display = 'flex';
+            } else {
+                pillsWrap.style.display = 'none';
+                pillsWrap.innerHTML = '';
+            }
         }
         var klsSel = document.getElementById('jm_' + prefix + '_kelas');
         if (!klsSel || !klsSel.value) {
             if (titleEl) titleEl.textContent = 'Pilih Kelas Pengajian terlebih dahulu';
             if (subEl) subEl.textContent = 'Target materi kelas akan langsung tampil di kartu ini sesuai Menu Target Pengajian.';
         } else {
-            if (titleEl) titleEl.textContent = 'Belum ada target pengajian untuk kelas ini';
+            if (titleEl) titleEl.textContent = 'Belum ada target pengajian untuk materi ini';
             if (subEl) subEl.innerHTML = 'Silakan tambahkan target di menu <a href="{{ route("pondok.target.index") }}" style="color:#2563eb;font-weight:700;text-decoration:underline;">Target Pengajian</a> atau langsung isi pencapaian kelas di bawah.';
         }
         syncJurnalMateriMode(prefix);
@@ -1635,16 +1661,17 @@ function applyTargetToForm(prefix, targetObj, autoFillCapaian, candidateTargets)
     }
 
     if (elRef) elRef.value = targetObj.id;
-    if (elTSurat) elTSurat.value = targetObj.surat_nomor || 1;
-    if (elTAyat) elTAyat.value = targetObj.ayat || 1;
-    if (elTSuratAkhir) elTSuratAkhir.value = targetObj.surat_akhir_nomor || targetObj.surat_nomor || 1;
-    if (elTAyatAkhir) elTAyatAkhir.value = targetObj.ayat_akhir || targetObj.ayat || 1;
+    var isTargetHadist = targetObj.kategori === 'al_hadist';
+    if (elTSurat) elTSurat.value = isTargetHadist ? '' : (targetObj.surat_nomor || 1);
+    if (elTAyat) elTAyat.value = isTargetHadist ? '' : (targetObj.ayat || 1);
+    if (elTSuratAkhir) elTSuratAkhir.value = isTargetHadist ? '' : (targetObj.surat_akhir_nomor || targetObj.surat_nomor || 1);
+    if (elTAyatAkhir) elTAyatAkhir.value = isTargetHadist ? '' : (targetObj.ayat_akhir || targetObj.ayat || 1);
     if (elTHal) elTHal.value = targetObj.target_halaman || targetObj.halaman_akhir || 1;
-    if (elTBar) elTBar.value = targetObj.target_baris || targetObj.baris_akhir || 0;
-    if (elTHalAwal) elTHalAwal.value = targetObj.halaman_awal || 1;
-    if (elTBarAwal) elTBarAwal.value = targetObj.baris_awal || 1;
-    if (elTHalAkhir) elTHalAkhir.value = targetObj.halaman_akhir || targetObj.halaman_awal || 1;
-    if (elTBarAkhir) elTBarAkhir.value = targetObj.baris_akhir || targetObj.baris_awal || 1;
+    if (elTBar) elTBar.value = isTargetHadist ? (targetObj.target_baris || targetObj.baris_akhir || 1) : '';
+    if (elTHalAwal) elTHalAwal.value = isTargetHadist ? (targetObj.halaman_awal || 1) : '';
+    if (elTBarAwal) elTBarAwal.value = isTargetHadist ? (targetObj.baris_awal || 1) : '';
+    if (elTHalAkhir) elTHalAkhir.value = isTargetHadist ? (targetObj.halaman_akhir || targetObj.halaman_awal || 1) : '';
+    if (elTBarAkhir) elTBarAkhir.value = isTargetHadist ? (targetObj.baris_akhir || targetObj.baris_awal || 1) : '';
 
     if (datePill) {
         datePill.textContent = targetObj.tanggal_label;
@@ -1833,6 +1860,9 @@ function onJurnalMateriChanged(prefix) {
             applyTargetToForm(prefix, matched, prefix === 'add', candidates);
             return;
         }
+        // Tidak ada target untuk kombinasi kelas + materi ini: kosongkan target sebelumnya agar tidak bocor
+        applyTargetToForm(prefix, null, false, candidates);
+        return;
     }
 
     syncJurnalMateriMode(prefix);

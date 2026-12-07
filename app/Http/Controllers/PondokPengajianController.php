@@ -362,7 +362,7 @@ class PondokPengajianController extends Controller
             $targetBaris   = $bAkhir;
         }
 
-        PondokTargetPengajian::create([
+        $target = PondokTargetPengajian::create([
             'tanggal'            => $validated['tanggal'],
             'sesi_pengajian'     => $validated['sesi_pengajian'] ?? 'bada_maghrib',
             'kelas_pengajian_id' => $validated['kelas_pengajian_id'],
@@ -382,6 +382,9 @@ class PondokPengajianController extends Controller
             'keterangan'         => $validated['keterangan'] ?? null,
             'created_by'         => Auth::id(),
         ]);
+
+        // Sinkronkan otomatis ke jurnal mengaji yang sudah tercatat pada tanggal, kelas & materi yang sama
+        $this->syncTargetToMatchingJurnals($target, $materi);
 
         return redirect()->route('pondok.target.index')
             ->with('success', 'Target pengajian berhasil disimpan.');
@@ -478,39 +481,123 @@ class PondokPengajianController extends Controller
             'keterangan'         => $validated['keterangan'] ?? null,
         ]);
 
-        // Sinkronkan ulang status ketercapaian pada jurnal yang terhubung dengan target ini
-        foreach ($target->jurnals as $jurnal) {
+        // Sinkronkan ulang seluruh kolom target (termasuk rentang awal-akhir) & indikator ketercapaian pada jurnal terkait
+        $this->syncTargetToMatchingJurnals($target->fresh(), $materi);
+
+        return redirect()->route('pondok.target.index')
+            ->with('success', 'Target pengajian berhasil diperbarui.');
+    }
+
+    /**
+     * Temukan Target Pengajian yang benar-benar cocok dengan kelas & materi jurnal.
+     * Menolak target_pengajian_id yang berasal dari kelas atau materi berbeda agar tidak terjadi kebocoran target.
+     */
+    protected function findMatchingTarget(?int $requestedTargetId, string $tanggal, int $kelasId, int $materiId): ?PondokTargetPengajian
+    {
+        if ($requestedTargetId) {
+            $cand = PondokTargetPengajian::find($requestedTargetId);
+            if ($cand && (int) $cand->kelas_pengajian_id === $kelasId && (int) $cand->pondok_materi_id === $materiId) {
+                return $cand;
+            }
+        }
+
+        // 1. Cari target pada tanggal, kelas & materi yang persis sama
+        $exact = PondokTargetPengajian::whereDate('tanggal', $tanggal)
+            ->where('kelas_pengajian_id', $kelasId)
+            ->where('pondok_materi_id', $materiId)
+            ->latest('id')
+            ->first();
+        if ($exact) {
+            return $exact;
+        }
+
+        // 2. Fallback: target terbaru pada kelas & materi yang sama pada atau sebelum tanggal jurnal
+        $before = PondokTargetPengajian::whereDate('tanggal', '<=', $tanggal)
+            ->where('kelas_pengajian_id', $kelasId)
+            ->where('pondok_materi_id', $materiId)
+            ->orderByDesc('tanggal')
+            ->latest('id')
+            ->first();
+        if ($before) {
+            return $before;
+        }
+
+        // 3. Fallback terakhir: target terbaru pada kelas & materi yang sama
+        return PondokTargetPengajian::where('kelas_pengajian_id', $kelasId)
+            ->where('pondok_materi_id', $materiId)
+            ->orderByDesc('tanggal')
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Sinkronkan target pengajian (baru atau diperbarui) ke seluruh jurnal mengaji yang terhubung
+     * maupun jurnal pada tanggal, kelas & materi yang sama.
+     */
+    protected function syncTargetToMatchingJurnals(PondokTargetPengajian $target, PondokMateri $materi): void
+    {
+        $tglStr = Carbon::parse($target->tanggal)->toDateString();
+
+        $jurnals = PondokJurnalMengaji::where(function ($q) use ($target, $tglStr) {
+                $q->where('target_pengajian_id', $target->id)
+                  ->orWhere(function ($sub) use ($target, $tglStr) {
+                      $sub->whereDate('tanggal', $tglStr)
+                          ->where('kelas_pengajian_id', $target->kelas_pengajian_id)
+                          ->where('pondok_materi_id', $target->pondok_materi_id);
+                  });
+            })
+            ->get();
+
+        $isHadist = $materi->isAlHadist();
+        $tHAwal   = $isHadist ? (int) ($target->halaman_awal ?: $target->target_halaman ?: 1) : null;
+        $tBAwal   = $isHadist ? (int) ($target->baris_awal ?: $target->target_baris ?: 1) : null;
+        $tHAkhir  = $isHadist ? (int) ($target->halaman_akhir ?: $target->target_halaman ?: $tHAwal) : null;
+        $tBAkhir  = $isHadist ? (int) ($target->baris_akhir ?: $target->target_baris ?: $tBAwal) : null;
+
+        foreach ($jurnals as $jurnal) {
+            // Jika jurnal tersebut awalnya terhubung ke target ini tetapi materinya berbeda (akibat bug lama),
+            // lepaskan tautan tanpa menimpa materi jurnal
+            if ((int) $jurnal->pondok_materi_id !== (int) $target->pondok_materi_id
+                || (int) $jurnal->kelas_pengajian_id !== (int) $target->kelas_pengajian_id) {
+                if ((int) $jurnal->target_pengajian_id === (int) $target->id) {
+                    $jurnal->update(['target_pengajian_id' => null]);
+                }
+                continue;
+            }
+
             $cSuratEnd = (int) ($jurnal->capaian_surat_akhir_nomor ?: $jurnal->capaian_surat_nomor);
             $cAyatEnd  = (int) ($jurnal->capaian_ayat_akhir ?: $jurnal->capaian_ayat);
 
             $newStatus = PondokJurnalMengaji::hitungStatusKetercapaian(
                 $materi->kategori,
-                $targetHalaman,
-                (int) ($targetBaris ?? 0),
+                (int) $target->target_halaman,
+                (int) ($target->target_baris ?? 0),
                 (int) $jurnal->capaian_halaman,
                 (int) ($jurnal->capaian_baris ?? 0),
-                $suratAkhirNomor ?: $suratNomor,
-                $ayatAkhir ?: $ayat,
+                $target->surat_akhir_nomor ?: $target->surat_nomor,
+                $target->ayat_akhir ?: $target->ayat,
                 $cSuratEnd ?: null,
-                $cAyatEnd ?: null
+                $cAyatEnd ?: null,
+                (bool) $jurnal->is_khatam
             );
+
             $jurnal->update([
-                'pondok_materi_id'         => $materi->id,
-                'kelas_pengajian_id'       => $validated['kelas_pengajian_id'],
-                'target_surat_nomor'       => $suratNomor,
-                'target_nama_surat'        => $namaSurat,
-                'target_ayat'              => $ayat,
-                'target_surat_akhir_nomor' => $suratAkhirNomor,
-                'target_nama_surat_akhir'  => $namaSuratAkhir,
-                'target_ayat_akhir'        => $ayatAkhir,
-                'target_halaman'           => $targetHalaman,
-                'target_baris'             => $targetBaris,
+                'target_pengajian_id'      => $target->id,
+                'target_surat_nomor'       => $isHadist ? null : $target->surat_nomor,
+                'target_nama_surat'        => $isHadist ? null : $target->nama_surat,
+                'target_ayat'              => $isHadist ? null : $target->ayat,
+                'target_surat_akhir_nomor' => $isHadist ? null : $target->surat_akhir_nomor,
+                'target_nama_surat_akhir'  => $isHadist ? null : $target->nama_surat_akhir,
+                'target_ayat_akhir'        => $isHadist ? null : $target->ayat_akhir,
+                'target_halaman'           => (int) $target->target_halaman,
+                'target_baris'             => $isHadist ? (int) ($target->target_baris ?? 0) : null,
+                'target_halaman_awal'      => $tHAwal,
+                'target_baris_awal'        => $tBAwal,
+                'target_halaman_akhir'     => $tHAkhir,
+                'target_baris_akhir'       => $tBAkhir,
                 'status_ketercapaian'      => $newStatus,
             ]);
         }
-
-        return redirect()->route('pondok.target.index')
-            ->with('success', 'Target pengajian berhasil diperbarui.');
     }
 
     public function destroyTarget(PondokTargetPengajian $target)
@@ -762,24 +849,14 @@ class PondokPengajianController extends Controller
 
         $materi = PondokMateri::findOrFail($validated['pondok_materi_id']);
 
-        $targetModel = null;
-        if (!empty($validated['target_pengajian_id'])) {
-            $targetModel = PondokTargetPengajian::find($validated['target_pengajian_id']);
-        }
-        if (!$targetModel) {
-            $targetModel = PondokTargetPengajian::whereDate('tanggal', $validated['tanggal'])
-                ->where('kelas_pengajian_id', $validated['kelas_pengajian_id'])
-                ->where('pondok_materi_id', $validated['pondok_materi_id'])
-                ->latest('id')
-                ->first();
-        }
-        if (!$targetModel) {
-            $targetModel = PondokTargetPengajian::where('kelas_pengajian_id', $validated['kelas_pengajian_id'])
-                ->where('pondok_materi_id', $validated['pondok_materi_id'])
-                ->orderByDesc('tanggal')
-                ->latest('id')
-                ->first();
-        }
+        $requestedTargetId = !empty($validated['target_pengajian_id']) ? (int) $validated['target_pengajian_id'] : null;
+        $targetModel = $this->findMatchingTarget(
+            $requestedTargetId,
+            (string) $validated['tanggal'],
+            (int) $validated['kelas_pengajian_id'],
+            (int) $validated['pondok_materi_id']
+        );
+        $targetRefRejected = $requestedTargetId && !$targetModel;
 
         $targetSuratNomor       = null;
         $targetNamaSurat        = null;
@@ -795,30 +872,27 @@ class PondokPengajianController extends Controller
         $capaianAyatAkhir       = null;
 
         if ($materi->isAlQuran()) {
-            $targetSuratNomor = !empty($validated['target_surat_nomor'])
-                ? (int) $validated['target_surat_nomor']
-                : ($targetModel?->surat_nomor);
+            // Prioritaskan sumber kebenaran dari $targetModel jika ditemukan agar tidak tertimpa hidden input yang basi
+            $targetSuratNomor = $targetModel?->surat_nomor
+                ?: (!$targetRefRejected && !empty($validated['target_surat_nomor']) ? (int) $validated['target_surat_nomor'] : null);
             if ($targetSuratNomor) {
                 $tSurat = MushafMadinah::getSurat($targetSuratNomor);
                 $targetNamaSurat = $tSurat['nama'] ?? null;
-                $targetAyat = !empty($validated['target_ayat'])
-                    ? (int) $validated['target_ayat']
-                    : ($targetModel?->ayat ?? 1);
+                $targetAyat = $targetModel?->ayat
+                    ?: (!$targetRefRejected && !empty($validated['target_ayat']) ? (int) $validated['target_ayat'] : 1);
 
-                $targetSuratAkhirNomor = !empty($validated['target_surat_akhir_nomor'])
-                    ? (int) $validated['target_surat_akhir_nomor']
-                    : ($targetModel?->surat_akhir_nomor ?: $targetSuratNomor);
+                $targetSuratAkhirNomor = ($targetModel?->surat_akhir_nomor ?: $targetModel?->surat_nomor)
+                    ?: (!$targetRefRejected && !empty($validated['target_surat_akhir_nomor']) ? (int) $validated['target_surat_akhir_nomor'] : $targetSuratNomor);
                 $tSuratAkhir = MushafMadinah::getSurat($targetSuratAkhirNomor);
                 $targetNamaSuratAkhir = $tSuratAkhir['nama'] ?? $targetNamaSurat;
-                $targetAyatAkhir = !empty($validated['target_ayat_akhir'])
-                    ? (int) $validated['target_ayat_akhir']
-                    : ($targetModel?->ayat_akhir ?: $targetAyat);
+                $targetAyatAkhir = ($targetModel?->ayat_akhir ?: $targetModel?->ayat)
+                    ?: (!$targetRefRejected && !empty($validated['target_ayat_akhir']) ? (int) $validated['target_ayat_akhir'] : $targetAyat);
 
                 $targetHalaman = MushafMadinah::estimasiHalaman($targetSuratAkhirNomor, $targetAyatAkhir);
             } else {
                 $targetHalaman = $targetModel
                     ? (int) $targetModel->target_halaman
-                    : (int) ($validated['target_halaman'] ?? 0);
+                    : (!$targetRefRejected ? (int) ($validated['target_halaman'] ?? 0) : 0);
             }
 
             if (!empty($validated['capaian_surat_nomor'])) {
@@ -844,10 +918,22 @@ class PondokPengajianController extends Controller
             $targetBaris  = 0;
             $capaianBaris = 0;
         } else {
-            $targetHAwal  = (int) ($validated['target_halaman_awal'] ?? $targetModel?->halaman_awal ?: $targetModel?->target_halaman ?: 1);
-            $targetBAwal  = (int) ($validated['target_baris_awal'] ?? $targetModel?->baris_awal ?: $targetModel?->target_baris ?: 1);
-            $targetHAkhir = (int) ($validated['target_halaman_akhir'] ?? $targetModel?->halaman_akhir ?: $targetModel?->target_halaman ?: $targetHAwal);
-            $targetBAkhir = (int) ($validated['target_baris_akhir'] ?? $targetModel?->baris_akhir ?: $targetModel?->target_baris ?: $targetBAwal);
+            if ($targetModel) {
+                $targetHAwal  = (int) ($targetModel->halaman_awal ?: $targetModel->target_halaman ?: 1);
+                $targetBAwal  = (int) ($targetModel->baris_awal ?: $targetModel->target_baris ?: 1);
+                $targetHAkhir = (int) ($targetModel->halaman_akhir ?: $targetModel->target_halaman ?: $targetHAwal);
+                $targetBAkhir = (int) ($targetModel->baris_akhir ?: $targetModel->target_baris ?: $targetBAwal);
+            } elseif (!$targetRefRejected) {
+                $targetHAwal  = (int) ($validated['target_halaman_awal'] ?? $validated['target_halaman'] ?? 1);
+                $targetBAwal  = (int) ($validated['target_baris_awal'] ?? $validated['target_baris'] ?? 1);
+                $targetHAkhir = (int) ($validated['target_halaman_akhir'] ?? $validated['target_halaman'] ?? $targetHAwal);
+                $targetBAkhir = (int) ($validated['target_baris_akhir'] ?? $validated['target_baris'] ?? $targetBAwal);
+            } else {
+                $targetHAwal  = 1;
+                $targetBAwal  = 1;
+                $targetHAkhir = 1;
+                $targetBAkhir = 1;
+            }
 
             $targetHalaman = $targetHAkhir;
             $targetBaris   = $targetBAkhir;
@@ -986,25 +1072,16 @@ class PondokPengajianController extends Controller
         ]);
 
         $materi = PondokMateri::findOrFail($validated['pondok_materi_id']);
+        $materiChanged = (int) $jurnal->pondok_materi_id !== (int) $validated['pondok_materi_id'];
 
-        $targetModel = null;
-        if (!empty($validated['target_pengajian_id'])) {
-            $targetModel = PondokTargetPengajian::find($validated['target_pengajian_id']);
-        }
-        if (!$targetModel) {
-            $targetModel = PondokTargetPengajian::whereDate('tanggal', $validated['tanggal'])
-                ->where('kelas_pengajian_id', $validated['kelas_pengajian_id'])
-                ->where('pondok_materi_id', $validated['pondok_materi_id'])
-                ->latest('id')
-                ->first();
-        }
-        if (!$targetModel) {
-            $targetModel = PondokTargetPengajian::where('kelas_pengajian_id', $validated['kelas_pengajian_id'])
-                ->where('pondok_materi_id', $validated['pondok_materi_id'])
-                ->orderByDesc('tanggal')
-                ->latest('id')
-                ->first();
-        }
+        $requestedTargetId = !empty($validated['target_pengajian_id']) ? (int) $validated['target_pengajian_id'] : null;
+        $targetModel = $this->findMatchingTarget(
+            $requestedTargetId,
+            (string) $validated['tanggal'],
+            (int) $validated['kelas_pengajian_id'],
+            (int) $validated['pondok_materi_id']
+        );
+        $targetRefRejected = $requestedTargetId && !$targetModel;
 
         $targetSuratNomor       = null;
         $targetNamaSurat        = null;
@@ -1020,30 +1097,26 @@ class PondokPengajianController extends Controller
         $capaianAyatAkhir       = null;
 
         if ($materi->isAlQuran()) {
-            $targetSuratNomor = !empty($validated['target_surat_nomor'])
-                ? (int) $validated['target_surat_nomor']
-                : ($targetModel?->surat_nomor ?? $jurnal->target_surat_nomor);
+            $targetSuratNomor = $targetModel?->surat_nomor
+                ?: (!$targetRefRejected && !empty($validated['target_surat_nomor']) ? (int) $validated['target_surat_nomor'] : ($materiChanged ? null : $jurnal->target_surat_nomor));
             if ($targetSuratNomor) {
                 $tSurat = MushafMadinah::getSurat($targetSuratNomor);
                 $targetNamaSurat = $tSurat['nama'] ?? null;
-                $targetAyat = !empty($validated['target_ayat'])
-                    ? (int) $validated['target_ayat']
-                    : ($targetModel?->ayat ?? $jurnal->target_ayat ?? 1);
+                $targetAyat = $targetModel?->ayat
+                    ?: (!$targetRefRejected && !empty($validated['target_ayat']) ? (int) $validated['target_ayat'] : ($materiChanged ? 1 : ($jurnal->target_ayat ?? 1)));
 
-                $targetSuratAkhirNomor = !empty($validated['target_surat_akhir_nomor'])
-                    ? (int) $validated['target_surat_akhir_nomor']
-                    : ($targetModel?->surat_akhir_nomor ?: ($jurnal->target_surat_akhir_nomor ?: $targetSuratNomor));
+                $targetSuratAkhirNomor = ($targetModel?->surat_akhir_nomor ?: $targetModel?->surat_nomor)
+                    ?: (!$targetRefRejected && !empty($validated['target_surat_akhir_nomor']) ? (int) $validated['target_surat_akhir_nomor'] : ($materiChanged ? $targetSuratNomor : ($jurnal->target_surat_akhir_nomor ?: $targetSuratNomor)));
                 $tSuratAkhir = MushafMadinah::getSurat($targetSuratAkhirNomor);
                 $targetNamaSuratAkhir = $tSuratAkhir['nama'] ?? $targetNamaSurat;
-                $targetAyatAkhir = !empty($validated['target_ayat_akhir'])
-                    ? (int) $validated['target_ayat_akhir']
-                    : ($targetModel?->ayat_akhir ?: ($jurnal->target_ayat_akhir ?: $targetAyat));
+                $targetAyatAkhir = ($targetModel?->ayat_akhir ?: $targetModel?->ayat)
+                    ?: (!$targetRefRejected && !empty($validated['target_ayat_akhir']) ? (int) $validated['target_ayat_akhir'] : ($materiChanged ? $targetAyat : ($jurnal->target_ayat_akhir ?: $targetAyat)));
 
                 $targetHalaman = MushafMadinah::estimasiHalaman($targetSuratAkhirNomor, $targetAyatAkhir);
             } else {
-                $targetHalaman = isset($validated['target_halaman'])
-                    ? (int) $validated['target_halaman']
-                    : ($targetModel ? (int) $targetModel->target_halaman : (int) $jurnal->target_halaman);
+                $targetHalaman = $targetModel
+                    ? (int) $targetModel->target_halaman
+                    : (!$targetRefRejected && isset($validated['target_halaman']) ? (int) $validated['target_halaman'] : ($materiChanged ? 0 : (int) $jurnal->target_halaman));
             }
 
             if (!empty($validated['capaian_surat_nomor'])) {
@@ -1069,10 +1142,22 @@ class PondokPengajianController extends Controller
             $targetBaris  = 0;
             $capaianBaris = 0;
         } else {
-            $targetHAwal  = (int) ($validated['target_halaman_awal'] ?? $targetModel?->halaman_awal ?: ($jurnal->target_halaman_awal ?: $jurnal->target_halaman ?: 1));
-            $targetBAwal  = (int) ($validated['target_baris_awal'] ?? $targetModel?->baris_awal ?: ($jurnal->target_baris_awal ?: $jurnal->target_baris ?: 1));
-            $targetHAkhir = (int) ($validated['target_halaman_akhir'] ?? $targetModel?->halaman_akhir ?: ($jurnal->target_halaman_akhir ?: $jurnal->target_halaman ?: $targetHAwal));
-            $targetBAkhir = (int) ($validated['target_baris_akhir'] ?? $targetModel?->baris_akhir ?: ($jurnal->target_baris_akhir ?: $jurnal->target_baris ?: $targetBAwal));
+            if ($targetModel) {
+                $targetHAwal  = (int) ($targetModel->halaman_awal ?: $targetModel->target_halaman ?: 1);
+                $targetBAwal  = (int) ($targetModel->baris_awal ?: $targetModel->target_baris ?: 1);
+                $targetHAkhir = (int) ($targetModel->halaman_akhir ?: $targetModel->target_halaman ?: $targetHAwal);
+                $targetBAkhir = (int) ($targetModel->baris_akhir ?: $targetModel->target_baris ?: $targetBAwal);
+            } elseif ($targetRefRejected || $materiChanged) {
+                $targetHAwal  = (!$targetRefRejected && !empty($validated['target_halaman_awal'])) ? (int) $validated['target_halaman_awal'] : 1;
+                $targetBAwal  = (!$targetRefRejected && !empty($validated['target_baris_awal'])) ? (int) $validated['target_baris_awal'] : 1;
+                $targetHAkhir = (!$targetRefRejected && !empty($validated['target_halaman_akhir'])) ? (int) $validated['target_halaman_akhir'] : $targetHAwal;
+                $targetBAkhir = (!$targetRefRejected && !empty($validated['target_baris_akhir'])) ? (int) $validated['target_baris_akhir'] : $targetBAwal;
+            } else {
+                $targetHAwal  = (int) ($validated['target_halaman_awal'] ?? ($jurnal->target_halaman_awal ?: $jurnal->target_halaman ?: 1));
+                $targetBAwal  = (int) ($validated['target_baris_awal'] ?? ($jurnal->target_baris_awal ?: $jurnal->target_baris ?: 1));
+                $targetHAkhir = (int) ($validated['target_halaman_akhir'] ?? ($jurnal->target_halaman_akhir ?: $jurnal->target_halaman ?: $targetHAwal));
+                $targetBAkhir = (int) ($validated['target_baris_akhir'] ?? ($jurnal->target_baris_akhir ?: $jurnal->target_baris ?: $targetBAwal));
+            }
 
             $targetHalaman = $targetHAkhir;
             $targetBaris   = $targetBAkhir;
