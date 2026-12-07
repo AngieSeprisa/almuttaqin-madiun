@@ -298,6 +298,99 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  // Kunci posisi scroll halaman utama saat klik Simpan / submit form yang kembali ke halaman & tab yang sama
+  (function initFormScrollPreservation() {
+    const PAGE_SCROLL_KEY = 'app_form_scroll_restore';
+
+    function resolveAnchorEl(formOrId) {
+      if (!formOrId) return null;
+      if (typeof formOrId === 'string') {
+        return document.getElementById(formOrId);
+      }
+      if (formOrId.getAttribute) {
+        const explicitId = formOrId.getAttribute('data-scroll-anchor');
+        if (explicitId) {
+          const found = document.getElementById(explicitId);
+          if (found) return found;
+        }
+      }
+      if (formOrId.closest) {
+        const rowWithId = formOrId.closest('tr[id], [data-scroll-anchor]');
+        if (rowWithId) {
+          const id = rowWithId.getAttribute('data-scroll-anchor') || rowWithId.id;
+          if (id) return document.getElementById(id) || rowWithId;
+        }
+      }
+      return null;
+    }
+
+    function saveCurrentScrollPosition(formOrAnchorId) {
+      try {
+        const y = Math.round(window.scrollY || document.documentElement.scrollTop || 0);
+        const tab = new URLSearchParams(window.location.search).get('tab') || '';
+        const anchorEl = resolveAnchorEl(formOrAnchorId);
+        const payload = {
+          path: window.location.pathname,
+          tab: tab,
+          y: y,
+          anchorId: anchorEl && anchorEl.id ? anchorEl.id : null,
+          anchorTop: anchorEl ? Math.round(anchorEl.getBoundingClientRect().top) : null,
+          ts: Date.now()
+        };
+        sessionStorage.setItem(PAGE_SCROLL_KEY, JSON.stringify(payload));
+      } catch (err) {}
+    }
+
+    window.saveCurrentScrollPosition = saveCurrentScrollPosition;
+
+    function restoreSavedPageScroll(clearAfter) {
+      try {
+        const raw = sessionStorage.getItem(PAGE_SCROLL_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (!data || !data.ts || (Date.now() - data.ts) > 15000) {
+          sessionStorage.removeItem(PAGE_SCROLL_KEY);
+          return;
+        }
+        const curTab = new URLSearchParams(window.location.search).get('tab') || '';
+        if (data.path !== window.location.pathname || (data.tab || '') !== curTab) {
+          return;
+        }
+        let targetY = typeof data.y === 'number' ? data.y : 0;
+        if (data.anchorId && typeof data.anchorTop === 'number') {
+          const anchorEl = document.getElementById(data.anchorId);
+          if (anchorEl) {
+            const curY = window.scrollY || document.documentElement.scrollTop || 0;
+            targetY = Math.max(0, Math.round(curY + anchorEl.getBoundingClientRect().top - data.anchorTop));
+          }
+        }
+        window.scrollTo({ top: targetY, behavior: 'auto' });
+        if (clearAfter) {
+          sessionStorage.removeItem(PAGE_SCROLL_KEY);
+        }
+      } catch (err) {}
+    }
+
+    restoreSavedPageScroll(false);
+    requestAnimationFrame(function () {
+      restoreSavedPageScroll(false);
+    });
+    window.addEventListener('load', function () {
+      restoreSavedPageScroll(true);
+    }, { once: true });
+
+    // Bubble-phase: hanya simpan jika form benar-benar melakukan submit halaman (tidak dicegah AJAX)
+    document.addEventListener('submit', function (e) {
+      if (e.defaultPrevented) return;
+      const form = e.target;
+      if (!form || form.tagName !== 'FORM') return;
+      if (form.getAttribute('data-no-scroll-restore') === '1') return;
+      const method = (form.getAttribute('method') || 'GET').toUpperCase();
+      if (method === 'GET') return;
+      saveCurrentScrollPosition(form);
+    });
+  })();
+
   // Close sidebar on mobile when navigating (both nav-item and subnav-item)
   document.querySelectorAll('.sidebar-nav .nav-item:not(.nav-item-has-sub), .sidebar-nav .subnav-item').forEach(item => {
     item.addEventListener('click', function () {

@@ -388,36 +388,46 @@
                 </thead>
                 <tbody>
                     @forelse($teachers as $guru)
-                        <tr>
-                            <form action="{{ route('erapor.referensi.guru.update', $guru) }}" method="POST" enctype="multipart/form-data">
-                                @csrf
-                                <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
-                                <td>
-                                    <strong>{{ $guru->name }}</strong>
-                                    <div style="font-size:11.5px; color:var(--text-muted);">Tampil di rapor: {{ $guru->nama_bergelar }}</div>
-                                </td>
-                                <td style="min-width:110px;">
-                                    <input type="text" name="gelar_depan" class="er-input" value="{{ $guru->gelar_depan }}" placeholder="Drs. / H.">
-                                </td>
-                                <td style="min-width:130px;">
-                                    <input type="text" name="gelar_belakang" class="er-input" value="{{ $guru->gelar_belakang }}" placeholder="S.Pd. / M.Pd.">
-                                </td>
-                                <td style="min-width:140px;">
-                                    <input type="text" name="nip" class="er-input" value="{{ $guru->nip }}" placeholder="NIP / NIY">
-                                </td>
-                                <td style="min-width:190px;">
+                        <tr id="er-guru-row-{{ $guru->id }}">
+                            <td>
+                                <form id="erGuruForm{{ $guru->id }}"
+                                      action="{{ route('erapor.referensi.guru.update', $guru) }}"
+                                      method="POST"
+                                      enctype="multipart/form-data"
+                                      class="js-er-inline-save"
+                                      data-save-kind="guru"
+                                      data-row-id="er-guru-row-{{ $guru->id }}"
+                                      data-scroll-anchor="er-guru-row-{{ $guru->id }}"
+                                      style="display:none;">
+                                    @csrf
+                                    <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
+                                </form>
+                                <strong>{{ $guru->name }}</strong>
+                                <div class="js-er-nama-bergelar" style="font-size:11.5px; color:var(--text-muted);">Tampil di rapor: {{ $guru->nama_bergelar }}</div>
+                            </td>
+                            <td style="min-width:110px;">
+                                <input type="text" name="gelar_depan" form="erGuruForm{{ $guru->id }}" class="er-input" value="{{ $guru->gelar_depan }}" placeholder="Drs. / H.">
+                            </td>
+                            <td style="min-width:130px;">
+                                <input type="text" name="gelar_belakang" form="erGuruForm{{ $guru->id }}" class="er-input" value="{{ $guru->gelar_belakang }}" placeholder="S.Pd. / M.Pd.">
+                            </td>
+                            <td style="min-width:140px;">
+                                <input type="text" name="nip" form="erGuruForm{{ $guru->id }}" class="er-input" value="{{ $guru->nip }}" placeholder="NIP / NIY">
+                            </td>
+                            <td style="min-width:190px;">
+                                <div class="js-er-ttd-preview-wrap" data-form-id="erGuruForm{{ $guru->id }}">
                                     @if($guru->ttd_url)
                                         <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
                                             <img src="{{ $guru->ttd_url }}" alt="TTD" style="height:32px; background:#fff; border:1px solid var(--border-light); border-radius:6px; padding:2px;">
-                                            <label style="font-size:11px; color:#dc2626;"><input type="checkbox" name="hapus_ttd" value="1"> Hapus</label>
+                                            <label style="font-size:11px; color:#dc2626;"><input type="checkbox" name="hapus_ttd" form="erGuruForm{{ $guru->id }}" value="1"> Hapus</label>
                                         </div>
                                     @endif
-                                    <input type="file" name="ttd_file" class="er-input" accept="image/*" style="padding:4px 6px; font-size:11.5px;">
-                                </td>
-                                <td>
-                                    <button type="submit" class="er-btn er-btn-sm er-btn-primary">Simpan</button>
-                                </td>
-                            </form>
+                                </div>
+                                <input type="file" name="ttd_file" form="erGuruForm{{ $guru->id }}" class="er-input js-er-ttd-file" accept="image/*" style="padding:4px 6px; font-size:11.5px;">
+                            </td>
+                            <td>
+                                <button type="submit" form="erGuruForm{{ $guru->id }}" class="er-btn er-btn-sm er-btn-primary js-er-save-btn">Simpan</button>
+                            </td>
                         </tr>
                     @empty
                         <tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada guru terdaftar di lembaga ini.</td></tr>
@@ -458,55 +468,62 @@
                 </thead>
                 <tbody>
                     @forelse($classrooms as $cls)
-                        <tr>
-                            <form action="{{ route('erapor.referensi.rombel.update', $cls) }}" method="POST">
-                                @csrf
-                                @method('PUT')
-                                <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
-                                <td>
-                                    <strong>{{ $cls->nama_kelas }}</strong>
-                                    <div style="font-size:11.5px; color:var(--text-muted);">Tingkat {{ $cls->tingkat }}</div>
-                                </td>
-                                <td style="min-width:210px;">
-                                    <select name="wali_kelas_id" class="er-select">
-                                        <option value="">-- Pilih Wali Kelas --</option>
-                                        @foreach($teachers as $t)
-                                            <option value="{{ $t->id }}" {{ (int) $cls->wali_kelas_id === (int) $t->id ? 'selected' : '' }}>
-                                                {{ $t->nama_bergelar }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </td>
-                                <td style="width:90px;">
-                                    <select name="fase" class="er-select">
-                                        @foreach(['A', 'B', 'C', 'D', 'E', 'F'] as $f)
-                                            <option value="{{ $f }}" {{ $cls->resolved_fase === $f ? 'selected' : '' }}>Fase {{ $f }}</option>
-                                        @endforeach
-                                    </select>
-                                </td>
-                                <td style="min-width:165px;">
-                                    <select name="kurikulum" class="er-select">
-                                        @foreach(['Kurikulum Merdeka', 'Kurikulum 2013'] as $kur)
-                                            <option value="{{ $kur }}" {{ ($cls->kurikulum ?: 'Kurikulum Merdeka') === $kur ? 'selected' : '' }}>{{ $kur }}</option>
-                                        @endforeach
-                                    </select>
-                                </td>
-                                <td style="min-width:130px;">
-                                    <select name="jenis_rombel" class="er-select">
-                                        @foreach(['Reguler', 'Mapel Pilihan'] as $jr)
-                                            <option value="{{ $jr }}" {{ ($cls->jenis_rombel ?: 'Reguler') === $jr ? 'selected' : '' }}>{{ $jr }}</option>
-                                        @endforeach
-                                    </select>
-                                </td>
-                                <td>
-                                    <span class="er-badge {{ ($snapshotCounts[$cls->id] ?? 0) > 0 ? 'er-badge-success' : 'er-badge-warning' }}">
-                                        {{ $snapshotCounts[$cls->id] ?? 0 }} siswa
-                                    </span>
-                                </td>
-                                <td>
-                                    <button type="submit" class="er-btn er-btn-sm er-btn-primary">Simpan</button>
-                                </td>
-                            </form>
+                        <tr id="er-rombel-row-{{ $cls->id }}">
+                            <td>
+                                <form id="erRombelForm{{ $cls->id }}"
+                                      action="{{ route('erapor.referensi.rombel.update', $cls) }}"
+                                      method="POST"
+                                      class="js-er-inline-save"
+                                      data-save-kind="rombel"
+                                      data-row-id="er-rombel-row-{{ $cls->id }}"
+                                      data-scroll-anchor="er-rombel-row-{{ $cls->id }}"
+                                      style="display:none;">
+                                    @csrf
+                                    @method('PUT')
+                                    <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
+                                </form>
+                                <strong>{{ $cls->nama_kelas }}</strong>
+                                <div style="font-size:11.5px; color:var(--text-muted);">Tingkat {{ $cls->tingkat }}</div>
+                            </td>
+                            <td style="min-width:210px;">
+                                <select name="wali_kelas_id" form="erRombelForm{{ $cls->id }}" class="er-select">
+                                    <option value="">-- Pilih Wali Kelas --</option>
+                                    @foreach($teachers as $t)
+                                        <option value="{{ $t->id }}" {{ (int) $cls->wali_kelas_id === (int) $t->id ? 'selected' : '' }}>
+                                            {{ $t->nama_bergelar }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </td>
+                            <td style="width:90px;">
+                                <select name="fase" form="erRombelForm{{ $cls->id }}" class="er-select">
+                                    @foreach(['A', 'B', 'C', 'D', 'E', 'F'] as $f)
+                                        <option value="{{ $f }}" {{ $cls->resolved_fase === $f ? 'selected' : '' }}>Fase {{ $f }}</option>
+                                    @endforeach
+                                </select>
+                            </td>
+                            <td style="min-width:165px;">
+                                <select name="kurikulum" form="erRombelForm{{ $cls->id }}" class="er-select">
+                                    @foreach(['Kurikulum Merdeka', 'Kurikulum 2013'] as $kur)
+                                        <option value="{{ $kur }}" {{ ($cls->kurikulum ?: 'Kurikulum Merdeka') === $kur ? 'selected' : '' }}>{{ $kur }}</option>
+                                    @endforeach
+                                </select>
+                            </td>
+                            <td style="min-width:130px;">
+                                <select name="jenis_rombel" form="erRombelForm{{ $cls->id }}" class="er-select">
+                                    @foreach(['Reguler', 'Mapel Pilihan'] as $jr)
+                                        <option value="{{ $jr }}" {{ ($cls->jenis_rombel ?: 'Reguler') === $jr ? 'selected' : '' }}>{{ $jr }}</option>
+                                    @endforeach
+                                </select>
+                            </td>
+                            <td>
+                                <span class="er-badge {{ ($snapshotCounts[$cls->id] ?? 0) > 0 ? 'er-badge-success' : 'er-badge-warning' }}">
+                                    {{ $snapshotCounts[$cls->id] ?? 0 }} siswa
+                                </span>
+                            </td>
+                            <td>
+                                <button type="submit" form="erRombelForm{{ $cls->id }}" class="er-btn er-btn-sm er-btn-primary js-er-save-btn">Simpan</button>
+                            </td>
                         </tr>
                     @empty
                         <tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada ruang kelas aktif.</td></tr>
@@ -695,11 +712,17 @@
                     </thead>
                     <tbody>
                         @forelse($pembelajarans as $pb)
-                            <tr>
+                            <tr id="er-pb-row-{{ $pb->id }}">
                                 <td><strong>{{ $pb->classroom?->nama_kelas }}</strong></td>
                                 <td>{{ $pb->mataPelajaran?->mata_pelajaran }}</td>
                                 <td style="min-width:220px;">
-                                    <form action="{{ route('erapor.referensi.pembelajaran.update', $pb) }}" method="POST" style="display:flex; gap:8px; align-items:center; margin:0;">
+                                    <form action="{{ route('erapor.referensi.pembelajaran.update', $pb) }}"
+                                          method="POST"
+                                          class="js-er-inline-save"
+                                          data-save-kind="pembelajaran"
+                                          data-row-id="er-pb-row-{{ $pb->id }}"
+                                          data-scroll-anchor="er-pb-row-{{ $pb->id }}"
+                                          style="display:flex; gap:8px; align-items:center; margin:0;">
                                         @csrf
                                         @method('PUT')
                                         <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
@@ -714,11 +737,11 @@
                                         <label style="font-size:12px; white-space:nowrap;">
                                             <input type="checkbox" name="tampil_di_rapor" value="1" {{ $pb->tampil_di_rapor ? 'checked' : '' }}> Rapor
                                         </label>
-                                        <button type="submit" class="er-btn er-btn-sm er-btn-primary">Simpan</button>
+                                        <button type="submit" class="er-btn er-btn-sm er-btn-primary js-er-save-btn">Simpan</button>
                                     </form>
                                 </td>
                                 <td>
-                                    <span class="er-badge {{ $pb->tampil_di_rapor ? 'er-badge-success' : 'er-badge-neutral' }}">
+                                    <span class="er-badge js-er-pb-tampil-badge {{ $pb->tampil_di_rapor ? 'er-badge-success' : 'er-badge-neutral' }}">
                                         {{ $pb->tampil_di_rapor ? 'Ya' : 'Disembunyikan' }}
                                     </span>
                                 </td>
@@ -797,7 +820,7 @@
                     </thead>
                     <tbody>
                         @forelse($siswas as $sw)
-                            <tr>
+                            <tr id="er-siswa-row-{{ $sw->id }}">
                                 <td>
                                     @if($sw->foto_siswa_url)
                                         <img src="{{ $sw->foto_siswa_url }}" alt="Foto" style="width:38px; height:48px; object-fit:cover; border-radius:6px; border:1px solid var(--border-light);">
@@ -822,6 +845,7 @@
                                 <td>
                                     @php
                                         $siswaModalPayload = [
+                                            'id'                    => $sw->id,
                                             'action'                => route('erapor.referensi.siswa.update', $sw),
                                             'nama'                  => $sw->nama_lengkap,
                                             'nis'                   => $sw->nis ?: '',
@@ -932,7 +956,11 @@
     <script>
         function openSiswaModal(data) {
             document.getElementById('modalSiswaTitle').textContent = 'Biodata Pelengkap: ' + data.nama;
-            document.getElementById('modalSiswaForm').action = data.action;
+            var modalForm = document.getElementById('modalSiswaForm');
+            modalForm.action = data.action;
+            if (data.id) {
+                modalForm.setAttribute('data-scroll-anchor', 'er-siswa-row-' + data.id);
+            }
             var elNis = document.getElementById('ms_nis');
             if (elNis) elNis.value = data.nis || '';
             var elNoDaftar = document.getElementById('ms_no_pendaftaran_info');
@@ -952,5 +980,123 @@
         }
     </script>
     @endif
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            function showEraporToast(icon, title, text) {
+                if (typeof Swal === 'undefined') return;
+                var isDark = document.documentElement.classList.contains('dark-mode') || document.body.classList.contains('dark-mode');
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: icon,
+                    title: title,
+                    text: text,
+                    timer: icon === 'error' ? 5000 : 3500,
+                    timerProgressBar: true,
+                    showConfirmButton: false,
+                    showCloseButton: true,
+                    background: isDark ? '#141C28' : '#FFFFFF',
+                    color: isDark ? '#F8FAFC' : '#111827',
+                    customClass: {
+                        container: 'swal2-app-toast-container',
+                        popup: 'swal2-app-toast',
+                        title: 'swal2-app-toast-title',
+                        htmlContainer: 'swal2-app-toast-html',
+                        timerProgressBar: 'swal2-app-toast-timer',
+                        closeButton: 'swal2-app-toast-close'
+                    }
+                });
+            }
+
+            document.querySelectorAll('form.js-er-inline-save').forEach(function (form) {
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+
+                    var rowId = form.getAttribute('data-row-id');
+                    var rowEl = rowId ? document.getElementById(rowId) : form.closest('tr');
+                    var saveBtn = (rowEl && rowEl.querySelector('.js-er-save-btn')) || form.querySelector('button[type="submit"]');
+                    var originalLabel = saveBtn ? saveBtn.textContent : 'Simpan';
+
+                    if (saveBtn) {
+                        saveBtn.disabled = true;
+                        saveBtn.textContent = 'Menyimpan...';
+                    }
+
+                    var fd = new FormData(form);
+                    fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: fd
+                    })
+                    .then(function (res) {
+                        return res.json().then(function (body) {
+                            return { ok: res.ok, body: body };
+                        }).catch(function () {
+                            return { ok: false, body: { message: 'Gagal memproses respons server.' } };
+                        });
+                    })
+                    .then(function (result) {
+                        if (!result.ok || !result.body || result.body.ok === false) {
+                            var errMsg = (result.body && result.body.message) || 'Gagal menyimpan perubahan.';
+                            if (result.body && result.body.errors) {
+                                var firstKey = Object.keys(result.body.errors)[0];
+                                if (firstKey && result.body.errors[firstKey] && result.body.errors[firstKey][0]) {
+                                    errMsg = result.body.errors[firstKey][0];
+                                }
+                            }
+                            showEraporToast('error', 'Terjadi Kesalahan!', errMsg);
+                            return;
+                        }
+
+                        var kind = form.getAttribute('data-save-kind');
+                        if (kind === 'guru' && rowEl) {
+                            var namaEl = rowEl.querySelector('.js-er-nama-bergelar');
+                            if (namaEl && result.body.nama_bergelar) {
+                                namaEl.textContent = 'Tampil di rapor: ' + result.body.nama_bergelar;
+                            }
+                            var previewWrap = rowEl.querySelector('.js-er-ttd-preview-wrap');
+                            if (previewWrap) {
+                                if (result.body.ttd_url) {
+                                    var formIdAttr = previewWrap.getAttribute('data-form-id') || form.id;
+                                    var sep = result.body.ttd_url.indexOf('?') === -1 ? '?' : '&';
+                                    previewWrap.innerHTML =
+                                        '<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">' +
+                                            '<img src="' + result.body.ttd_url + sep + 't=' + Date.now() + '" alt="TTD" style="height:32px; background:#fff; border:1px solid var(--border-light); border-radius:6px; padding:2px;">' +
+                                            '<label style="font-size:11px; color:#dc2626;"><input type="checkbox" name="hapus_ttd" form="' + formIdAttr + '" value="1"> Hapus</label>' +
+                                        '</div>';
+                                } else {
+                                    previewWrap.innerHTML = '';
+                                }
+                            }
+                            var fileInp = rowEl.querySelector('.js-er-ttd-file');
+                            if (fileInp) fileInp.value = '';
+                        } else if (kind === 'pembelajaran' && rowEl) {
+                            var badgeEl = rowEl.querySelector('.js-er-pb-tampil-badge');
+                            if (badgeEl) {
+                                var tampil = !!result.body.tampil_di_rapor;
+                                badgeEl.className = 'er-badge js-er-pb-tampil-badge ' + (tampil ? 'er-badge-success' : 'er-badge-neutral');
+                                badgeEl.textContent = tampil ? 'Ya' : 'Disembunyikan';
+                            }
+                        }
+
+                        showEraporToast('success', 'Berhasil!', result.body.message || 'Data berhasil diperbarui.');
+                    })
+                    .catch(function () {
+                        showEraporToast('error', 'Terjadi Kesalahan!', 'Koneksi terputus saat menyimpan data.');
+                    })
+                    .finally(function () {
+                        if (saveBtn) {
+                            saveBtn.disabled = false;
+                            saveBtn.textContent = originalLabel;
+                        }
+                    });
+                });
+            });
+        });
+    </script>
 </div>
 @endsection

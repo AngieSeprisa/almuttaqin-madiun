@@ -701,4 +701,53 @@ class EraporPhase1Test extends TestCase
             ->assertDontSee('Alumni Sudah Lulus')
             ->assertDontSee('Siswa Sudah Mutasi');
     }
+
+    public function test_referensi_guru_dan_rombel_mendukung_simpan_inline_ajax_tanpa_loncat_scroll(): void
+    {
+        $guru = $this->guruSmp;
+
+        // 1. Halaman tab guru memakai form HTML5 valid & scroll-anchor
+        $this->actingAs($this->adminSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->get(route('erapor.referensi.index', ['tab' => 'guru']))
+            ->assertStatus(200)
+            ->assertSee('er-guru-row-' . $guru->id, false)
+            ->assertSee('form="erGuruForm' . $guru->id . '"', false)
+            ->assertSee('js-er-inline-save', false)
+            ->assertSee('app_form_scroll_restore', false);
+
+        // 2. Simpan Gelar & TTD Guru via AJAX mengembalikan JSON (tanpa reload/scroll jump)
+        $this->actingAs($this->adminSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->postJson(route('erapor.referensi.guru.update', $guru), [
+                'lembaga_id'     => $this->smp->id,
+                'gelar_depan'    => 'Drs.',
+                'gelar_belakang' => 'M.Pd.',
+                'nip'            => '199901012026012001',
+            ])
+            ->assertOk()
+            ->assertJson([
+                'ok'            => true,
+                'nama_bergelar' => 'Drs. Ahmad Syafii, M.Pd.',
+            ]);
+
+        $this->assertSame('M.Pd.', $guru->fresh()->gelar_belakang);
+
+        // 3. Simpan Rombel via AJAX mengembalikan JSON
+        $this->actingAs($this->adminSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->putJson(route('erapor.referensi.rombel.update', $this->kelas7a), [
+                'lembaga_id'    => $this->smp->id,
+                'wali_kelas_id' => $guru->id,
+                'fase'          => 'D',
+                'kurikulum'     => 'Kurikulum Merdeka',
+                'jenis_rombel'  => 'Reguler',
+            ])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+            ]);
+
+        $this->assertSame($guru->id, (int) $this->kelas7a->fresh()->wali_kelas_id);
+    }
 }

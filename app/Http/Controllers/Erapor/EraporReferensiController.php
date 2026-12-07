@@ -327,9 +327,20 @@ class EraporReferensiController extends Controller
         }
 
         $user->update($data);
+        $user->refresh();
+
+        $msg = "Data gelar & TTD {$user->name} berhasil diperbarui.";
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'ok'            => true,
+                'message'       => $msg,
+                'nama_bergelar' => $user->nama_bergelar,
+                'ttd_url'       => $user->ttd_url,
+            ]);
+        }
 
         return redirect()->route('erapor.referensi.index', ['tab' => 'guru'])
-            ->with('success', "Data gelar & TTD {$user->name} berhasil diperbarui.");
+            ->with('success', $msg);
     }
 
     // =========================================================================
@@ -366,8 +377,16 @@ class EraporReferensiController extends Controller
                 'fase_snapshot' => $classroom->resolved_fase,
             ]);
 
+        $msg = "Pengaturan Rombel Kelas {$classroom->nama_kelas} berhasil disimpan.";
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'ok'      => true,
+                'message' => $msg,
+            ]);
+        }
+
         return redirect()->route('erapor.referensi.index', ['tab' => 'rombel'])
-            ->with('success', "Pengaturan Rombel Kelas {$classroom->nama_kelas} berhasil disimpan.");
+            ->with('success', $msg);
     }
 
     public function syncRombelSnapshot(Request $request)
@@ -516,10 +535,19 @@ class EraporReferensiController extends Controller
             'tampil_di_rapor' => $request->boolean('tampil_di_rapor'),
         ]);
 
+        $msg = 'Data pembelajaran berhasil diperbarui.';
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'ok'              => true,
+                'message'         => $msg,
+                'tampil_di_rapor' => (bool) $pembelajaran->tampil_di_rapor,
+            ]);
+        }
+
         return redirect()->route('erapor.referensi.index', [
             'tab'          => 'pembelajaran',
             'classroom_id' => $pembelajaran->classroom_id,
-        ])->with('success', 'Data pembelajaran berhasil diperbarui.');
+        ])->with('success', $msg);
     }
 
     public function destroyPembelajaran(Request $request, EraporPembelajaran $pembelajaran)

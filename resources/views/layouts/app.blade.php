@@ -401,6 +401,35 @@
 
                 @yield('content')
             </main>
+            <script>
+                (function () {
+                    try {
+                        var raw = sessionStorage.getItem('app_form_scroll_restore');
+                        if (!raw) return;
+                        var data = JSON.parse(raw);
+                        if (!data || !data.ts || (Date.now() - data.ts) > 15000) {
+                            sessionStorage.removeItem('app_form_scroll_restore');
+                            return;
+                        }
+                        var curTab = new URLSearchParams(window.location.search).get('tab') || '';
+                        if (data.path !== window.location.pathname || (data.tab || '') !== curTab) {
+                            return;
+                        }
+                        if ('scrollRestoration' in history) {
+                            history.scrollRestoration = 'manual';
+                        }
+                        var targetY = typeof data.y === 'number' ? data.y : 0;
+                        if (data.anchorId) {
+                            var anchorEl = document.getElementById(data.anchorId);
+                            if (anchorEl && typeof data.anchorTop === 'number') {
+                                var curY = window.scrollY || document.documentElement.scrollTop || 0;
+                                targetY = Math.max(0, Math.round(curY + anchorEl.getBoundingClientRect().top - data.anchorTop));
+                            }
+                        }
+                        window.scrollTo(0, targetY);
+                    } catch (e) {}
+                })();
+            </script>
         </div>
     </div>
 

@@ -1566,6 +1566,9 @@ document.addEventListener('DOMContentLoaded', function () {
                     timer: 1400,
                     showConfirmButton: false
                 }).then(() => {
+                    if (typeof window.saveCurrentScrollPosition === 'function') {
+                        window.saveCurrentScrollPosition();
+                    }
                     location.reload();
                 });
             }
@@ -1686,6 +1689,9 @@ document.addEventListener('DOMContentLoaded', function () {
                     timer: 1600,
                     showConfirmButton: false
                 }).then(() => {
+                    if (typeof window.saveCurrentScrollPosition === 'function') {
+                        window.saveCurrentScrollPosition();
+                    }
                     location.reload();
                 });
             }
