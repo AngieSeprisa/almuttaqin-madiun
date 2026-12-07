@@ -45,6 +45,32 @@
                 $bcParent = 'Sekolah';
                 $bcParentRoute = route('sekolah.rekap-jurnal');
                 $bcChild = 'Rekap Jurnal';
+            } elseif (request()->routeIs('jadwal-pelajaran.saya*')) {
+                $bcParent = 'Sekolah';
+                $bcParentRoute = route('jadwal-pelajaran.index');
+                $bcChild = 'Jadwal Mengajar Saya';
+            } elseif (request()->routeIs('jadwal-pelajaran.*')) {
+                $bcParent = 'Sekolah';
+                $bcParentRoute = route('jadwal-pelajaran.index');
+                $bcChild = 'Jadwal Pelajaran';
+            } elseif (request()->routeIs('ekstrakurikuler.*')) {
+                $bcParent = 'Sekolah';
+                $bcParentRoute = route('ekstrakurikuler.index');
+                $bcChild = 'Ekstrakurikuler';
+            } elseif (request()->routeIs('ujian.*')) {
+                $bcParent = 'Ujian';
+                $bcParentRoute = route('ujian.soal');
+                $bcChild = match (true) {
+                    request()->routeIs('ujian.pengaturan*')   => 'Pengaturan',
+                    request()->routeIs('ujian.ljk*')          => 'LJK',
+                    request()->routeIs('ujian.sesi*')         => 'Sesi Ujian',
+                    request()->routeIs('ujian.berita-acara*') => 'Daftar Hadir & Berita Acara',
+                    request()->routeIs('ujian.upload-scan*')  => 'Koreksi Ujian',
+                    request()->routeIs('ujian.nilai*')        => 'Nilai Ujian',
+                    request()->routeIs('ujian.hasil*')        => 'Hasil & Analisis Ujian',
+                    request()->routeIs('ujian.butir-soal*')   => 'Kelola Butir Soal',
+                    default                                   => 'Soal Ujian',
+                };
             } elseif (request()->routeIs('erapor.*')) {
                 $bcParent = 'e-Rapor';
                 $bcParentRoute = route('erapor.index');
@@ -125,10 +151,30 @@
                 $bcParent = 'Perizinan';
                 $bcParentRoute = route('perizinan.haid');
                 $bcChild = request()->routeIs('*.create') ? 'Catat Haid' : 'Haid';
+            } elseif (request()->routeIs('penerimaan.*')) {
+                $bcParent = 'Pendaftaran';
+                $bcParentRoute = route('penerimaan.index');
+                $bcChild = request()->routeIs('*.create') ? 'Buat Penerimaan' : (request()->routeIs('*.edit') ? 'Edit Penerimaan' : 'Pengaturan SPMB');
             } elseif (request()->routeIs('pendaftaran*')) {
                 $bcParent = 'Pendaftaran';
                 $bcParentRoute = route('pendaftaran.index');
                 $bcChild = request()->routeIs('*.create') ? 'Formulir Baru' : (request()->routeIs('*.show') ? 'Detail Pendaftar' : 'Daftar');
+            } elseif (request()->routeIs('analisis.*')) {
+                $bcParent = 'Analisis';
+                $bcParentRoute = route('analisis.ketertiban.index');
+                $bcChild = 'Ketertiban Siswa';
+            } elseif (request()->routeIs('plotting-ekskul*')) {
+                $bcParent = 'Pengaturan Sekolah';
+                $bcParentRoute = route('plotting-ekskul.index');
+                $bcChild = 'Plotting Ekstrakurikuler';
+            } elseif (request()->routeIs('master.import-siswa*')) {
+                $bcParent = 'Pengaturan';
+                $bcParentRoute = route('master.import-siswa.index');
+                $bcChild = 'Import Data Siswa';
+            } elseif (request()->routeIs('master.*')) {
+                $bcParent = 'Pengaturan';
+                $bcParentRoute = route('beranda');
+                $bcChild = $displayTitle ?: 'Master Data';
             } elseif (request()->routeIs('presensi*')) {
                 $bcParent = 'Presensi Guru';
                 $bcParentRoute = route('presensi.index');

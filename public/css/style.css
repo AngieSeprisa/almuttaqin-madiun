@@ -12956,3 +12956,465 @@ html.dark-mode .rkp-sheet-handle span {
     font-size: 16px !important;
   }
 }
+
+
+/* ========================================================
+   UNIFIED CLEAN EXECUTIVE DESIGN SYSTEM (REFERENSI GAMBAR 4)
+   - Kartu Header Halaman putih membulat rapi (16px)
+   - Tab & Pindah Lembaga model kapsul pill solid di tengah halaman
+   - Kartu Tabel bersih dengan Header Navy Gelap (#0F2C59) teks putih kapital
+   - Footer tabel 3-kolom (info kiri | per halaman tengah | pagination kanan)
+   - Tombol aksi baris seragam (Lihat putih ber-border, Edit biru solid)
+   - Mendukung penuh Dark Mode & responsivitas Mobile
+   ======================================================== */
+:root {
+  --ui-navy-header: #0F2C59;
+  --ui-navy-header-dark: #0B1F40;
+  --ui-primary-solid: #1D4ED8;
+  --ui-primary-hover: #1E40AF;
+  --ui-card-radius: 16px;
+  --ui-card-border: #E2E8F0;
+  --ui-card-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
+}
+
+/* 1. PAGE HEADER CARD (PUTIH MEMBULAT RAPI SEPERTI GAMBAR 4) */
+.page-header,
+.banner-header {
+  background: #FFFFFF;
+  border: 1px solid var(--ui-card-border);
+  border-radius: var(--ui-card-radius);
+  box-shadow: var(--ui-card-shadow);
+  padding: 18px 24px;
+  margin-bottom: 20px;
+  gap: 6px;
+}
+
+html.dark-mode .page-header,
+body.dark-mode .page-header,
+html.dark-mode .banner-header,
+body.dark-mode .banner-header {
+  background: var(--card-bg, #141C28);
+  border-color: var(--border-light, #263346);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+}
+
+.page-header-actions .btn,
+.page-header-actions button.btn,
+.page-header-actions a.btn,
+.banner-header-right .btn,
+.banner-header-right button.btn,
+.banner-header-right a.btn {
+  border-radius: 10px;
+  padding: 9px 18px;
+  font-weight: 600;
+}
+
+.page-header-actions .btn-primary,
+.banner-header-right .btn-primary {
+  background-color: var(--ui-primary-solid) !important;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28);
+}
+
+.page-header-actions .btn-primary:hover,
+.banner-header-right .btn-primary:hover {
+  background-color: var(--ui-primary-hover) !important;
+  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.36);
+}
+
+@media (max-width: 768px) {
+  .page-header,
+  .banner-header {
+    padding: 14px 16px;
+    border-radius: 14px;
+    margin-bottom: 14px;
+  }
+}
+
+/* 2. CENTERED PILL SEGMENTED TABS & SWITCHER LEMBAGA (SOLID ACTIVE PILL) */
+.ui-tabs-center {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.ui-pill-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  background: #FFFFFF;
+  border: 1px solid var(--ui-card-border);
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ui-pill-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+html.dark-mode .ui-pill-tabs,
+body.dark-mode .ui-pill-tabs {
+  background: var(--card-bg, #141C28);
+  border-color: var(--border-light, #263346);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+}
+
+.ui-pill-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 18px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #64748B;
+  background: transparent;
+  border: none;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ui-pill-tab:hover {
+  color: #0F172A;
+  background: #F1F5F9;
+}
+
+.ui-pill-tab.active,
+.ui-pill-tab[aria-selected="true"] {
+  background: var(--ui-primary-solid);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28);
+}
+
+.ui-pill-tab.active:hover,
+.ui-pill-tab[aria-selected="true"]:hover {
+  background: var(--ui-primary-hover);
+  color: #FFFFFF;
+}
+
+.ui-pill-tab.is-emerald.active {
+  background: #059669;
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.28);
+}
+
+html.dark-mode .ui-pill-tab,
+body.dark-mode .ui-pill-tab {
+  color: #94A3B8;
+}
+
+html.dark-mode .ui-pill-tab:hover,
+body.dark-mode .ui-pill-tab:hover {
+  color: #F8FAFC;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html.dark-mode .ui-pill-tab.active,
+body.dark-mode .ui-pill-tab.active,
+html.dark-mode .ui-pill-tab[aria-selected="true"],
+body.dark-mode .ui-pill-tab[aria-selected="true"] {
+  background: #2563EB;
+  color: #FFFFFF;
+}
+
+/* 3. UNIFIED CARDS RADIUS & SUBTLE ELEVATION */
+.fi-ta-ctn,
+.table-card,
+.form-section-card {
+  border-radius: var(--ui-card-radius);
+  border-color: var(--ui-card-border);
+  box-shadow: var(--ui-card-shadow);
+}
+
+html.dark-mode .fi-ta-ctn,
+html.dark-mode .table-card,
+html.dark-mode .form-section-card {
+  border-color: var(--border-light, #263346);
+}
+
+.fi-ta-header-toolbar {
+  padding: 14px 18px;
+  border-radius: var(--ui-card-radius) var(--ui-card-radius) 0 0;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+html.dark-mode .fi-ta-header-toolbar {
+  border-bottom-color: var(--border-light, #263346);
+}
+
+/* 4. SIGNATURE DEEP NAVY TABLE HEADER (#0F2C59) FOR ALL APP TABLES */
+.app-content .fi-ta-table thead th,
+.app-content .modern-table thead th,
+.app-content .er-table thead th,
+.app-content .permission-table thead th,
+.app-content .mapel-data-table thead th,
+.app-content .data-table thead th,
+.app-content .kt-table thead th,
+.app-content .fi-table thead th,
+.app-content .rkp-matrix-table thead th,
+.app-modal .fi-ta-table thead th,
+.app-modal .modern-table thead th {
+  background-color: var(--ui-navy-header) !important;
+  color: #FFFFFF !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  padding: 13px 16px !important;
+  border-bottom: none !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  vertical-align: middle;
+}
+
+html.dark-mode .app-content .fi-ta-table thead th,
+html.dark-mode .app-content .modern-table thead th,
+html.dark-mode .app-content .er-table thead th,
+html.dark-mode .app-content .permission-table thead th,
+html.dark-mode .app-content .mapel-data-table thead th,
+html.dark-mode .app-content .data-table thead th,
+html.dark-mode .app-content .kt-table thead th,
+html.dark-mode .app-content .fi-table thead th,
+html.dark-mode .app-content .rkp-matrix-table thead th,
+html.dark-mode .app-modal .fi-ta-table thead th,
+html.dark-mode .app-modal .modern-table thead th {
+  background-color: var(--ui-navy-header-dark) !important;
+  color: #F8FAFC !important;
+  border-color: rgba(148, 163, 184, 0.18) !important;
+}
+
+.app-content .fi-ta-table thead th a,
+.app-content .fi-ta-table thead th span,
+.app-content .fi-ta-table thead th label,
+.app-content .modern-table thead th a,
+.app-content .modern-table thead th span,
+.app-content .er-table thead th a,
+.app-content .er-table thead th span,
+.app-content .kt-table thead th a,
+.app-content .kt-table thead th span,
+.app-content .rkp-matrix-table thead th a,
+.app-content .rkp-matrix-table thead th span {
+  color: inherit !important;
+}
+
+.app-content .fi-ta-th-sort {
+  color: #FFFFFF !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  gap: 6px;
+}
+
+.app-content .fi-ta-th-sort svg {
+  color: rgba(255, 255, 255, 0.72) !important;
+}
+
+.app-content .fi-ta-th-sort:hover svg,
+.app-content .fi-ta-th-sort.is-sorted svg {
+  color: #FFFFFF !important;
+}
+
+.app-content .fi-ta-table thead .fi-ta-checkbox,
+.app-content .modern-table thead .fi-ta-checkbox {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+.app-content .fi-ta-table thead .fi-ta-checkbox:hover,
+.app-content .modern-table thead .fi-ta-checkbox:hover {
+  border-color: #FFFFFF;
+}
+
+.app-content .fi-ta-table thead .fi-ta-checkbox:checked,
+.app-content .modern-table thead .fi-ta-checkbox:checked {
+  background-color: #2563EB;
+  border-color: #93C5FD;
+}
+
+/* Baris isi tabel bersih & lega */
+.app-content .fi-ta-table tbody tr,
+.app-content .modern-table tbody tr,
+.app-content .er-table tbody tr,
+.app-content .data-table tbody tr,
+.app-content .kt-table tbody tr {
+  border-bottom: 1px solid #F1F5F9;
+}
+
+html.dark-mode .app-content .fi-ta-table tbody tr,
+html.dark-mode .app-content .modern-table tbody tr,
+html.dark-mode .app-content .er-table tbody tr,
+html.dark-mode .app-content .data-table tbody tr,
+html.dark-mode .app-content .kt-table tbody tr {
+  border-bottom-color: #1E293B;
+}
+
+.app-content .fi-ta-table tbody td,
+.app-content .modern-table tbody td,
+.app-content .er-table tbody td,
+.app-content .data-table tbody td,
+.app-content .kt-table tbody td {
+  padding: 13px 16px;
+  font-size: 13.5px;
+}
+
+/* 5. FOOTER TABEL 3-KOLOM (INFO KIRI | PER HALAMAN TENGAH | PAGINATION KANAN) */
+.fi-ta-footer {
+  padding: 13px 18px;
+  border-top: 1px solid #F1F5F9;
+  border-radius: 0 0 var(--ui-card-radius) var(--ui-card-radius);
+}
+
+.fi-ta-footer.fi-ta-footer-3col {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.fi-ta-footer.fi-ta-footer-3col .fi-ta-footer-info {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.fi-ta-footer.fi-ta-footer-3col .fi-ta-perpage {
+  grid-column: 2;
+  justify-self: center;
+  border-radius: 10px;
+}
+
+.fi-ta-footer.fi-ta-footer-3col .fi-ta-pages {
+  grid-column: 3;
+  justify-self: end;
+  border-radius: 10px;
+}
+
+@media (max-width: 768px) {
+  .fi-ta-footer.fi-ta-footer-3col {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+}
+
+/* 6. TOMBOL AKSI BARIS SERAGAM ALA GAMBAR 4 (LIHAT PUTIH BER-BORDER | EDIT BIRU SOLID) */
+.action-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.action-btn-view {
+  background-color: #FFFFFF;
+  border-color: #E2E8F0;
+  color: #475569;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.action-btn-view:hover {
+  background-color: #F8FAFC;
+  border-color: #CBD5E1;
+  color: #0F172A;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+}
+
+html.dark-mode .action-btn-view {
+  background-color: #1E293B;
+  border-color: #334155;
+  color: #CBD5E1;
+}
+
+html.dark-mode .action-btn-view:hover {
+  background-color: #27354A;
+  border-color: #475569;
+  color: #FFFFFF;
+}
+
+.action-btn-edit {
+  background-color: var(--ui-primary-solid);
+  border-color: var(--ui-primary-solid);
+  color: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(29, 78, 216, 0.25);
+}
+
+.action-btn-edit:hover {
+  background-color: var(--ui-primary-hover);
+  border-color: var(--ui-primary-hover);
+  color: #FFFFFF;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(29, 78, 216, 0.34);
+}
+
+html.dark-mode .action-btn-edit {
+  background-color: #2563EB;
+  border-color: #2563EB;
+  color: #FFFFFF;
+}
+
+html.dark-mode .action-btn-edit:hover {
+  background-color: #1D4ED8;
+  border-color: #1D4ED8;
+}
+
+.action-btn-delete {
+  background-color: #FEF2F2;
+  border-color: #FECACA;
+  color: #DC2626;
+}
+
+.action-btn-delete:hover {
+  background-color: #DC2626;
+  border-color: #DC2626;
+  color: #FFFFFF;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(220, 38, 38, 0.28);
+}
+
+html.dark-mode .action-btn-delete {
+  background-color: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #F87171;
+}
+
+html.dark-mode .action-btn-delete:hover {
+  background-color: #DC2626;
+  border-color: #DC2626;
+  color: #FFFFFF;
+}
+
+/* 7. AMANKAN MODE CETAK AGAR HEADER NAVY TIDAK MEMBOROSKAN TINTA */
+@media print {
+  .page-header,
+  .banner-header {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  .app-content .fi-ta-table thead th,
+  .app-content .modern-table thead th,
+  .app-content .er-table thead th,
+  .app-content .data-table thead th,
+  .app-content .kt-table thead th,
+  .app-content .fi-table thead th,
+  .app-content .rkp-matrix-table thead th {
+    background-color: #F3F4F6 !important;
+    color: #111827 !important;
+    border-bottom: 1px solid #9CA3AF !important;
+  }
+}

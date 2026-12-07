@@ -730,54 +730,53 @@
     justify-content: center;
     flex-wrap: wrap;
     gap: 4px;
-    background: #f8fafc;
+    background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 999px;
-    padding: 4px 5px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    border-radius: 9999px;
+    padding: 5px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
     max-width: 100%;
 }
 .dark-mode .kt-jenjang-pill-bar {
-    background: #0f172a;
+    background: #141c28;
     border-color: #263449;
 }
 .kt-jenjang-tab-item {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 7px 17px;
-    border-radius: 999px;
+    padding: 8px 18px;
+    border-radius: 9999px;
     font-size: 13px;
     font-weight: 600;
     color: #64748b;
     background: transparent;
-    border: 1.5px solid transparent;
+    border: none;
     text-decoration: none !important;
     white-space: nowrap;
     transition: all 0.15s ease;
 }
 .kt-jenjang-tab-item:hover {
     color: #0f172a;
-    background: rgba(255, 255, 255, 0.7);
+    background: #f1f5f9;
 }
 .kt-jenjang-tab-item.active {
-    background: #ffffff;
-    color: #2563eb;
-    border-color: #60a5fa;
+    background: #1D4ED8;
+    color: #ffffff;
     font-weight: 700;
-    box-shadow: 0 1px 4px rgba(59, 130, 246, 0.16);
+    box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28);
 }
 .dark-mode .kt-jenjang-tab-item {
     color: #94a3b8;
 }
 .dark-mode .kt-jenjang-tab-item:hover {
     color: #f8fafc;
-    background: rgba(30, 41, 59, 0.8);
+    background: rgba(255, 255, 255, 0.06);
 }
 .dark-mode .kt-jenjang-tab-item.active {
-    background: #1e293b;
-    color: #60a5fa;
-    border-color: #3b82f6;
+    background: #2563EB;
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
 }
 
 /* =========================================================================
@@ -1254,17 +1253,17 @@
 }
 .kt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .kt-table thead th {
-    background: #f8fafc;
-    color: #64748b;
-    font-size: 11px;
-    font-weight: 800;
+    background: #0F2C59;
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    padding: 10px 12px;
-    border-bottom: 1px solid #e2e8f0;
+    padding: 13px 14px;
+    border-bottom: none;
     white-space: nowrap;
 }
-.dark-mode .kt-table thead th { background: #1a2436; color: #94a3b8; border-bottom-color: #2b3a52; }
+.dark-mode .kt-table thead th { background: #0B1F40; color: #f8fafc; border-bottom: none; }
 .kt-table tbody td {
     padding: 10px 12px;
     border-bottom: 1px solid #f1f5f9;

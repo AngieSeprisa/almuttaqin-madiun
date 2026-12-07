@@ -4,20 +4,29 @@
     .er-wrap { display: flex; flex-direction: column; gap: 18px; }
     .er-bar {
         display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-        gap: 12px; padding: 14px 18px; background: var(--bg-card, #ffffff);
-        border: 1px solid var(--border-light, #e2e8f0); border-radius: 14px;
+        gap: 12px; padding: 12px 18px; background: var(--bg-card, #ffffff);
+        border: 1px solid var(--border-light, #e2e8f0); border-radius: 16px;
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
     .er-bar-left, .er-bar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .er-pill-group { display: inline-flex; gap: 4px; padding: 3px; background: var(--bg-page, #f1f5f9); border-radius: 10px; border: 1px solid var(--border-light, #e2e8f0); }
-    .er-pill {
-        padding: 5px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
-        color: var(--text-secondary, #475569); text-decoration: none; transition: all .15s;
+    .er-pill-group {
+        display: inline-flex; align-items: center; gap: 4px; padding: 5px;
+        background: var(--bg-card, #ffffff); border-radius: 9999px;
+        border: 1px solid var(--border-light, #e2e8f0);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+        max-width: 100%; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none;
     }
-    .er-pill.active { background: #2563eb; color: #ffffff; box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3); }
+    .er-pill-group::-webkit-scrollbar { display: none; }
+    .er-pill {
+        padding: 8px 16px; border-radius: 9999px; font-size: 12.5px; font-weight: 600;
+        color: var(--text-secondary, #64748b); text-decoration: none; white-space: nowrap;
+        flex-shrink: 0; transition: all .16s ease;
+    }
+    .er-pill:hover { color: var(--text-primary, #0f172a); background: var(--bg-page, #f1f5f9); }
+    .er-pill.active { background: #1d4ed8; color: #ffffff; box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28); }
     .er-card {
         background: var(--bg-card, #ffffff); border: 1px solid var(--border-light, #e2e8f0);
-        border-radius: 14px; overflow: hidden; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
     .er-card-header {
         padding: 15px 20px; border-bottom: 1px solid var(--border-light, #e2e8f0);
@@ -29,7 +38,8 @@
     .er-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 14px; }
     .er-stat-card {
         background: var(--bg-card, #ffffff); border: 1px solid var(--border-light, #e2e8f0);
-        border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px;
+        border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
     .er-stat-label { font-size: 12px; font-weight: 600; color: var(--text-muted, #64748b); }
     .er-stat-value { font-size: 24px; font-weight: 800; color: var(--text-primary, #0f172a); line-height: 1.1; }
@@ -77,28 +87,34 @@
     .er-table-wrap { width: 100%; overflow-x: auto; }
     .er-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .er-table th {
-        text-align: left; padding: 10px 12px; font-size: 11.5px; font-weight: 700;
-        text-transform: uppercase; letter-spacing: .03em; color: var(--text-muted, #64748b);
-        background: var(--bg-page, #f8fafc); border-bottom: 1px solid var(--border-light, #e2e8f0);
+        text-align: left; padding: 13px 16px; font-size: 11.5px; font-weight: 700;
+        text-transform: uppercase; letter-spacing: .04em; color: #ffffff;
+        background: #0f2c59; border-bottom: none;
         white-space: nowrap;
     }
+    html.dark-mode .er-table th {
+        background: #0b1f40; color: #f8fafc;
+    }
     .er-table td {
-        padding: 10px 12px; border-bottom: 1px solid var(--border-light, #e2e8f0);
-        color: var(--text-primary, #0f172a); vertical-align: top;
+        padding: 13px 16px; border-bottom: 1px solid var(--border-light, #f1f5f9);
+        color: var(--text-primary, #0f172a); vertical-align: middle;
     }
-    .er-table tbody tr:hover { background: rgba(37, 99, 235, 0.025); }
+    .er-table tbody tr:hover { background: rgba(15, 44, 89, 0.025); }
     .er-tabs {
-        display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px;
-        padding: 6px; background: var(--bg-card, #ffffff);
-        border: 1px solid var(--border-light, #e2e8f0); border-radius: 12px;
+        display: inline-flex; flex-wrap: nowrap; overflow-x: auto; gap: 4px;
+        padding: 5px; background: var(--bg-card, #ffffff);
+        border: 1px solid var(--border-light, #e2e8f0); border-radius: 9999px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+        max-width: 100%; scrollbar-width: none; -ms-overflow-style: none;
     }
+    .er-tabs::-webkit-scrollbar { display: none; }
     .er-tab {
-        padding: 8px 14px; border-radius: 9px; font-size: 13px; font-weight: 600;
-        color: var(--text-secondary, #475569); text-decoration: none; white-space: nowrap;
-        transition: all .15s;
+        padding: 8px 16px; border-radius: 9999px; font-size: 12.5px; font-weight: 600;
+        color: var(--text-secondary, #64748b); text-decoration: none; white-space: nowrap;
+        flex-shrink: 0; transition: all .16s ease;
     }
     .er-tab:hover { background: var(--bg-page, #f1f5f9); color: var(--text-primary, #0f172a); }
-    .er-tab.active { background: #2563eb; color: #ffffff; }
+    .er-tab.active { background: #1d4ed8; color: #ffffff; box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28); }
     .er-alert {
         padding: 12px 16px; border-radius: 12px; font-size: 13px; font-weight: 500;
         display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -153,18 +169,26 @@
     </div>
 @endif
 
+@if($isYayasan && $lembagas->count() > 1)
+    {{-- Tab Pindah Lembaga: Model Pill Terpusat di Tengah Halaman --}}
+    <div class="ui-tabs-center">
+        <div class="ui-pill-tabs er-pill-group" role="tablist" aria-label="Pindah Lembaga e-Rapor">
+            @foreach($lembagas as $lem)
+                <a href="{{ request()->fullUrlWithQuery(['lembaga_id' => $lem->id, 'periode_id' => null]) }}"
+                   class="ui-pill-tab er-pill {{ $lembaga->id === $lem->id ? 'active' : '' }}"
+                   role="tab"
+                   aria-selected="{{ $lembaga->id === $lem->id ? 'true' : 'false' }}"
+                   title="{{ $lem->nama }}">
+                    {{ strtoupper($lem->singkatan ?: $lem->kode) }}
+                </a>
+            @endforeach
+        </div>
+    </div>
+@endif
+
 <div class="er-bar">
     <div class="er-bar-left">
-        @if($isYayasan && $lembagas->count() > 1)
-            <div class="er-pill-group">
-                @foreach($lembagas as $lem)
-                    <a href="{{ request()->fullUrlWithQuery(['lembaga_id' => $lem->id, 'periode_id' => null]) }}"
-                       class="er-pill {{ $lembaga->id === $lem->id ? 'active' : '' }}">
-                        {{ strtoupper($lem->singkatan ?: $lem->kode) }}
-                    </a>
-                @endforeach
-            </div>
-        @else
+        @if(!$isYayasan || $lembagas->count() <= 1)
             <span class="er-badge er-badge-info">{{ $lembaga->nama }}</span>
         @endif
 

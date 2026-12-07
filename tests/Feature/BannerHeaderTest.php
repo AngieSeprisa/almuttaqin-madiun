@@ -147,5 +147,48 @@ class BannerHeaderTest extends TestCase
         $view->assertSee('page-header-breadcrumbs text-sm text-gray-500');
         $view->assertSee('page-header-title text-2xl font-bold text-gray-900');
     }
+
+    public function test_unified_design_tokens_and_print_safety_exist_in_stylesheet(): void
+    {
+        $css = file_get_contents(public_path('css/style.css'));
+
+        $this->assertIsString($css);
+        $this->assertStringContainsString('--ui-navy-header: #0F2C59;', $css);
+        $this->assertStringContainsString('.ui-tabs-center', $css);
+        $this->assertStringContainsString('.ui-pill-tabs', $css);
+        $this->assertStringContainsString('.fi-ta-footer.fi-ta-footer-3col', $css);
+        $this->assertStringContainsString('@media print', $css);
+    }
+
+    public function test_ujian_pages_render_specific_breadcrumbs_and_centered_pill_tabs(): void
+    {
+        $response = $this->actingAs($this->admin)->get(route('ujian.soal'));
+        $response->assertStatus(200);
+        $response->assertSee('page-header', false);
+        $response->assertSee('Ujian', false);
+        $response->assertSee('Soal Ujian', false);
+        $response->assertSee('ui-tabs-center', false);
+        $response->assertSee('ujian-tabs-bar', false);
+
+        $pengaturan = $this->actingAs($this->admin)->get(route('ujian.pengaturan'));
+        $pengaturan->assertStatus(200);
+        $pengaturan->assertSee('Pengaturan', false);
+        $pengaturan->assertSee('ui-tabs-center', false);
+    }
+
+    public function test_lembaga_switcher_is_centered_pill_on_erapor_plotting_and_jadwal(): void
+    {
+        foreach ([
+            route('erapor.index'),
+            route('plotting-kelas.index'),
+            route('plotting-mapel.index'),
+            route('jadwal-pelajaran.index'),
+        ] as $url) {
+            $response = $this->actingAs($this->admin)->get($url);
+            $response->assertStatus(200);
+            $response->assertSee('ui-tabs-center', false);
+            $response->assertSee('ui-pill-tabs', false);
+        }
+    }
 }
 

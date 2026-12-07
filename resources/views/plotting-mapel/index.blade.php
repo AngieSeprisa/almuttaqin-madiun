@@ -403,6 +403,24 @@
     </div>
     @endif
 
+    {{-- Switcher Lembaga (Pill Tengah Halaman untuk Yayasan) --}}
+    @if($isYayasan && isset($accessibleLembagas) && $accessibleLembagas->count() > 1)
+    <div class="ui-tabs-center">
+        <div class="ui-pill-tabs" role="tablist" aria-label="Pindah Lembaga Mata Pelajaran">
+            <a href="{{ route('plotting-mapel.index', array_filter(['lembaga_id' => 'all', 'search' => request('search')])) }}"
+               class="ui-pill-tab {{ empty($selectedLembagaId) ? 'active' : '' }}">
+                Semua Sekolah
+            </a>
+            @foreach($accessibleLembagas as $lem)
+            <a href="{{ route('plotting-mapel.index', array_filter(['lembaga_id' => $lem->id, 'search' => request('search')])) }}"
+               class="ui-pill-tab {{ (string) $selectedLembagaId === (string) $lem->id ? 'active' : '' }}">
+                {{ strtoupper($lem->singkatan ?: ($lem->nama_singkat ?? $lem->nama)) }}
+            </a>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
     {{-- Keterangan Cakupan Hak Akses --}}
     <div class="mapel-info-card">
         <div style="display:flex; align-items:center; gap:12px; min-width:0;">
@@ -518,14 +536,14 @@
         <div class="mapel-table-responsive">
             <table class="table mapel-data-table">
                 <thead>
-                    <tr style="background:var(--bg-primary); border-bottom:1px solid var(--border-light); color:var(--text-secondary); text-transform:uppercase; font-size:11px; letter-spacing:0.5px;">
-                        <th style="padding:12px 16px; width:40px; text-align:center;">#</th>
+                    <tr>
+                        <th style="width:48px; text-align:center;">#</th>
                         @if($isYayasan && empty($selectedLembagaId))
-                        <th style="padding:12px 16px; width:120px;">Sekolah</th>
+                        <th style="width:120px;">Sekolah</th>
                         @endif
-                        <th style="padding:12px 16px; width:120px;">Kode</th>
-                        <th style="padding:12px 16px;">Mata Pelajaran</th>
-                        <th style="padding:12px 16px; width:120px; text-align:right;">Aksi</th>
+                        <th style="width:120px;">Kode</th>
+                        <th>Mata Pelajaran</th>
+                        <th style="width:120px; text-align:right;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>

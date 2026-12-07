@@ -14,23 +14,25 @@
         <span>Tambah Kelas</span>
     </button>
     @endif
-
-    {{-- Switcher Jenjang untuk Yayasan --}}
-    @if($isYayasan && $sekolahLembagas->count() > 1)
-    <div class="yayasan-switch-wrap">
-        @foreach($sekolahLembagas as $lem)
-            <a href="{{ route('plotting-kelas.index', ['lembaga' => strtolower($lem->kode), 'tab' => $activeTab]) }}"
-               class="yayasan-tab-btn {{ $kodeLembaga === strtolower($lem->kode) ? 'active' : '' }}">
-                {{ strtoupper($lem->singkatan ?: $lem->kode) }}
-            </a>
-        @endforeach
-    </div>
-    @endif
 </div>
 @endsection
 
 @section('content')
 <div class="pk-container">
+
+    {{-- Switcher Jenjang untuk Yayasan (Pill Tengah Halaman) --}}
+    @if($isYayasan && $sekolahLembagas->count() > 1)
+    <div class="ui-tabs-center">
+        <div class="ui-pill-tabs yayasan-switch-wrap" role="tablist" aria-label="Pindah Lembaga">
+            @foreach($sekolahLembagas as $lem)
+                <a href="{{ route('plotting-kelas.index', ['lembaga' => strtolower($lem->kode), 'tab' => $activeTab]) }}"
+                   class="ui-pill-tab yayasan-tab-btn {{ $kodeLembaga === strtolower($lem->kode) ? 'active' : '' }}">
+                    {{ strtoupper($lem->singkatan ?: $lem->kode) }}
+                </a>
+            @endforeach
+        </div>
+    </div>
+    @endif
 
     {{-- Alert Flash Message Success --}}
     @if(session('success'))
@@ -952,22 +954,26 @@
 .dark-mode .pk-btn-secondary { background: #1E293B; border-color: #334155; color: #F8FAFC; }
 
 .pk-btn-add-kelas {
-    display: inline-flex; align-items: center; gap: 6px; padding: 7px 15px;
-    background: #0052FF; color: #FFFFFF; border: 1px solid #0052FF; border-radius: 8px;
-    font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;
-    box-shadow: 0 1px 3px rgba(0, 82, 255, 0.25);
+    display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px;
+    background: #1D4ED8; color: #FFFFFF; border: 1px solid #1D4ED8; border-radius: 10px;
+    font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all 0.15s ease;
+    box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);
 }
-.pk-btn-add-kelas:hover { background: #0043D4; border-color: #0043D4; }
+.pk-btn-add-kelas:hover { background: #1E40AF; border-color: #1E40AF; }
 
 .yayasan-switch-wrap {
-    display: inline-flex; background: #F3F4F6; border-radius: 8px; padding: 3px; border: 1px solid #E5E7EB;
+    display: inline-flex; align-items: center; gap: 4px; background: #FFFFFF;
+    border-radius: 9999px; padding: 5px; border: 1px solid #E2E8F0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
 }
-.dark-mode .yayasan-switch-wrap { background: #1E293B; border-color: #334155; }
+.dark-mode .yayasan-switch-wrap { background: #141C28; border-color: #263346; }
 .yayasan-tab-btn {
-    padding: 5px 13px; font-size: 12px; font-weight: 700; color: #6B7280;
-    text-decoration: none; border-radius: 6px; transition: all 0.15s ease;
+    padding: 7px 16px; font-size: 12.5px; font-weight: 600; color: #64748B;
+    text-decoration: none; border-radius: 9999px; transition: all 0.15s ease;
 }
-.yayasan-tab-btn.active { background: #0052FF; color: #FFFFFF; }
+.yayasan-tab-btn:hover { color: #0F172A; background: #F1F5F9; }
+.dark-mode .yayasan-tab-btn:hover { color: #F8FAFC; background: rgba(255,255,255,0.06); }
+.yayasan-tab-btn.active { background: #1D4ED8; color: #FFFFFF; box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28); }
 
 .pk-alert { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 10px; font-size: 13px; font-weight: 500; }
 .pk-alert-success { background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; }
@@ -975,20 +981,20 @@
 .pk-alert-icon { width: 17px; height: 17px; flex-shrink: 0; }
 .pk-alert-close { margin-left: auto; background: transparent; border: none; font-size: 18px; color: inherit; cursor: pointer; }
 
-.pk-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pk-topbar { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
 .pk-tabs-nav {
-    display: inline-flex; background: #FFFFFF; border: 1px solid #E5E7EB;
-    border-radius: 10px; padding: 4px; gap: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    display: inline-flex; background: #FFFFFF; border: 1px solid #E2E8F0;
+    border-radius: 9999px; padding: 5px; gap: 4px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
 }
 .dark-mode .pk-tabs-nav { background: #141C28; border-color: #263346; }
 .pk-tab-item {
-    display: inline-flex; align-items: center; gap: 8px; padding: 7px 15px;
-    background: transparent; border: none; border-radius: 7px; font-size: 13px;
-    font-weight: 600; color: #6B7280; cursor: pointer; transition: all 0.15s ease;
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px;
+    background: transparent; border: none; border-radius: 9999px; font-size: 13px;
+    font-weight: 600; color: #64748B; cursor: pointer; transition: all 0.15s ease;
 }
-.pk-tab-item:hover { color: #111827; background: #F9FAFB; }
-.dark-mode .pk-tab-item:hover { color: #F8FAFC; background: rgba(255,255,255,0.05); }
-.pk-tab-item.active { background: #0052FF; color: #FFFFFF; box-shadow: 0 1px 3px rgba(0, 82, 255, 0.25); }
+.pk-tab-item:hover { color: #0F172A; background: #F1F5F9; }
+.dark-mode .pk-tab-item:hover { color: #F8FAFC; background: rgba(255,255,255,0.06); }
+.pk-tab-item.active { background: #1D4ED8; color: #FFFFFF; box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28); }
 .pk-tab-badge {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;

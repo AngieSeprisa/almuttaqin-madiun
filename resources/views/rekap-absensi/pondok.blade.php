@@ -595,12 +595,14 @@
         font-size: 13.5px;
     }
     .fi-table thead th {
-        background: #fafafa;
-        color: #6b7280;
-        font-size: 12.5px;
-        font-weight: 600;
-        padding: 12px 22px;
-        border-bottom: 1px solid #e5e7eb;
+        background: #0F2C59;
+        color: #ffffff;
+        font-size: 11.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 13px 22px;
+        border-bottom: none;
         text-align: left;
     }
     .fi-table tbody tr {
@@ -706,11 +708,12 @@
             display: none !important;
         }
         .fi-table thead th {
-            background: #f1f5f9;
-            color: #475569;
+            background: #0F2C59;
+            color: #ffffff;
             font-size: 10.5px;
             font-weight: 700;
-            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
             padding: 9px 4px;
             border-bottom: none;
         }
@@ -893,9 +896,9 @@
         border-top-color: #1e293b;
     }
     .dark-mode .fi-table thead th {
-        background: #1a2436;
-        color: #94a3b8;
-        border-bottom-color: #263449;
+        background: #0B1F40;
+        color: #f8fafc;
+        border-bottom: none;
     }
     .dark-mode .fi-table tbody tr.fi-row-santri td {
         background: #141c28;

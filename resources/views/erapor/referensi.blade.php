@@ -6,25 +6,29 @@
 <div class="er-wrap">
     @include('erapor._toolbar')
 
-    {{-- Navigasi 7 Tab Referensi --}}
-    <div class="er-tabs">
-        @php
-            $tabs = [
-                'periode'      => '1. Periode & Tanggal Rapor',
-                'sekolah'      => '2. Sekolah, KS & Logo/TTD',
-                'guru'         => '3. Gelar & TTD Guru',
-                'rombel'       => '4. Wali Kelas & Rombel',
-                'mapel'        => '5. Mapping Mapel Rapor',
-                'pembelajaran' => '6. Data Pembelajaran',
-                'siswa'        => '7. Pelengkap & Foto Siswa',
-            ];
-        @endphp
-        @foreach($tabs as $tKey => $tLabel)
-            <a href="{{ route('erapor.referensi.index', ['tab' => $tKey, 'lembaga_id' => $lembaga->id]) }}"
-               class="er-tab {{ $activeTab === $tKey ? 'active' : '' }}">
-                {{ $tLabel }}
-            </a>
-        @endforeach
+    {{-- Navigasi 7 Tab Referensi (Terpusat & Bebas Scrollbar Kasar) --}}
+    <div class="ui-tabs-center">
+        <div class="ui-pill-tabs er-tabs" role="tablist" aria-label="Tab Pengaturan e-Rapor">
+            @php
+                $tabs = [
+                    'periode'      => '1. Periode & Tanggal Rapor',
+                    'sekolah'      => '2. Sekolah, KS & Logo/TTD',
+                    'guru'         => '3. Gelar & TTD Guru',
+                    'rombel'       => '4. Wali Kelas & Rombel',
+                    'mapel'        => '5. Mapping Mapel Rapor',
+                    'pembelajaran' => '6. Data Pembelajaran',
+                    'siswa'        => '7. Pelengkap & Foto Siswa',
+                ];
+            @endphp
+            @foreach($tabs as $tKey => $tLabel)
+                <a href="{{ route('erapor.referensi.index', ['tab' => $tKey, 'lembaga_id' => $lembaga->id]) }}"
+                   class="ui-pill-tab er-tab {{ $activeTab === $tKey ? 'active' : '' }}"
+                   role="tab"
+                   aria-selected="{{ $activeTab === $tKey ? 'true' : 'false' }}">
+                    {{ $tLabel }}
+                </a>
+            @endforeach
+        </div>
     </div>
 
     {{-- ===================================================================== --}}

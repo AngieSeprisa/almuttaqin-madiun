@@ -2178,11 +2178,11 @@ document.addEventListener('DOMContentLoaded', function () {
         desktopServerPagination.style.padding = '12px 16px';
       } else {
         var footer = document.createElement('div');
-        footer.className = 'fi-ta-footer';
+        footer.className = 'fi-ta-footer fi-ta-footer-3col';
         footer.innerHTML =
           '<div class="fi-ta-footer-info">Menampilkan 0 data</div>' +
           '<div class="fi-ta-perpage">' +
-            '<span class="fi-ta-perpage-label">Per halaman</span>' +
+            '<span class="fi-ta-perpage-label">per halaman</span>' +
             '<select class="fi-ta-perpage-select" aria-label="Per halaman">' +
               '<option value="10" selected>10</option>' +
               '<option value="25">25</option>' +

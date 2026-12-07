@@ -7,33 +7,34 @@
     .ujian-tabs-bar {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 4px;
         background: var(--bg-surface, #ffffff);
         border: 1px solid var(--border-light, #e2e8f0);
-        border-radius: 12px;
+        border-radius: 9999px;
         padding: 5px;
         width: fit-content;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
     }
     .ujian-tab-link {
         display: inline-flex;
         align-items: center;
         gap: 7px;
-        padding: 8px 16px;
-        border-radius: 8px;
-        font-size: 13.5px;
+        padding: 8px 18px;
+        border-radius: 9999px;
+        font-size: 13px;
         font-weight: 600;
-        color: var(--text-secondary, #475569);
+        color: var(--text-secondary, #64748b);
         text-decoration: none;
         transition: all 0.15s ease;
     }
     .ujian-tab-link:hover {
         color: var(--text-primary, #0f172a);
-        background: var(--bg-page, #f8fafc);
+        background: var(--bg-page, #f1f5f9);
     }
     .ujian-tab-link.active {
-        background: var(--electric-blue, #0052FF);
+        background: #1D4ED8;
         color: #ffffff;
-        box-shadow: 0 2px 6px rgba(0, 82, 255, 0.25);
+        box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28);
     }
     .settings-grid {
         display: grid;
@@ -43,9 +44,9 @@
     .settings-card {
         background: var(--bg-surface, #ffffff);
         border: 1px solid var(--border-light, #e2e8f0);
-        border-radius: 14px;
+        border-radius: 16px;
         overflow: hidden;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
     .settings-card-head {
         padding: 16px 22px;
@@ -218,8 +219,8 @@
 <div style="display:flex; flex-direction:column; gap:18px; width:100%; max-width:100%; min-width:0;">
 
     {{-- Tab Navigasi Soal Ujian & Pengaturan --}}
-    <div>
-        <div class="ujian-tabs-bar">
+    <div class="ui-tabs-center">
+        <div class="ujian-tabs-bar" role="tablist" aria-label="Navigasi Ujian">
             <a href="{{ route('ujian.soal') }}" class="ujian-tab-link">
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>

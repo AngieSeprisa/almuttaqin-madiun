@@ -73,41 +73,42 @@
     </div>
     @endif
 
-    {{-- Top Switcher: Tab SMP vs SMA --}}
-    <div class="form-section-card" style="padding:12px 18px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px;">
-            {{-- Jenjang Segmented Buttons (Dinamis sesuai lembaga formal yang diakses) --}}
-            <div style="display:inline-flex; flex-wrap:wrap; background:var(--bg-subtle, #f3f4f6); padding:4px; border-radius:10px; border:1px solid var(--border-color, #e5e7eb); gap:4px;">
-                @foreach(($formalLembagas ?? collect()) as $lemb)
-                @php
-                    $isActiveLemb = ($selectedLembaga && (int)$selectedLembaga->id === (int)$lemb->id)
-                        || (!$selectedLembaga && strcasecmp($jenjang, $lemb->jenjang_key) === 0);
-                @endphp
-                <a href="{{ route('jadwal-pelajaran.index', ['jenjang' => $lemb->jenjang_key, 'hari' => $hariFilter]) }}" 
-                   style="display:inline-flex; align-items:center; gap:8px; padding:8px 16px; border-radius:8px; font-weight:700; font-size:13.5px; text-decoration:none; transition:all 0.15s ease; {{ $isActiveLemb ? 'background:var(--primary, #10B981); color:#ffffff; box-shadow:0 1px 3px rgba(0,0,0,0.1);' : 'color:var(--text-muted, #64748b);' }}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
-                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-                    </svg>
-                    <span>Jadwal {{ $lemb->nama_singkat }}</span>
-                </a>
-                @endforeach
-            </div>
+    {{-- Top Switcher: Tab Pindah Lembaga (Pill Tengah Halaman) --}}
+    @if(($formalLembagas ?? collect())->count() > 0)
+    <div class="ui-tabs-center">
+        <div class="ui-pill-tabs" role="tablist" aria-label="Pindah Lembaga Jadwal Pelajaran">
+            @foreach(($formalLembagas ?? collect()) as $lemb)
+            @php
+                $isActiveLemb = ($selectedLembaga && (int)$selectedLembaga->id === (int)$lemb->id)
+                    || (!$selectedLembaga && strcasecmp($jenjang, $lemb->jenjang_key) === 0);
+            @endphp
+            <a href="{{ route('jadwal-pelajaran.index', ['jenjang' => $lemb->jenjang_key, 'hari' => $hariFilter]) }}"
+               class="ui-pill-tab {{ $isActiveLemb ? 'active' : '' }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
+                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                </svg>
+                <span>Jadwal {{ $lemb->nama_singkat }}</span>
+            </a>
+            @endforeach
+        </div>
+    </div>
+    @endif
 
-            {{-- Filter Hari Pills --}}
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <span style="font-size:12.5px; font-weight:600; color:var(--text-muted, #64748b); margin-right:4px;">Pilih Hari:</span>
-                <a href="{{ route('jadwal-pelajaran.index', ['jenjang' => $jenjang, 'hari' => 'Semua']) }}" 
-                   class="badge" style="padding:6px 12px; border-radius:6px; font-size:12px; font-weight:600; text-decoration:none; cursor:pointer; {{ $hariFilter === 'Semua' ? 'background:var(--primary, #10B981); color:#ffffff;' : 'background:var(--bg-subtle, #f1f5f9); color:var(--text-body, #334155); border:1px solid var(--border-color, #e2e8f0);' }}">
-                   Semua Hari
-                </a>
-                @foreach($validDays as $day)
-                <a href="{{ route('jadwal-pelajaran.index', ['jenjang' => $jenjang, 'hari' => $day]) }}" 
-                   class="badge" style="padding:6px 12px; border-radius:6px; font-size:12px; font-weight:600; text-decoration:none; cursor:pointer; {{ $hariFilter === $day ? 'background:var(--primary, #10B981); color:#ffffff;' : 'background:var(--bg-subtle, #f1f5f9); color:var(--text-body, #334155); border:1px solid var(--border-color, #e2e8f0);' }}">
-                   {{ $day }}
-                </a>
-                @endforeach
-            </div>
+    {{-- Filter Hari Pills Card --}}
+    <div class="form-section-card" style="padding:12px 18px;">
+        <div style="display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px;">
+            <span style="font-size:12.5px; font-weight:600; color:var(--text-muted, #64748b); margin-right:4px;">Pilih Hari:</span>
+            <a href="{{ route('jadwal-pelajaran.index', ['jenjang' => $jenjang, 'hari' => 'Semua']) }}" 
+               class="badge" style="padding:6px 14px; border-radius:9999px; font-size:12.5px; font-weight:600; text-decoration:none; cursor:pointer; {{ $hariFilter === 'Semua' ? 'background:#1D4ED8; color:#ffffff; box-shadow:0 2px 6px rgba(29,78,216,0.25);' : 'background:var(--bg-subtle, #f1f5f9); color:var(--text-body, #334155); border:1px solid var(--border-color, #e2e8f0);' }}">
+               Semua Hari
+            </a>
+            @foreach($validDays as $day)
+            <a href="{{ route('jadwal-pelajaran.index', ['jenjang' => $jenjang, 'hari' => $day]) }}" 
+               class="badge" style="padding:6px 14px; border-radius:9999px; font-size:12.5px; font-weight:600; text-decoration:none; cursor:pointer; {{ $hariFilter === $day ? 'background:#1D4ED8; color:#ffffff; box-shadow:0 2px 6px rgba(29,78,216,0.25);' : 'background:var(--bg-subtle, #f1f5f9); color:var(--text-body, #334155); border:1px solid var(--border-color, #e2e8f0);' }}">
+               {{ $day }}
+            </a>
+            @endforeach
         </div>
     </div>
 
@@ -214,16 +215,16 @@
         <div style="width:100%; overflow-x:auto;">
             <table class="data-table" style="width:100%; border-collapse:collapse; min-width:850px; font-size:13px;">
                 <thead>
-                    <tr style="background:var(--bg-subtle, #f1f5f9); border-bottom:2px solid var(--border-color, #cbd5e1);">
-                        <th style="padding:12px 14px; text-align:center; width:90px; font-weight:700; color:var(--text-body, #334155); border-right:1px solid var(--border-color, #e2e8f0);">
+                    <tr>
+                        <th style="text-align:center; width:90px;">
                             Jam Ke-
                         </th>
-                        <th style="padding:12px 14px; text-align:center; width:130px; font-weight:700; color:var(--text-body, #334155); border-right:1px solid var(--border-color, #e2e8f0);">
+                        <th style="text-align:center; width:130px;">
                             Waktu
                         </th>
                         @foreach($classrooms as $cls)
-                        <th style="padding:12px 14px; text-align:center; font-weight:700; color:var(--text-body, #334155); border-right:1px solid var(--border-color, #e2e8f0); min-width:130px;">
-                            <div style="font-size:14px; color:var(--primary, #059669);">{{ stripos((string) $cls->nama_kelas, 'kelas') === 0 ? $cls->nama_kelas : 'Kelas ' . $cls->nama_kelas }}</div>
+                        <th style="text-align:center; min-width:130px;">
+                            <div>{{ stripos((string) $cls->nama_kelas, 'kelas') === 0 ? $cls->nama_kelas : 'Kelas ' . $cls->nama_kelas }}</div>
                         </th>
                         @endforeach
                     </tr>

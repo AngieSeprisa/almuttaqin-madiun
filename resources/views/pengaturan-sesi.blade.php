@@ -431,10 +431,10 @@
     <!-- FILAMENT V4 PAGE HEADER: BREADCRUMB + TITLE + BLUE CTA  -->
     <!-- ======================================================= -->
     <div class="ps-desktop-only flex flex-col gap-4">
-        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white border border-slate-200 rounded-2xl px-6 py-4 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
             <div class="min-w-0">
                 <!-- Breadcrumb -->
-                <nav class="flex items-center gap-2 text-[13px] font-medium text-gray-500 mb-1.5" aria-label="Breadcrumb">
+                <nav class="flex items-center gap-2 text-[13px] font-medium text-gray-500 mb-1" aria-label="Breadcrumb">
                     <span>Perangkat &amp; RFID</span>
                     <svg class="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
@@ -457,17 +457,17 @@
                 </p>
             </div>
 
-            <!-- Primary Action Button: Electric Blue (#0052FF) -->
+            <!-- Primary Action Button: Royal Blue (#1D4ED8) -->
             <div class="flex items-center gap-2.5 shrink-0">
                 <a href="{{ route('dashboard-presensi') }}"
-                   class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 text-xs sm:text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition whitespace-nowrap">
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 text-xs sm:text-sm font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition whitespace-nowrap">
                     <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                     <span>Monitor Live RFID</span>
                 </a>
 
                 <a href="{{ route('pengaturan.sesi.create') }}"
                    x-show="activeTab === 'sesi'"
-                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0052FF] hover:bg-[#0043D4] active:bg-[#0038B3] text-white text-sm font-semibold shadow-sm shadow-[#0052FF]/20 transition whitespace-nowrap">
+                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] active:bg-[#1E3A8A] text-white text-sm font-semibold shadow-sm shadow-[#1D4ED8]/25 transition whitespace-nowrap">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                     </svg>
@@ -478,7 +478,7 @@
                         x-show="activeTab === 'devices'"
                         x-cloak
                         @click="openCreateDeviceModal()"
-                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0052FF] hover:bg-[#0043D4] active:bg-[#0038B3] text-white text-sm font-semibold shadow-sm shadow-[#0052FF]/20 transition whitespace-nowrap">
+                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] active:bg-[#1E3A8A] text-white text-sm font-semibold shadow-sm shadow-[#1D4ED8]/25 transition whitespace-nowrap">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
                     </svg>
@@ -487,40 +487,41 @@
             </div>
         </div>
 
-        <!-- Sub-Tab Switcher (Jadwal Sesi | Perangkat ESP32) + Waktu Sistem Real-Time -->
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="inline-flex items-center p-1 rounded-xl bg-white border border-gray-200 shadow-[0_1px_2px_rgba(0,0,0,0.03)] gap-1">
+        <!-- Sub-Tab Switcher (Pill Tengah) + Waktu Sistem Real-Time -->
+        <div class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-3">
+            <div class="hidden md:block"></div>
+            <div class="inline-flex items-center justify-self-center p-1.5 rounded-full bg-white border border-slate-200 shadow-[0_2px_8px_rgba(15,23,42,0.05)] gap-1">
                 <button type="button"
                         @click="switchTab('sesi')"
-                        :class="activeTab === 'sesi' ? 'bg-[#0052FF] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'"
-                        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-[13px] font-semibold transition whitespace-nowrap">
+                        :class="activeTab === 'sesi' ? 'bg-[#1D4ED8] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-[13px] font-semibold transition whitespace-nowrap">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <circle cx="12" cy="12" r="9"></circle>
                         <polyline points="12 7 12 12 15 15"></polyline>
                     </svg>
                     <span>Jadwal Sesi</span>
-                    <span :class="activeTab === 'sesi' ? 'bg-white/20 text-white' : 'bg-[#EFF4FF] text-[#0052FF]'"
+                    <span :class="activeTab === 'sesi' ? 'bg-white/20 text-white' : 'bg-[#EFF4FF] text-[#1D4ED8]'"
                           class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold">{{ $sesis->count() }}</span>
                 </button>
                 <button type="button"
                         @click="switchTab('devices')"
-                        :class="activeTab === 'devices' ? 'bg-[#0052FF] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'"
-                        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-[13px] font-semibold transition whitespace-nowrap">
+                        :class="activeTab === 'devices' ? 'bg-[#1D4ED8] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-[13px] font-semibold transition whitespace-nowrap">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <rect x="4" y="4" width="16" height="16" rx="2"></rect>
                         <rect x="9" y="9" width="6" height="6"></rect>
                     </svg>
                     <span>Perangkat ESP32</span>
-                    <span :class="activeTab === 'devices' ? 'bg-white/20 text-white' : 'bg-[#EFF4FF] text-[#0052FF]'"
+                    <span :class="activeTab === 'devices' ? 'bg-white/20 text-white' : 'bg-[#EFF4FF] text-[#1D4ED8]'"
                           class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold">{{ $allDevices->count() }}</span>
                 </button>
             </div>
 
-            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-medium text-gray-600 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                <span class="w-2 h-2 rounded-full bg-[#0052FF]"></span>
+            <div class="inline-flex items-center justify-self-center md:justify-self-end gap-2 px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs font-medium text-gray-600 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+                <span class="w-2 h-2 rounded-full bg-[#1D4ED8]"></span>
                 <span>Waktu Sistem:</span>
                 <span class="font-mono font-bold text-gray-900" x-text="clock">00:00:00</span>
-                <span class="px-1.5 py-0.5 rounded bg-[#EFF4FF] text-[#0052FF] font-bold text-[10px]">WIB</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-[#EFF4FF] text-[#1D4ED8] font-bold text-[10px]">WIB</span>
             </div>
         </div>
     </div>
@@ -854,34 +855,34 @@
         <div class="overflow-x-auto custom-scroll">
             <table class="w-full text-left border-collapse">
                 <thead>
-                    <tr class="bg-[#FAFAFA] border-b border-gray-200 text-xs font-semibold text-gray-900">
-                        <th class="py-3 pl-4 pr-2 w-10">
+                    <tr class="bg-[#0F2C59] text-[11.5px] font-bold uppercase tracking-wider text-white">
+                        <th class="py-3.5 pl-4 pr-2 w-10">
                             <input type="checkbox"
                                    :checked="isAllPageSesiSelected()"
                                    @change="toggleSelectPageSesi($event.target.checked)"
-                                   class="w-4 h-4 rounded border-gray-300 text-[#0052FF] accent-[#0052FF] focus:ring-[#0052FF]/25 cursor-pointer"
+                                   class="w-4 h-4 rounded border-white/50 bg-white/15 text-[#2563EB] accent-[#2563EB] focus:ring-white/30 cursor-pointer"
                                    aria-label="Pilih semua sesi di halaman ini">
                         </th>
-                        <th class="py-3 px-4 whitespace-nowrap" x-show="sesiCols.nama">
+                        <th class="py-3.5 px-4 whitespace-nowrap" x-show="sesiCols.nama">
                             <div class="inline-flex items-center gap-1">
                                 <span>Nama &amp; Kode Sesi</span>
-                                <svg class="w-3.5 h-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <svg class="w-3.5 h-3.5 text-white/75" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                                 </svg>
                             </div>
                         </th>
-                        <th class="py-3 px-4 whitespace-nowrap" x-show="sesiCols.perangkat">Perangkat ESP32</th>
-                        <th class="py-3 px-4 whitespace-nowrap" x-show="sesiCols.kategori">Kategori</th>
-                        <th class="py-3 px-4 text-center whitespace-nowrap" x-show="sesiCols.aktif">Aktif Jam Ini</th>
-                        <th class="py-3 px-4 whitespace-nowrap" x-show="sesiCols.jadwal">
+                        <th class="py-3.5 px-4 whitespace-nowrap" x-show="sesiCols.perangkat">Perangkat ESP32</th>
+                        <th class="py-3.5 px-4 whitespace-nowrap" x-show="sesiCols.kategori">Kategori</th>
+                        <th class="py-3.5 px-4 text-center whitespace-nowrap" x-show="sesiCols.aktif">Aktif Jam Ini</th>
+                        <th class="py-3.5 px-4 whitespace-nowrap" x-show="sesiCols.jadwal">
                             <div class="inline-flex items-center gap-1">
                                 <span>Jadwal &amp; Target</span>
-                                <svg class="w-3.5 h-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <svg class="w-3.5 h-3.5 text-white/75" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                                 </svg>
                             </div>
                         </th>
-                        <th class="py-3 pl-4 pr-5 text-right whitespace-nowrap" x-show="sesiCols.aksi">Aksi</th>
+                        <th class="py-3.5 pl-4 pr-5 text-right whitespace-nowrap" x-show="sesiCols.aksi">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-sm bg-white">
@@ -1223,16 +1224,16 @@
         <div class="overflow-x-auto custom-scroll">
             <table class="w-full text-left border-collapse">
                 <thead>
-                    <tr class="bg-[#FAFAFA] border-b border-gray-200 text-xs font-semibold text-gray-700">
-                        <th class="py-3 pl-4 pr-2 w-10">
-                            <span class="inline-block w-4 h-4 rounded border border-gray-300 bg-white"></span>
+                    <tr class="bg-[#0F2C59] text-[11.5px] font-bold uppercase tracking-wider text-white">
+                        <th class="py-3.5 pl-4 pr-2 w-10">
+                            <span class="inline-block w-4 h-4 rounded border border-white/50 bg-white/15"></span>
                         </th>
-                        <th class="py-3 px-4 whitespace-nowrap">Serial Hardware ESP32</th>
-                        <th class="py-3 px-4 whitespace-nowrap">Nama Lokasi</th>
-                        <th class="py-3 px-4 whitespace-nowrap">Area</th>
-                        <th class="py-3 px-4 text-center whitespace-nowrap">Aktif</th>
-                        <th class="py-3 px-4 whitespace-nowrap">Koneksi &amp; Sesi</th>
-                        <th class="py-3 pl-4 pr-5 text-right whitespace-nowrap">Aksi</th>
+                        <th class="py-3.5 px-4 whitespace-nowrap">Serial Hardware ESP32</th>
+                        <th class="py-3.5 px-4 whitespace-nowrap">Nama Lokasi</th>
+                        <th class="py-3.5 px-4 whitespace-nowrap">Area</th>
+                        <th class="py-3.5 px-4 text-center whitespace-nowrap">Aktif</th>
+                        <th class="py-3.5 px-4 whitespace-nowrap">Koneksi &amp; Sesi</th>
+                        <th class="py-3.5 pl-4 pr-5 text-right whitespace-nowrap">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-sm bg-white">

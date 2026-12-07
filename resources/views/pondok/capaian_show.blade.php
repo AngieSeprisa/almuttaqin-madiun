@@ -171,11 +171,12 @@
         grid-column: 2;
         justify-self: center;
         display: inline-flex;
-        padding: 4px;
-        border-radius: 12px;
+        padding: 5px;
+        border-radius: 9999px;
         background: var(--card-bg, #ffffff);
         border: 1px solid var(--border-light, #e2e8f0);
         gap: 4px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
     }
 
     .cm-filter-wrap {
@@ -206,27 +207,30 @@
     .cm-tab-btn {
         border: none;
         background: transparent;
-        color: var(--text-secondary, #475569);
-        font-size: 13.5px;
+        color: var(--text-secondary, #64748b);
+        font-size: 13px;
         font-weight: 700;
-        padding: 8px 18px;
-        border-radius: 9px;
+        padding: 8px 20px;
+        border-radius: 9999px;
         cursor: pointer;
         transition: all 0.15s ease;
     }
 
     .cm-tab-btn:hover {
         color: var(--text-primary, #0f172a);
+        background: var(--bg-page, #f1f5f9);
     }
 
     .cm-tab-btn.is-active-quran {
         background: #059669;
         color: #ffffff;
+        box-shadow: 0 2px 6px rgba(5, 150, 105, 0.28);
     }
 
     .cm-tab-btn.is-active-hadist {
-        background: #2563eb;
+        background: #1D4ED8;
         color: #ffffff;
+        box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28);
     }
 
     .cm-filter-select {
@@ -243,9 +247,9 @@
     .cm-group-card {
         background: var(--card-bg, #ffffff);
         border: 1px solid var(--border-light, #e2e8f0);
-        border-radius: 14px;
+        border-radius: 16px;
         overflow: hidden;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
 
     .cm-group-header {

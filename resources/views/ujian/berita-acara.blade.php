@@ -83,25 +83,31 @@
     .ba-info-lbl { color: #64748b; }
     .ba-info-val { color: #0f172a; font-weight: 600; text-align: right; }
 
-    /* Segmented Tab Bar (Desktop & Material 3 Mobile) */
-    .fl-segmented-tabs {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
-        background: #f1f5f9;
-        padding: 5px;
-        border-radius: 14px;
-        border: 1px solid #e2e8f0;
+    /* Segmented Tab Bar (Desktop Pill Tengah & Material 3 Mobile) */
+    .ba-tabs-center {
+        display: flex;
+        justify-content: center;
+        width: 100%;
         margin-bottom: 16px;
+    }
+    .fl-segmented-tabs {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: var(--bg-surface, #ffffff);
+        padding: 5px;
+        border-radius: 9999px;
+        border: 1px solid var(--border-light, #e2e8f0);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
     }
     .fl-seg-btn {
         border: none;
         background: transparent;
-        color: #475569;
-        padding: 10px 14px;
-        border-radius: 10px;
-        font-size: 13.5px;
-        font-weight: 700;
+        color: #64748b;
+        padding: 9px 18px;
+        border-radius: 9999px;
+        font-size: 13px;
+        font-weight: 600;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
@@ -109,22 +115,26 @@
         gap: 8px;
         transition: all 0.18s ease;
     }
+    .fl-seg-btn:hover {
+        color: #0f172a;
+        background: #f1f5f9;
+    }
     .fl-seg-btn.active {
-        background: #ffffff;
-        color: #0052FF;
-        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+        background: #1D4ED8;
+        color: #ffffff;
+        box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28);
     }
     .fl-seg-badge {
         font-size: 11px;
         font-weight: 800;
         padding: 2px 7px;
         border-radius: 999px;
-        background: #e2e8f0;
-        color: #334155;
+        background: #f1f5f9;
+        color: #475569;
     }
     .fl-seg-btn.active .fl-seg-badge {
-        background: #dbeafe;
-        color: #1d4ed8;
+        background: rgba(255, 255, 255, 0.22);
+        color: #ffffff;
     }
 
     /* Live Counter Cards */
@@ -435,17 +445,33 @@
         }
 
         /* Segmented Tab Bar Material 3 */
+        .ba-tabs-center {
+            display: block;
+            margin-bottom: 12px;
+        }
         .fl-segmented-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            width: 100%;
             background: #e2e8f0;
             border: none;
             border-radius: 16px;
             padding: 4px;
-            margin-bottom: 12px;
+            box-shadow: none;
         }
         .fl-seg-btn {
             padding: 11px 10px;
             border-radius: 12px;
             font-size: 13px;
+        }
+        .fl-seg-btn.active {
+            background: #ffffff;
+            color: #1D4ED8;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+        }
+        .fl-seg-btn.active .fl-seg-badge {
+            background: #dbeafe;
+            color: #1d4ed8;
         }
 
         /* Stat Cards Kompak 4 Kolom */
@@ -788,16 +814,18 @@
         {{-- AREA UTAMA: TAB DAFTAR HADIR & TAB BERITA ACARA --}}
         <div class="ba-panel">
             @if($ujian)
-            {{-- Material 3 Segmented Tab Switcher --}}
-            <div class="fl-segmented-tabs" role="tablist">
-                <button type="button" id="tabBtnDaftarHadir" class="fl-seg-btn {{ $activeTab === 'daftar_hadir' ? 'active' : '' }}" onclick="switchBaTab('daftar_hadir')">
-                    <span>Daftar Hadir</span>
-                    <span class="fl-seg-badge">{{ $counts['seharusnya'] }}</span>
-                </button>
-                <button type="button" id="tabBtnBeritaAcara" class="fl-seg-btn {{ $activeTab === 'berita_acara' ? 'active' : '' }}" onclick="switchBaTab('berita_acara')">
-                    <span>Berita Acara</span>
-                    <span class="fl-seg-badge">{{ ($beritaAcara && $beritaAcara->status === 'selesai') ? 'Selesai' : 'Draft' }}</span>
-                </button>
+            {{-- Segmented Tab Switcher (Pill Tengah di Desktop, Material 3 di Mobile) --}}
+            <div class="ba-tabs-center">
+                <div class="fl-segmented-tabs" role="tablist">
+                    <button type="button" id="tabBtnDaftarHadir" class="fl-seg-btn {{ $activeTab === 'daftar_hadir' ? 'active' : '' }}" onclick="switchBaTab('daftar_hadir')">
+                        <span>Daftar Hadir</span>
+                        <span class="fl-seg-badge">{{ $counts['seharusnya'] }}</span>
+                    </button>
+                    <button type="button" id="tabBtnBeritaAcara" class="fl-seg-btn {{ $activeTab === 'berita_acara' ? 'active' : '' }}" onclick="switchBaTab('berita_acara')">
+                        <span>Berita Acara</span>
+                        <span class="fl-seg-badge">{{ ($beritaAcara && $beritaAcara->status === 'selesai') ? 'Selesai' : 'Draft' }}</span>
+                    </button>
+                </div>
             </div>
 
             {{-- Live Stat Cards (selalu terlihat di kedua tab) --}}

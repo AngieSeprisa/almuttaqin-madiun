@@ -19,7 +19,21 @@
 
 <div class="rkp-page-container">
 
-    {{-- Baris Atas: Tombol Buka Panel Filter (Tertutup Default) + Switcher Jenjang Yayasan --}}
+    {{-- Switcher Jenjang Yayasan (Pill Tengah Halaman) --}}
+    @if(!empty($isYayasan) && isset($sekolahLembagas) && $sekolahLembagas->count() > 1)
+    <div class="ui-tabs-center">
+        <div class="ui-pill-tabs yayasan-switch-wrap" role="tablist" aria-label="Pindah Lembaga Rekap Ekskul">
+            @foreach($sekolahLembagas as $lem)
+                <a href="{{ route('rekap-absensi.ekskul', ['lembaga' => strtolower($lem->kode)]) }}"
+                   class="ui-pill-tab yayasan-tab-btn {{ ($kodeLembaga ?? '') === strtolower($lem->kode) ? 'active' : '' }}">
+                    {{ strtoupper($lem->singkatan ?: $lem->kode) }}
+                </a>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
+    {{-- Baris Atas: Tombol Buka Panel Filter (Tertutup Default) --}}
     <div class="rkp-top-controls">
         <button type="button"
                 id="btnBukaPanelFilter"
@@ -44,17 +58,6 @@
                 <span class="rkp-filter-count-pill">{{ $activeFilterCount }}</span>
             @endif
         </button>
-
-        @if(!empty($isYayasan) && isset($sekolahLembagas) && $sekolahLembagas->count() > 1)
-        <div class="yayasan-switch-wrap">
-            @foreach($sekolahLembagas as $lem)
-                <a href="{{ route('rekap-absensi.ekskul', ['lembaga' => strtolower($lem->kode)]) }}"
-                   class="yayasan-tab-btn {{ ($kodeLembaga ?? '') === strtolower($lem->kode) ? 'active' : '' }}">
-                    {{ strtoupper($lem->singkatan ?: $lem->kode) }}
-                </a>
-            @endforeach
-        </div>
-        @endif
     </div>
 
     {{-- 1. PANEL FILTER REKAP EKSTRAKURIKULER (Tertutup Default) --}}
@@ -441,14 +444,18 @@
 
 <style>
 .yayasan-switch-wrap {
-    display: inline-flex; background: #F3F4F6; border-radius: 10px; padding: 3px; border: 1px solid #E5E7EB;
+    display: inline-flex; align-items: center; gap: 4px; background: #FFFFFF;
+    border-radius: 9999px; padding: 5px; border: 1px solid #E2E8F0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
 }
-html.dark-mode .yayasan-switch-wrap { background: #1E293B; border-color: #334155; }
+html.dark-mode .yayasan-switch-wrap { background: #141C28; border-color: #263346; }
 .yayasan-tab-btn {
-    padding: 6px 13px; font-size: 12px; font-weight: 700; color: #6B7280;
-    text-decoration: none; border-radius: 7px; transition: all 0.15s ease;
+    padding: 7px 16px; font-size: 12.5px; font-weight: 600; color: #64748B;
+    text-decoration: none; border-radius: 9999px; transition: all 0.15s ease;
 }
-.yayasan-tab-btn.active { background: #2563EB; color: #FFFFFF; }
+.yayasan-tab-btn:hover { color: #0F172A; background: #F1F5F9; }
+html.dark-mode .yayasan-tab-btn:hover { color: #F8FAFC; background: rgba(255,255,255,0.06); }
+.yayasan-tab-btn.active { background: #1D4ED8; color: #FFFFFF; box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28); }
 </style>
 
 <script>
