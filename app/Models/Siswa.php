@@ -9,6 +9,7 @@ class Siswa extends Model
 {
     protected $fillable = [
         'rfid_uid',
+        'nis',
         'nama_lengkap',
         'jenjang',
         'kelas',
@@ -82,11 +83,37 @@ class Siswa extends Model
     }
 
     /**
-     * Accessor NIS / No. Induk siswa (dari formulir pendaftaran).
+     * Accessor NIS custom siswa (terpisah dari nomor pendaftaran PSB/SPMB).
+     */
+    public function getNisAttribute($value): ?string
+    {
+        $val = trim((string) ($value ?? ''));
+        if ($val !== '') {
+            return $val;
+        }
+
+        $pNis = trim((string) ($this->pendaftaran?->nis ?? ''));
+
+        return $pNis !== '' ? $pNis : null;
+    }
+
+    /**
+     * Accessor Nomor Pendaftaran (PSB/SPMB) dari formulir pendaftaran.
+     */
+    public function getNoPendaftaranAttribute(): ?string
+    {
+        $val = trim((string) ($this->pendaftaran?->no_induk ?? ''));
+
+        return $val !== '' ? $val : null;
+    }
+
+    /**
+     * Accessor NIS / No. Induk siswa untuk tampilan rapor & dokumen:
+     * prioritaskan NIS custom, fallback ke nomor pendaftaran jika NIS belum diisi.
      */
     public function getNoIndukTampilAttribute(): ?string
     {
-        return $this->pendaftaran?->no_induk ?? null;
+        return $this->nis ?: $this->no_pendaftaran;
     }
 
     /**

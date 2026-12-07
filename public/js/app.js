@@ -1853,6 +1853,7 @@ document.addEventListener('DOMContentLoaded', function () {
           var editLnk = tr.querySelector('a.action-btn-edit, a.btn-edit, a.action-btn-koreksi, a[title*="Edit"], a[href*="edit"]') || (tr.dataset && tr.dataset.editUrl ? { href: tr.dataset.editUrl } : null);
           var identitasUrl = (tr.dataset && tr.dataset.identitasUrl) ? tr.dataset.identitasUrl : null;
           var koreksiBtn = tr.querySelector('button.btn-koreksi, button.action-btn-koreksi');
+          var nisBtn = tr.querySelector('button.btn-nis-edit');
           var rfidBtn = tr.querySelector('button.btn-rfid-pair, button[data-uid], button[title*="RFID"]');
           var delBtn = tr.querySelector('.action-btn-delete, .btn-delete, button.js-swal-confirm');
 
@@ -1936,6 +1937,25 @@ document.addEventListener('DOMContentLoaded', function () {
             bulkMenu.appendChild(aEdit);
           }
 
+          // 3b. Atur / Ubah NIS (Custom)
+          if (nisBtn) {
+            var bNis = document.createElement('button');
+            bNis.type = 'button';
+            bNis.className = 'fi-ta-bulk-item';
+            bNis.innerHTML =
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                '<rect x="3" y="4" width="18" height="16" rx="2"></rect>' +
+                '<line x1="7" y1="9" x2="17" y2="9"></line>' +
+                '<line x1="7" y1="13" x2="13" y2="13"></line>' +
+              '</svg>' +
+              '<span>Atur / Ubah NIS</span>';
+            bNis.addEventListener('click', function () {
+              bulkMenu.classList.remove('is-open');
+              nisBtn.click();
+            });
+            bulkMenu.appendChild(bNis);
+          }
+
           // 4. Pairing Kartu RFID
           if (rfidBtn) {
             var bRfid = document.createElement('button');
@@ -1954,7 +1974,7 @@ document.addEventListener('DOMContentLoaded', function () {
             bulkMenu.appendChild(bRfid);
           }
 
-          if (viewLnk || printLnk || identitasUrl || editLnk || rfidBtn || koreksiBtn) {
+          if (viewLnk || printLnk || identitasUrl || editLnk || nisBtn || rfidBtn || koreksiBtn) {
             var div1 = document.createElement('div');
             div1.className = 'fi-ta-bulk-divider';
             bulkMenu.appendChild(div1);

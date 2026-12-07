@@ -34,6 +34,7 @@ class ImportSiswaController extends Controller
 
             // --- Identitas Pribadi ---
             ['field' => 'jenjang', 'label' => 'Jenjang', 'type' => 'jenjang', 'required' => false, 'desc' => implode(' / ', Lembaga::allJenjangOptions(true)) . ' (default sesuai room aktif)', 'example' => Lembaga::defaultJenjangForRoom(session('active_lembaga'))],
+            ['field' => 'nis', 'label' => 'NIS', 'type' => 'text_str', 'required' => false, 'desc' => 'Nomor Induk Siswa (custom, terpisah dari No. Pendaftaran)', 'example' => '2026001'],
             ['field' => 'nik', 'label' => 'NIK', 'type' => 'text_str', 'required' => false, 'desc' => 'NIK 16 digit', 'example' => '3519011205090001'],
             ['field' => 'nisn', 'label' => 'NISN', 'type' => 'text_str', 'required' => false, 'desc' => 'Nomor Induk Siswa Nasional', 'example' => '0091234567'],
             ['field' => 'nama_panggilan', 'label' => 'Nama Panggilan', 'type' => 'text', 'required' => false, 'desc' => 'Default: kata pertama nama lengkap', 'example' => 'Fajar'],
@@ -137,6 +138,7 @@ class ImportSiswaController extends Controller
             'kamar_santri' => 'kamar', 'asrama' => 'kamar',
             'status_santri' => 'status', 'status_siswa' => 'status',
             'lembaga' => 'jenjang',
+            'nomor_induk_siswa' => 'nis', 'no_induk_siswa' => 'nis', 'nis_siswa' => 'nis', 'nis_santri' => 'nis',
             'no_nik' => 'nik', 'nomor_nik' => 'nik', 'ktp' => 'nik',
             'jk' => 'jenis_kelamin', 'gender' => 'jenis_kelamin',
             'tgl_lahir' => 'tanggal_lahir',
@@ -541,7 +543,7 @@ class ImportSiswaController extends Controller
                             $data[$field] = $this->parseExplicitJenjang($raw);
                             break;
                         default:
-                            $data[$field] = ($str === '' || ($str === '-' && in_array($field, ['nik', 'nisn'], true))) ? null : $str;
+                            $data[$field] = ($str === '' || ($str === '-' && in_array($field, ['nik', 'nisn', 'nis'], true))) ? null : $str;
                     }
                 }
 
@@ -576,6 +578,10 @@ class ImportSiswaController extends Controller
                 if (! empty($data['nisn'])) {
                     $data['nisn'] = substr(preg_replace('/\s+/', '', $data['nisn']), 0, 20);
                 }
+                if (! empty($data['nis'])) {
+                    $data['nis'] = substr(trim((string) $data['nis']), 0, 50);
+                }
+                $explicitNis = ! empty($data['nis']) ? $data['nis'] : null;
 
                 // Data pendaftaran = semua field selain kelas, kamar, status milik tabel siswa
                 $pendaftaranData = array_diff_key($data, array_flip(['kelas', 'kamar', 'status']));
@@ -684,6 +690,9 @@ class ImportSiswaController extends Controller
                     if ($explicitStatus !== null && (string) ($siswa->status ?? '') !== $explicitStatus) {
                         $siswaUpdate['status'] = $explicitStatus;
                     }
+                    if ($explicitNis !== null && (string) ($siswa->getRawOriginal('nis') ?? '') !== $explicitNis) {
+                        $siswaUpdate['nis'] = $explicitNis;
+                    }
 
                     if (! empty($siswaUpdate)) {
                         $siswa->update($siswaUpdate);
@@ -723,6 +732,7 @@ class ImportSiswaController extends Controller
                     $cleanKamar = ($kamar !== null && !\App\Models\Kamar::isPlaceholderKamar($kamar)) ? $kamar : null;
                     $newSiswa = Siswa::create([
                         'nama_lengkap' => $nama,
+                        'nis' => $explicitNis,
                         'jenjang' => $finalJenjang,
                         'kelas' => $kelas,
                         'kamar' => $cleanKamar,

@@ -28,6 +28,7 @@ class PendaftaranRequest extends FormRequest
 
             // Identitas Pribadi
             'no_induk' => 'nullable|string|max:50',
+            'nis' => 'nullable|string|max:50',
             'nik' => [
                 'nullable',
                 'string',

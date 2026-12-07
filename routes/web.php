@@ -123,6 +123,7 @@ Route::get('/siswa/{id}/cetak-identitas', [SiswaController::class, 'cetakIdentit
         Route::get('/siswa/{id}/edit', [SiswaController::class, 'edit'])->name('siswa.edit');
         Route::put('/siswa/{id}', [SiswaController::class, 'update'])->name('siswa.update');
         Route::post('/siswa/{id}/rfid', [SiswaController::class, 'updateRfid'])->name('siswa.updateRfid');
+        Route::post('/siswa/{id}/nis', [SiswaController::class, 'updateNis'])->name('siswa.updateNis');
         Route::get('/siswa-rfid/last-tap', [SiswaController::class, 'lastRfidTap'])->name('siswa.lastRfidTap');
     });
 

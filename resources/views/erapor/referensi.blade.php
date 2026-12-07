@@ -824,6 +824,8 @@
                                         $siswaModalPayload = [
                                             'action'                => route('erapor.referensi.siswa.update', $sw),
                                             'nama'                  => $sw->nama_lengkap,
+                                            'nis'                   => $sw->nis ?: '',
+                                            'no_pendaftaran'        => $sw->no_pendaftaran ?: '-',
                                             'agama'                 => $sw->agama_tampil,
                                             'status_dalam_keluarga' => $sw->status_dalam_keluarga ?: 'Anak Kandung',
                                             'telepon_siswa'         => $sw->telepon_siswa ?: '',
@@ -866,6 +868,11 @@
                 @csrf
                 <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
                 <div class="er-form-grid">
+                    <div>
+                        <label class="er-label">NIS (Custom)</label>
+                        <input type="text" name="nis" id="ms_nis" maxlength="50" class="er-input" placeholder="Isi NIS custom">
+                        <div id="ms_no_pendaftaran_info" style="font-size:11px; color:var(--text-muted); margin-top:2px;"></div>
+                    </div>
                     <div>
                         <label class="er-label">Agama</label>
                         <input type="text" name="agama" id="ms_agama" class="er-input">
@@ -926,6 +933,10 @@
         function openSiswaModal(data) {
             document.getElementById('modalSiswaTitle').textContent = 'Biodata Pelengkap: ' + data.nama;
             document.getElementById('modalSiswaForm').action = data.action;
+            var elNis = document.getElementById('ms_nis');
+            if (elNis) elNis.value = data.nis || '';
+            var elNoDaftar = document.getElementById('ms_no_pendaftaran_info');
+            if (elNoDaftar) elNoDaftar.textContent = 'No. Pendaftaran: ' + (data.no_pendaftaran || '-');
             document.getElementById('ms_agama').value = data.agama;
             document.getElementById('ms_status_kel').value = data.status_dalam_keluarga;
             document.getElementById('ms_telp').value = data.telepon_siswa;

@@ -196,7 +196,7 @@
             <table class="modern-table">
                 <thead>
                     <tr>
-                        <th style="min-width: 140px; white-space: nowrap;">No. Induk / NIK</th>
+                        <th style="min-width: 140px; white-space: nowrap;">No. Pendaftaran / NIK</th>
                         <th style="min-width: 180px;">Nama Calon Santri</th>
                         <th style="min-width: 80px; white-space: nowrap;">Jenjang</th>
                         <th style="min-width: 90px; white-space: nowrap;">JK & Usia</th>
@@ -211,6 +211,9 @@
                     <tr>
                         <td>
                             <div style="font-weight:700; color:var(--text-primary);">{{ $pendaftar->no_induk ?? '-' }}</div>
+                            @if(!empty($pendaftar->nis))
+                                <div style="font-size:11.5px; color:#0369a1; font-family:monospace; font-weight:700;">NIS: {{ $pendaftar->nis }}</div>
+                            @endif
                             <div style="font-size:12px; color:var(--text-muted); font-family:monospace;">{{ $pendaftar->nik }}</div>
                         </td>
                         <td class="cell-nama">
@@ -361,7 +364,7 @@
                 </div>
 
                 <div class="mobile-card-subtitle">
-                    {{ $pendaftar->no_induk ?? '-' }} • NIK: {{ $pendaftar->nik ?? '-' }}
+                    {{ $pendaftar->no_induk ?? '-' }}@if(!empty($pendaftar->nis)) • NIS: {{ $pendaftar->nis }}@endif • NIK: {{ $pendaftar->nik ?? '-' }}
                 </div>
 
                 <div class="mobile-card-meta-grid">

@@ -552,6 +552,7 @@ class EraporReferensiController extends Controller
         }
 
         $validated = $request->validate([
+            'nis'                   => 'nullable|string|max:50',
             'agama'                 => 'nullable|string|max:30',
             'status_dalam_keluarga' => 'nullable|string|max:50',
             'telepon_siswa'         => 'nullable|string|max:30',
@@ -567,6 +568,10 @@ class EraporReferensiController extends Controller
         ]);
 
         $data = collect($validated)->except(['foto_siswa'])->all();
+        if (array_key_exists('nis', $data)) {
+            $cleanNis = trim((string) ($data['nis'] ?? ''));
+            $data['nis'] = $cleanNis !== '' ? $cleanNis : null;
+        }
 
         if ($request->boolean('hapus_foto_siswa') && $siswa->foto_siswa) {
             Storage::disk('public')->delete($siswa->foto_siswa);
@@ -581,6 +586,9 @@ class EraporReferensiController extends Controller
         }
 
         $siswa->update($data);
+        if (array_key_exists('nis', $data) && $siswa->pendaftaran) {
+            $siswa->pendaftaran->update(['nis' => $data['nis']]);
+        }
 
         return redirect()->back()->with('success', "Biodata pelengkap rapor {$siswa->nama_lengkap} berhasil disimpan.");
     }

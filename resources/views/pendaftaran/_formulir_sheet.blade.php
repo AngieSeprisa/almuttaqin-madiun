@@ -15,10 +15,18 @@
     <div class="judul">FORMULIR PENDAFTARAN SANTRI BARU</div>
 
     <div class="no-induk-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2mm;">
-        <div style="display:flex; align-items:center; gap:2mm;">
+        <div style="display:flex; align-items:center; gap:3mm;">
+            @if(!empty($p->nis))
+                <span style="display:inline-flex; align-items:center; gap:1mm;">
+                    <span style="font-weight:700;">NIS :</span>
+                    <span style="font-family:monospace; font-weight:700;">{{ $p->nis }}</span>
+                </span>
+            @endif
             @if($p->nisn)
-                <span style="font-weight:700;">NISN :</span>
-                <span style="font-family:monospace; font-weight:700;">{{ $p->nisn }}</span>
+                <span style="display:inline-flex; align-items:center; gap:1mm;">
+                    <span style="font-weight:700;">NISN :</span>
+                    <span style="font-family:monospace; font-weight:700;">{{ $p->nisn }}</span>
+                </span>
             @endif
         </div>
         <div style="display:flex; align-items:center; gap:1.5mm;">

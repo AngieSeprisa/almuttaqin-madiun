@@ -173,14 +173,30 @@
                             @enderror
                         </div>
 
-                        {{-- No. Induk Santri (Opsional) --}}
+                        {{-- NIS (Nomor Induk Siswa - Custom) --}}
+                        @php
+                            $currentEditNis = old('nis', $pendaftaran->nis ?: ($linkedSiswa?->getRawOriginal('nis') ?? ''));
+                        @endphp
+                        <div class="wizard-form-group">
+                            <label class="wizard-label" for="nis">
+                                NIS (Nomor Induk Siswa)
+                            </label>
+                            <input type="text" name="nis" id="nis" maxlength="50" value="{{ $currentEditNis }}"
+                                   class="wizard-input @error('nis') is-invalid @enderror"
+                                   placeholder="Isi NIS custom (terpisah dari No. Pendaftaran)">
+                            @error('nis')
+                                <div class="invalid-feedback" style="display:block;">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        {{-- No. Pendaftaran (PSB/SPMB) --}}
                         <div class="wizard-form-group">
                             <label class="wizard-label" for="no_induk">
-                                No. Induk Santri (Opsional)
+                                No. Pendaftaran
                             </label>
                             <input type="text" name="no_induk" id="no_induk" value="{{ old('no_induk', $pendaftaran->no_induk) }}"
                                    class="wizard-input @error('no_induk') is-invalid @enderror"
-                                   placeholder="No. Induk Santri">
+                                   placeholder="No. Pendaftaran (mis. PSB-2026-0001)">
                             @error('no_induk')
                                 <div class="invalid-feedback" style="display:block;">{{ $message }}</div>
                             @enderror
@@ -1154,7 +1170,7 @@ document.addEventListener('DOMContentLoaded', function () {
     @if ($errors->any())
         @php
             $errorKeys = $errors->keys();
-            $step1Fields = ['jenjang', 'nik', 'nisn', 'no_induk'];
+            $step1Fields = ['jenjang', 'nik', 'nisn', 'nis', 'no_induk'];
             $step2Fields = ['nama_lengkap', 'nama_panggilan', 'tempat_lahir', 'tanggal_lahir', 'jenis_kelamin', 'anak_ke', 'jumlah_saudara', 'tinggal_bersama', 'mulai_pengajian', 'status_mondok', 'pendidikan_terakhir', 'nama_sekolah_asal', 'jurusan', 'tahun_lulus', 'penerima_kip', 'nomor_kip', 'penyakit_diderita', 'alergi', 'gol_darah', 'tinggi_badan', 'berat_badan', 'keahlian_prestasi'];
             $step3Fields = ['ayah_nama', 'ayah_status', 'ayah_ttl', 'ayah_pendidikan', 'ayah_pekerjaan', 'ayah_penghasilan', 'ayah_agama', 'ayah_alamat', 'ayah_wn', 'ayah_hp', 'ayah_daerah', 'ayah_desa', 'ayah_kelompok', 'ibu_nama', 'ibu_status', 'ibu_ttl', 'ibu_pendidikan', 'ibu_pekerjaan', 'ibu_penghasilan', 'ibu_agama', 'ibu_alamat', 'ibu_wn', 'ibu_hp', 'ibu_daerah', 'ibu_desa', 'ibu_kelompok', 'pj_biaya_nama', 'pj_biaya_hp'];
             $step4Fields = ['alamat_jalan', 'rt_rw', 'desa_kelurahan', 'kecamatan', 'kab_kota', 'kode_pos', 'provinsi', 'warga_negara', 'kelompok', 'desa', 'daerah', 'berkas_akta', 'berkas_kk', 'berkas_ktp_ortu', 'berkas_surat_pernyataan', 'foto_akta', 'foto_kk', 'foto_ktp_ortu', 'foto_surat_pernyataan'];

@@ -906,7 +906,7 @@
                         <th data-col-hidden="true" style="display:none;">Gol. Darah</th>
                         <th data-col-hidden="true" style="display:none;">NIK</th>
                         <th data-col-hidden="true" style="display:none;">NISN</th>
-                        <th data-col-hidden="true" style="display:none;">No. Induk</th>
+                        <th>NIS</th>
                         <th data-col-hidden="true" style="display:none;">Nama Panggilan</th>
                         <th data-col-hidden="true" style="display:none;">Tempat Lahir</th>
                         <th data-col-hidden="true" style="display:none;">Tanggal Lahir</th>
@@ -935,6 +935,7 @@
                         <th data-col-hidden="true" style="display:none;">Pekerjaan Ibu</th>
                         <th data-col-hidden="true" style="display:none;">No. HP Ibu</th>
                         <th data-col-hidden="true" style="display:none;">Penerima KIP</th>
+                        <th data-col-hidden="true" style="display:none;">No. Pendaftaran</th>
                         <th data-col-hidden="true" class="col-aksi-head" style="text-align:center; width:150px; display:none;">Aksi</th>
                     </tr>
                 </thead>
@@ -991,7 +992,31 @@
                         <td style="display:none;">{{ $p?->gol_darah ?: '-' }}</td>
                         <td style="display:none; font-family:monospace;">{{ $p?->nik ?: '-' }}</td>
                         <td style="display:none; font-family:monospace;">{{ $p?->nisn ?: '-' }}</td>
-                        <td style="display:none;">{{ $p?->no_induk ?: '-' }}</td>
+                        <td class="cell-nis">
+                            @php $canEditSiswa = !auth()->check() || auth()->user()->canDo('siswa', 'edit'); @endphp
+                            @if($canEditSiswa)
+                                <button type="button"
+                                        class="btn-nis-inline"
+                                        data-id="{{ $item->id }}"
+                                        data-nama="{{ $item->nama_lengkap }}"
+                                        data-nis="{{ $item->nis ?? '' }}"
+                                        data-no-pendaftaran="{{ $p?->no_induk ?? '' }}"
+                                        title="Klik untuk mengisi / mengubah NIS custom"
+                                        style="background:none; border:none; padding:0; cursor:pointer; display:inline-flex; align-items:center; gap:5px; text-align:left;">
+                                    @if(!empty($item->nis))
+                                        <span style="font-family:monospace; font-weight:700; color:var(--text-primary); background:rgba(37, 99, 235, 0.08); border:1px solid rgba(37, 99, 235, 0.22); padding:2px 8px; border-radius:6px; font-size:12px;">
+                                            {{ $item->nis }}
+                                        </span>
+                                    @else
+                                        <span style="color:#2563eb; font-size:11.5px; font-weight:600; border:1px dashed rgba(37, 99, 235, 0.4); padding:2px 8px; border-radius:6px;">
+                                            + Isi NIS
+                                        </span>
+                                    @endif
+                                </button>
+                            @else
+                                <span style="font-family:monospace; font-weight:600;">{{ $item->nis ?: '-' }}</span>
+                            @endif
+                        </td>
                         <td style="display:none;">{{ $p?->nama_panggilan ?: '-' }}</td>
                         <td style="display:none;">{{ $p?->tempat_lahir ?: '-' }}</td>
                         <td style="display:none;">{{ $p?->tanggal_lahir ? date('d/m/Y', strtotime($p->tanggal_lahir)) : '-' }}</td>
@@ -1020,10 +1045,28 @@
                         <td style="display:none;">{{ $p?->ibu_pekerjaan ?: '-' }}</td>
                         <td style="display:none;">{{ $p?->ibu_hp ?: '-' }}</td>
                         <td style="display:none;">{{ $p?->penerima_kip ? 'Ya' . ($p->nomor_kip ? ' - ' . $p->nomor_kip : '') : 'Tidak' }}</td>
+                        <td style="display:none; font-family:monospace;">{{ $p?->no_induk ?: '-' }}</td>
 
                         {{-- Kolom Aksi (Dipindahkan ke Tombol Aksi di Kiri Atas Toolbar) --}}
                         <td class="col-aksi-cell" style="text-align:center; display:none;">
                             <div class="action-btn-group">
+                                {{-- Tombol Atur / Ubah NIS Custom --}}
+                                @if(!auth()->check() || auth()->user()->canDo('siswa', 'edit'))
+                                <button type="button" class="action-btn btn-nis-edit"
+                                        data-id="{{ $item->id }}"
+                                        data-nama="{{ $item->nama_lengkap }}"
+                                        data-nis="{{ $item->nis ?? '' }}"
+                                        data-no-pendaftaran="{{ $p?->no_induk ?? '' }}"
+                                        title="Atur / Ubah NIS Custom"
+                                        style="color: #0369a1; background: rgba(3, 105, 161, 0.1);">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                                        <line x1="7" y1="9" x2="17" y2="9"></line>
+                                        <line x1="7" y1="13" x2="13" y2="13"></line>
+                                    </svg>
+                                </button>
+                                @endif
+
                                 {{-- Tombol Pairing RFID --}}
                                 @if(!auth()->check() || auth()->user()->canDo('siswa', 'edit'))
                                 <button type="button" class="action-btn btn-rfid-pair" 
@@ -1114,7 +1157,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="41" class="cell-empty" style="padding:40px 20px;">
+                        <td colspan="42" class="cell-empty" style="padding:40px 20px;">
                             <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:40px;height:40px;color:var(--text-muted);">
                                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
@@ -1148,6 +1191,8 @@
              data-jenjang="{{ $jenjangText }}"
              data-status="{{ $statusKey }}"
              data-status-text="{{ $statusText }}"
+             data-nis="{{ $item->nis ?? '' }}"
+             data-no-pendaftaran="{{ $item->pendaftaran?->no_induk ?? '' }}"
              data-rfid="{{ $item->rfid_uid ?? '' }}"
              data-view-url="{{ $targetViewUrl }}"
              data-edit-url="{{ $targetEditUrl }}"
@@ -1173,6 +1218,9 @@
                     </span>
                     <span class="mobile-sub-item" data-col-idx="5" style="display:none;">
                         • <span class="sub-label">RFID:</span> {{ $item->rfid_uid ?? '-' }}
+                    </span>
+                    <span class="mobile-sub-item" data-col-idx="11" data-mobile-default-hidden="true" style="display:none;">
+                        • <span class="sub-label">NIS:</span> {{ $item->nis ?: '-' }}
                     </span>
                 </div>
             </div>
@@ -1282,6 +1330,22 @@
                 <svg class="sheet-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </a>
             @endif
+
+            {{-- Opsi 3c: Atur / Ubah NIS Custom --}}
+            <button type="button" id="sheetActionNis" class="sheet-action-item btn-nis-edit" title="Atur / Ubah NIS">
+                <div class="sheet-action-icon" style="background: rgba(3, 105, 161, 0.12); color: #0369a1;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                        <line x1="7" y1="9" x2="17" y2="9"></line>
+                        <line x1="7" y1="13" x2="13" y2="13"></line>
+                    </svg>
+                </div>
+                <div class="sheet-action-text">
+                    <span class="sheet-action-title">Atur / Ubah NIS</span>
+                    <span class="sheet-action-desc" id="sheetNisDesc">Isi NIS custom (terpisah dari No. Pendaftaran)</span>
+                </div>
+                <svg class="sheet-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
 
             {{-- Opsi 4: Pairing Kartu RFID --}}
             <button type="button" id="sheetActionRfid" class="sheet-action-item btn-rfid-pair" title="Pairing Kartu RFID">
@@ -1405,6 +1469,122 @@ document.addEventListener('DOMContentLoaded', function () {
                 closeModal(activeModal);
             }
         }
+    });
+
+    // Helper escape HTML untuk konten SweetAlert2
+    function escapeHtmlSiswa(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    // Handler Atur / Ubah NIS Custom Siswa (terpisah dari No. Pendaftaran)
+    function triggerNisEdit(siswaId, nama, currentNis, noPendaftaran) {
+        currentNis = currentNis || '';
+        noPendaftaran = noPendaftaran || '-';
+
+        if (typeof Swal === 'undefined') {
+            var manualNis = prompt('Masukkan NIS custom untuk ' + nama + ' (No. Pendaftaran: ' + noPendaftaran + '):', currentNis);
+            if (manualNis !== null) {
+                var form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '/siswa/' + siswaId + '/nis';
+                var csrf = document.createElement('input');
+                csrf.type = 'hidden';
+                csrf.name = '_token';
+                csrf.value = '{{ csrf_token() }}';
+                form.appendChild(csrf);
+                var inputNis = document.createElement('input');
+                inputNis.type = 'hidden';
+                inputNis.name = 'nis';
+                inputNis.value = manualNis.trim();
+                form.appendChild(inputNis);
+                document.body.appendChild(form);
+                form.submit();
+            }
+            return;
+        }
+
+        Swal.fire({
+            title: 'Atur NIS Siswa',
+            html: `
+                <div style="text-align:left; font-size:13px; line-height:1.6; color:var(--text-main);">
+                    <p style="margin:0 0 6px 0;">Siswa: <strong>${escapeHtmlSiswa(nama)}</strong></p>
+                    <div style="margin-bottom:12px; padding:7px 10px; border-radius:8px; background:var(--nav-hover-bg, #f1f5f9); border:1px solid var(--border-light, #e2e8f0); font-size:12px; color:var(--text-secondary, #475569);">
+                        No. Pendaftaran: <strong style="font-family:monospace;">${escapeHtmlSiswa(noPendaftaran)}</strong>
+                        <span style="display:block; font-size:11px; opacity:0.85;">Nomor pendaftaran tetap tersimpan terpisah dan tidak akan terhapus.</span>
+                    </div>
+                    <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">NIS (Nomor Induk Siswa — Custom):</label>
+                    <input id="swal_nis_input" class="swal2-input" style="margin:0; width:100%; box-sizing:border-box; font-family:monospace; font-size:14px; font-weight:600;" maxlength="50" placeholder="Contoh: 2026001 / SMP-001" value="${escapeHtmlSiswa(currentNis)}">
+                    <div style="font-size:11.5px; color:#64748b; margin-top:6px;">Kosongkan jika ingin menghapus NIS siswa ini.</div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: 'Simpan NIS',
+            confirmButtonColor: '#2563eb',
+            cancelButtonText: 'Batal',
+            focusConfirm: false,
+            didOpen: () => {
+                var nisInput = document.getElementById('swal_nis_input');
+                if (nisInput) {
+                    nisInput.focus();
+                    nisInput.select();
+                }
+            },
+            preConfirm: () => {
+                const nisVal = (document.getElementById('swal_nis_input')?.value || '').trim();
+                return fetch(`/siswa/${siswaId}/nis`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ nis: nisVal })
+                })
+                .then(res => {
+                    if (!res.ok) {
+                        return res.json().then(errData => {
+                            throw new Error(errData.message || (errData.errors && errData.errors.nis ? errData.errors.nis[0] : 'Gagal menyimpan NIS'));
+                        });
+                    }
+                    return res.json();
+                })
+                .catch(error => {
+                    Swal.showValidationMessage(error.message);
+                });
+            }
+        }).then((result) => {
+            if (result.isConfirmed && result.value) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'NIS Tersimpan!',
+                    text: result.value.message || 'NIS berhasil diperbarui.',
+                    timer: 1400,
+                    showConfirmButton: false
+                }).then(() => {
+                    location.reload();
+                });
+            }
+        });
+    }
+    window.triggerNisEdit = triggerNisEdit;
+
+    document.querySelectorAll('.btn-nis-edit, .btn-nis-inline').forEach(function(btn) {
+        if (btn.id === 'sheetActionNis') return;
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            triggerNisEdit(
+                this.getAttribute('data-id'),
+                this.getAttribute('data-nama'),
+                this.getAttribute('data-nis') || '',
+                this.getAttribute('data-no-pendaftaran') || '-'
+            );
+        });
     });
 
     // Handler Pairing Kartu RFID Santri (Reusable)
@@ -1540,6 +1720,8 @@ document.addEventListener('DOMContentLoaded', function () {
             jenjang: card.getAttribute('data-jenjang'),
             status: card.getAttribute('data-status'),
             statusText: card.getAttribute('data-status-text'),
+            nis: card.getAttribute('data-nis') || '',
+            noPendaftaran: card.getAttribute('data-no-pendaftaran') || '-',
             rfid: card.getAttribute('data-rfid'),
             viewUrl: card.getAttribute('data-view-url'),
             editUrl: card.getAttribute('data-edit-url'),
@@ -1557,6 +1739,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var elJenjang = document.getElementById('sheetSiswaJenjang');
         var elStatus = document.getElementById('sheetSiswaStatus');
         var elRfidDesc = document.getElementById('sheetRfidDesc');
+        var elNisDesc = document.getElementById('sheetNisDesc');
 
         if (elNama) elNama.textContent = currentCardData.nama || 'Santri';
         if (elAvatar) {
@@ -1573,11 +1756,15 @@ document.addEventListener('DOMContentLoaded', function () {
         if (elRfidDesc) {
             elRfidDesc.textContent = currentCardData.rfid ? ('UID Terpasang: ' + currentCardData.rfid) : 'Belum dipairing dengan kartu RFID';
         }
+        if (elNisDesc) {
+            elNisDesc.textContent = currentCardData.nis ? ('NIS: ' + currentCardData.nis + ' • No. Daftar: ' + currentCardData.noPendaftaran) : ('Belum diisi • No. Daftar: ' + currentCardData.noPendaftaran);
+        }
 
         // Action URLs & Visibility
         var btnView = document.getElementById('sheetActionView');
         var btnEdit = document.getElementById('sheetActionEdit');
         var btnPrint = document.getElementById('sheetActionPrint');
+        var btnNis = document.getElementById('sheetActionNis');
         var btnRfid = document.getElementById('sheetActionRfid');
         var btnDelete = document.getElementById('sheetActionDelete');
 
@@ -1591,6 +1778,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (btnEdit) {
             btnEdit.href = currentCardData.editUrl || '#';
             btnEdit.style.display = currentCardData.canEdit ? 'flex' : 'none';
+        }
+        if (btnNis) {
+            btnNis.style.display = currentCardData.canEdit ? 'flex' : 'none';
         }
         if (btnRfid) {
             btnRfid.style.display = currentCardData.canEdit ? 'flex' : 'none';
@@ -1638,6 +1828,23 @@ document.addEventListener('DOMContentLoaded', function () {
             closeActionSheet();
         }
     });
+
+    // Action NIS dari Bottom Sheet
+    var sheetNisBtn = document.getElementById('sheetActionNis');
+    if (sheetNisBtn) {
+        sheetNisBtn.addEventListener('click', function (e) {
+            e.preventDefault();
+            if (!currentCardData) return;
+            var sid = currentCardData.id;
+            var snama = currentCardData.nama;
+            var snis = currentCardData.nis;
+            var snoDaftar = currentCardData.noPendaftaran;
+            closeActionSheet();
+            setTimeout(function () {
+                triggerNisEdit(sid, snama, snis, snoDaftar);
+            }, 300);
+        });
+    }
 
     // Action RFID dari Bottom Sheet
     var sheetRfidBtn = document.getElementById('sheetActionRfid');

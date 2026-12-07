@@ -68,8 +68,15 @@
     {{-- Header Status & Verifikasi Card --}}
     <div class="form-section-card" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:20px; background:linear-gradient(135deg, var(--card-bg) 0%, var(--bg-surface) 100%);">
         <div>
+            @php
+                $displayNis = $pendaftaran->nis ?: ($linkedSiswa?->getRawOriginal('nis') ?? null);
+            @endphp
             <div style="font-size:12px; color:var(--text-muted); font-weight:700; text-transform:uppercase; letter-spacing:0.05em; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <span>Nomor Induk: {{ $pendaftaran->no_induk ?? '-' }}</span>
+                <span>No. Pendaftaran: {{ $pendaftaran->no_induk ?? '-' }}</span>
+                @if($displayNis)
+                    <span>•</span>
+                    <span style="color:#0369a1; font-weight:800;">NIS: {{ $displayNis }}</span>
+                @endif
                 <span>•</span>
                 <span>NIK: {{ $pendaftaran->nik }}</span>
                 @if($pendaftaran->nisn)
@@ -193,6 +200,14 @@
                 <span class="detail-value">
                     <span class="jenjang-pill {{ $jenjangClass }}">{{ $pendaftaran->jenjang ?? 'Reguler' }}</span>
                 </span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">No. Pendaftaran</span>
+                <span class="detail-value" style="font-family:monospace; font-weight:700;">{{ $pendaftaran->no_induk ?? '-' }}</span>
+            </div>
+            <div class="detail-item">
+                <span class="detail-label">NIS (Nomor Induk Siswa)</span>
+                <span class="detail-value" style="font-family:monospace; font-weight:700;">{{ $displayNis ?: '-' }}</span>
             </div>
             <div class="detail-item">
                 <span class="detail-label">NISN (Nomor Induk Siswa Nasional)</span>

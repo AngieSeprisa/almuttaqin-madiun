@@ -72,10 +72,16 @@ class SiswaController extends Controller
         }
 
         if ($request->filled('search')) {
-            $search = $request->search;
+            $search = trim((string) $request->search);
             $query->where(function ($q) use ($search) {
                 $q->where('nama_lengkap', 'like', "%{$search}%")
-                  ->orWhere('kamar', 'like', "%{$search}%");
+                  ->orWhere('kamar', 'like', "%{$search}%")
+                  ->orWhere('nis', 'like', "%{$search}%")
+                  ->orWhereHas('pendaftaran', function ($p) use ($search) {
+                      $p->where('nis', 'like', "%{$search}%")
+                        ->orWhere('no_induk', 'like', "%{$search}%")
+                        ->orWhere('nisn', 'like', "%{$search}%");
+                  });
             });
         }
 
@@ -103,6 +109,7 @@ class SiswaController extends Controller
 
         $validated = $request->validate([
             'nama_lengkap' => 'required|string|max:255',
+            'nis'          => 'nullable|string|max:50',
             'jenjang'      => ['nullable', 'string', 'max:50', Rule::in($allowedJenjangs)],
             'kamar'        => 'required|string|max:100',
             'status'       => 'required|in:aktif,pulang,sakit',
@@ -115,6 +122,9 @@ class SiswaController extends Controller
 
         // Kunci jenjang sesuai room formal aktif agar tidak bisa menyuntikkan siswa ke lembaga lain
         $jenjang = $scopedFormal ? $scopedFormal->jenjang_key : ($validated['jenjang'] ?? $defaultJenjang);
+        $cleanNis = isset($validated['nis']) && trim((string) $validated['nis']) !== ''
+            ? trim((string) $validated['nis'])
+            : null;
 
         $tahun = date('Y');
         $count = Pendaftaran::whereYear('created_at', $tahun)->count() + 1;
@@ -124,6 +134,7 @@ class SiswaController extends Controller
         $pendaftaran = Pendaftaran::create([
             'jenjang' => $jenjang,
             'no_induk' => "PSB-{$tahun}-{$urut}",
+            'nis' => $cleanNis,
             'nik' => '3519' . rand(10, 99) . date('dmy') . rand(1000, 9999),
             'nama_lengkap' => $validated['nama_lengkap'],
             'nama_panggilan' => $panggilan,
@@ -178,6 +189,7 @@ class SiswaController extends Controller
         ]);
 
         $validated['jenjang'] = $jenjang;
+        $validated['nis'] = $cleanNis;
         $validated['pendaftaran_id'] = $pendaftaran->id;
         Siswa::create($validated);
 
@@ -210,6 +222,7 @@ class SiswaController extends Controller
             $pendaftaran = Pendaftaran::create([
                 'jenjang' => $siswa->jenjang ?? 'Reguler',
                 'no_induk' => "PSB-{$tahun}-{$urut}",
+                'nis' => $siswa->getRawOriginal('nis'),
                 'nik' => '3519' . str_pad($siswa->id % 99, 2, '0', STR_PAD_LEFT) . date('dmy') . rand(1000, 9999),
                 'nama_lengkap' => $siswa->nama_lengkap,
                 'nama_panggilan' => $panggilan,
@@ -409,6 +422,7 @@ class SiswaController extends Controller
 
         $validated = $request->validate([
             'nama_lengkap' => 'required|string|max:255',
+            'nis'          => 'nullable|string|max:50',
             'kamar'        => 'required|string|max:100',
             'status'       => 'required|in:aktif,pulang,sakit',
         ], [
@@ -418,15 +432,62 @@ class SiswaController extends Controller
             'status.in'             => 'Status santri tidak valid.',
         ]);
 
+        if (array_key_exists('nis', $validated)) {
+            $nisTrim = trim((string) ($validated['nis'] ?? ''));
+            $validated['nis'] = $nisTrim !== '' ? $nisTrim : null;
+        }
+
         $item->update($validated);
 
         if ($item->pendaftaran) {
-            $item->pendaftaran->update([
-                'nama_lengkap' => $item->nama_lengkap,
-            ]);
+            $pUpdate = ['nama_lengkap' => $item->nama_lengkap];
+            if (array_key_exists('nis', $validated)) {
+                $pUpdate['nis'] = $validated['nis'];
+            }
+            $item->pendaftaran->update($pUpdate);
         }
 
         return redirect()->route('siswa')->with('success', "Data siswa \"{$item->nama_lengkap}\" berhasil diperbarui.");
+    }
+
+    /**
+     * Memperbarui NIS custom siswa secara langsung (terpisah dari nomor pendaftaran PSB/SPMB).
+     */
+    public function updateNis(Request $request, $id)
+    {
+        $siswa = Siswa::with('pendaftaran')->findOrFail($id);
+        $this->ensureSiswaInActiveRoom($siswa);
+
+        $validated = $request->validate([
+            'nis' => 'nullable|string|max:50',
+        ], [
+            'nis.max' => 'NIS maksimal 50 karakter.',
+        ]);
+
+        $cleanNis = isset($validated['nis']) && trim((string) $validated['nis']) !== ''
+            ? trim((string) $validated['nis'])
+            : null;
+
+        $siswa->update(['nis' => $cleanNis]);
+
+        if ($siswa->pendaftaran) {
+            $siswa->pendaftaran->update(['nis' => $cleanNis]);
+        }
+
+        $message = $cleanNis !== null
+            ? "NIS siswa {$siswa->nama_lengkap} berhasil disimpan ({$cleanNis})."
+            : "NIS siswa {$siswa->nama_lengkap} berhasil dikosongkan.";
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success'        => true,
+                'message'        => $message,
+                'nis'            => $cleanNis,
+                'no_pendaftaran' => $siswa->no_pendaftaran,
+            ]);
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 
     /**

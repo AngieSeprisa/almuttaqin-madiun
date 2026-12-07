@@ -67,6 +67,7 @@ class PendaftaranController extends Controller
                   ->orWhere('jenjang', 'like', "%{$search}%")
                   ->orWhere('nama_sekolah_asal', 'like', "%{$search}%")
                   ->orWhere('no_induk', 'like', "%{$search}%")
+                  ->orWhere('nis', 'like', "%{$search}%")
                   ->orWhere('desa_kelurahan', 'like', "%{$search}%")
                   ->orWhere('kab_kota', 'like', "%{$search}%");
             });
@@ -157,6 +158,10 @@ class PendaftaranController extends Controller
         if (empty($data['nik'])) {
             $data['nik'] = null;
         }
+        if (array_key_exists('nis', $data)) {
+            $cleanNis = trim((string) ($data['nis'] ?? ''));
+            $data['nis'] = $cleanNis !== '' ? $cleanNis : null;
+        }
         if (empty($data['nama_lengkap'])) {
             $data['nama_lengkap'] = 'Santri Baru';
         }
@@ -214,8 +219,9 @@ class PendaftaranController extends Controller
     {
         $pendaftaran = Pendaftaran::with(['penerimaan', 'gelombang'])->findOrFail($id);
         $this->ensurePendaftaranInActiveRoom($pendaftaran);
+        $linkedSiswa = Siswa::where('pendaftaran_id', $pendaftaran->id)->first();
 
-        return view('pendaftaran.show', compact('pendaftaran'));
+        return view('pendaftaran.show', compact('pendaftaran', 'linkedSiswa'));
     }
 
     /**
@@ -275,6 +281,7 @@ class PendaftaranController extends Controller
             if (!$siswa) {
                 Siswa::create([
                     'nama_lengkap'   => $pendaftaran->nama_lengkap,
+                    'nis'            => $pendaftaran->nis ?: null,
                     'jenjang'        => $pendaftaran->jenjang ?? 'Reguler',
                     'jenis_kelamin'  => $pendaftaran->jenis_kelamin,
                     'kamar'          => null,
@@ -293,6 +300,11 @@ class PendaftaranController extends Controller
                     'jenjang'        => $newJenjang ?: $siswa->jenjang,
                     'status'         => 'aktif',
                 ];
+                if (!empty($pendaftaran->nis)) {
+                    $siswaUpdate['nis'] = $pendaftaran->nis;
+                } elseif (!empty($siswa->getRawOriginal('nis')) && empty($pendaftaran->nis)) {
+                    $pendaftaran->update(['nis' => $siswa->getRawOriginal('nis')]);
+                }
 
                 if (!empty($pendaftaran->jenis_kelamin) && empty($siswa->getRawOriginal('jenis_kelamin'))) {
                     $siswaUpdate['jenis_kelamin'] = $pendaftaran->jenis_kelamin;
@@ -360,8 +372,9 @@ class PendaftaranController extends Controller
         $jenjangList = $scopedFormal
             ? [$scopedFormal->jenjang_key]
             : Lembaga::allJenjangOptions(true);
+        $linkedSiswa = Siswa::where('pendaftaran_id', $pendaftaran->id)->first();
 
-        return view('pendaftaran.edit', compact('pendaftaran', 'activeRoom', 'scopedFormal', 'jenjangList'));
+        return view('pendaftaran.edit', compact('pendaftaran', 'activeRoom', 'scopedFormal', 'jenjangList', 'linkedSiswa'));
     }
 
     /**
@@ -406,6 +419,14 @@ class PendaftaranController extends Controller
         if (array_key_exists('nik', $data) && empty($data['nik'])) {
             $data['nik'] = null;
         }
+        if (array_key_exists('nis', $data)) {
+            $cleanNis = trim((string) ($data['nis'] ?? ''));
+            $data['nis'] = $cleanNis !== '' ? $cleanNis : null;
+        }
+        // Jangan pernah menghapus nomor pendaftaran yang sudah ada secara tidak sengaja jika input dikosongkan
+        if (array_key_exists('no_induk', $data) && trim((string) ($data['no_induk'] ?? '')) === '' && !empty($pendaftaran->no_induk)) {
+            unset($data['no_induk']);
+        }
 
         try {
             $pendaftaran->update($data);
@@ -419,10 +440,14 @@ class PendaftaranController extends Controller
             $siswa = Siswa::where('pendaftaran_id', $pendaftaran->id)->first();
 
             if ($siswa) {
-                $siswa->update([
+                $siswaSync = [
                     'nama_lengkap' => $pendaftaran->nama_lengkap,
                     'jenjang'      => $pendaftaran->jenjang,
-                ]);
+                ];
+                if (array_key_exists('nis', $data)) {
+                    $siswaSync['nis'] = $pendaftaran->nis;
+                }
+                $siswa->update($siswaSync);
             }
         } catch (\Throwable $e) {
             foreach ($stored as $path) {

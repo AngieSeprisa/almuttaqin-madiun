@@ -34,6 +34,7 @@ class Pendaftaran extends Model
         'jenjang_sebelumnya',
         'siswa_asal_id',
         'no_induk',
+        'nis',
         'public_token',
         'nik',
         'nisn',

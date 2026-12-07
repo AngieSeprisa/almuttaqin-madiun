@@ -424,8 +424,10 @@ class QuickSearchController extends Controller
                             ->orWhere('kelas', 'like', "%{$q}%")
                             ->orWhere('kamar', 'like', "%{$q}%")
                             ->orWhere('rfid_uid', 'like', "%{$q}%")
+                            ->orWhere('nis', 'like', "%{$q}%")
                             ->orWhereHas('pendaftaran', function($p) use ($q, $qLower) {
                                 $p->where('nik', 'like', "%{$q}%")
+                                  ->orWhere('nis', 'like', "%{$q}%")
                                   ->orWhere('nisn', 'like', "%{$q}%")
                                   ->orWhere('no_induk', 'like', "%{$q}%")
                                   ->orWhereRaw('LOWER(nama_panggilan) LIKE ?', ["%{$qLower}%"]);
@@ -552,6 +554,7 @@ class QuickSearchController extends Controller
                         $query->whereRaw('LOWER(nama_lengkap) LIKE ?', ["%{$qLower}%"])
                             ->orWhere('nama_lengkap', 'like', "%{$q}%")
                             ->orWhere('no_induk', 'like', "%{$q}%")
+                            ->orWhere('nis', 'like', "%{$q}%")
                             ->orWhere('nik', 'like', "%{$q}%")
                             ->orWhere('nisn', 'like', "%{$q}%");
                     })
