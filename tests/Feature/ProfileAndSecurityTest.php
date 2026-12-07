@@ -186,4 +186,76 @@ class ProfileAndSecurityTest extends TestCase
         $responseAfter = $this->actingAs($guru)->get(route('beranda'));
         $responseAfter->assertDontSee('Akun Anda saat ini menggunakan kata sandi sementara dari Admin');
     }
+
+    public function test_incomplete_profile_popup_shows_after_each_login_until_completed(): void
+    {
+        $guru = User::where('role', 'guru')->firstOrFail();
+        $guru->update([
+            'jabatan'       => null,
+            'jenis_kelamin' => null,
+            'tempat_lahir'  => null,
+            'tanggal_lahir' => null,
+            'telepon'       => null,
+            'alamat'        => null,
+        ]);
+
+        // 1. Login saat profil belum lengkap -> flag session terset & pop-up muncul di halaman pertama
+        $loginRes = $this->post(route('login.post'), [
+            'login'    => $guru->name,
+            'password' => 'password',
+        ]);
+        $loginRes->assertRedirect(route('beranda'));
+        $loginRes->assertSessionHas('show_incomplete_profile_popup', true);
+
+        $firstPage = $this->get(route('beranda'));
+        $firstPage->assertOk()
+            ->assertSee('incompleteProfilePopup')
+            ->assertSee('Lengkapi Profil Sekarang')
+            ->assertSee('Jenis Kelamin')
+            ->assertSee('Nomor WhatsApp / HP')
+            ->assertSee('Nanti Saja');
+
+        // 2. Kunjungan berikutnya pada sesi login yang sama tidak menampilkan pop-up berulang
+        $secondPage = $this->get(route('beranda'));
+        $secondPage->assertOk()
+            ->assertDontSee('incompleteProfilePopup');
+
+        // 3. Logout lalu login lagi (profil masih belum lengkap) -> pop-up muncul lagi
+        $this->post(route('logout'));
+        $this->post(route('login.post'), [
+            'login'    => $guru->name,
+            'password' => 'password',
+        ])->assertSessionHas('show_incomplete_profile_popup', true);
+
+        $this->get(route('beranda'))
+            ->assertOk()
+            ->assertSee('incompleteProfilePopup');
+
+        // 4. Lengkapi seluruh biodata utama lewat halaman profil
+        $this->put(route('profile.update'), [
+            'name'          => $guru->name,
+            'email'         => $guru->email,
+            'jabatan'       => 'Guru Bahasa Arab',
+            'jenis_kelamin' => 'Laki-laki',
+            'tempat_lahir'  => 'Madiun',
+            'tanggal_lahir' => '1992-05-10',
+            'telepon'       => '081234567890',
+            'alamat'        => 'Jl. Al Muttaqin No. 1, Madiun',
+        ])->assertRedirect(route('profile'));
+
+        $this->assertTrue($guru->fresh()->isProfileComplete());
+
+        // 5. Logout lalu login lagi setelah profil lengkap -> pop-up TIDAK muncul lagi
+        $this->post(route('logout'));
+        $reloginRes = $this->post(route('login.post'), [
+            'login'    => $guru->name,
+            'password' => 'password',
+        ]);
+        $reloginRes->assertRedirect(route('beranda'));
+        $reloginRes->assertSessionMissing('show_incomplete_profile_popup');
+
+        $this->get(route('beranda'))
+            ->assertOk()
+            ->assertDontSee('incompleteProfilePopup');
+    }
 }

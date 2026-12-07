@@ -171,6 +171,12 @@ class AuthController extends Controller
             Auth::login($user, $remember);
             $request->session()->regenerate();
 
+            if (!$user->isProfileComplete()) {
+                $request->session()->put('show_incomplete_profile_popup', true);
+            } else {
+                $request->session()->forget('show_incomplete_profile_popup');
+            }
+
             // Atur active_lembaga pertama kali login
             $currentLembaga = $user->currentLembaga();
             if ($currentLembaga) {

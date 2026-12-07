@@ -764,6 +764,90 @@
     </script>
     @endif
 
+    {{-- Pop-Up Pengingat Lengkapi Profil Setelah Login --}}
+    @php
+        $shouldShowProfilePopup = $authUser
+            && session('show_incomplete_profile_popup')
+            && !$authUser->isProfileComplete()
+            && !request()->routeIs('profile*');
+        $missingProfileFields = [];
+        $profileCompletionPercent = 100;
+        if ($shouldShowProfilePopup) {
+            session()->forget('show_incomplete_profile_popup');
+            $missingProfileFields = $authUser->missingProfileFields();
+            $profileCompletionPercent = $authUser->profileCompletionPercent();
+        }
+    @endphp
+    @if($shouldShowProfilePopup)
+    <div class="profile-nudge-backdrop is-open" id="incompleteProfilePopup" role="dialog" aria-modal="true" aria-labelledby="profileNudgeTitle">
+        <div class="profile-nudge-card">
+            <button type="button" class="profile-nudge-close" id="btnCloseProfileNudge" aria-label="Tutup">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+
+            <div class="profile-nudge-pill">
+                <span>Kelengkapan Profil {{ $profileCompletionPercent }}%</span>
+            </div>
+
+            <h2 class="profile-nudge-title" id="profileNudgeTitle">
+                Lengkapi Profil<br>Akun Anda
+            </h2>
+
+            <p class="profile-nudge-desc">
+                Halo <strong>{{ $authUser->name }}</strong>, beberapa informasi biodata dan kontak Anda masih kosong. Lengkapi sekarang agar data akun tercatat lengkap.
+            </p>
+
+            <div class="profile-nudge-missing-box">
+                <div class="profile-nudge-missing-label">Belum dilengkapi:</div>
+                <div class="profile-nudge-missing-list">
+                    @foreach($missingProfileFields as $missingLabel)
+                        <span class="profile-nudge-missing-chip">{{ $missingLabel }}</span>
+                    @endforeach
+                </div>
+            </div>
+
+            <a href="{{ route('profile') }}#formBiodataProfil" class="profile-nudge-cta" id="btnGoCompleteProfile">
+                Lengkapi Profil Sekarang
+            </a>
+
+            <button type="button" class="profile-nudge-later" id="btnLaterProfileNudge">
+                Nanti Saja
+            </button>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var popup = document.getElementById('incompleteProfilePopup');
+            if (!popup) return;
+            var btnClose = document.getElementById('btnCloseProfileNudge');
+            var btnLater = document.getElementById('btnLaterProfileNudge');
+
+            function closeNudge() {
+                popup.classList.remove('is-open');
+                setTimeout(function () {
+                    if (popup && popup.parentNode) {
+                        popup.style.display = 'none';
+                    }
+                }, 180);
+            }
+
+            if (btnClose) btnClose.addEventListener('click', closeNudge);
+            if (btnLater) btnLater.addEventListener('click', closeNudge);
+            popup.addEventListener('click', function (e) {
+                if (e.target === popup) closeNudge();
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && popup.classList.contains('is-open')) {
+                    closeNudge();
+                }
+            });
+        })();
+    </script>
+    @endif
+
     @stack('scripts')
 </body>
 </html>

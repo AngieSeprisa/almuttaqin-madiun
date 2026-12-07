@@ -108,6 +108,10 @@ class ProfileController extends Controller
         $user->fill($validated);
         $user->save();
 
+        if ($user->isProfileComplete()) {
+            $request->session()->forget('show_incomplete_profile_popup');
+        }
+
         return redirect()->route('profile')->with('success', 'Biodata diri dan profil Anda berhasil diperbarui.');
     }
 

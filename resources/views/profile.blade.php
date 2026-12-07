@@ -313,7 +313,7 @@
     </div>
 
     {{-- Form Biodata Diri & Kontak (Dapat Diedit Mandiri) --}}
-    <div class="profile-card-clean">
+    <div class="profile-card-clean" id="formBiodataProfil">
         <form action="{{ route('profile.update') }}" method="POST" enctype="multipart/form-data" style="display:flex; flex-direction:column; gap:24px;">
             @csrf
             @method('PUT')

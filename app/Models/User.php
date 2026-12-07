@@ -196,6 +196,57 @@ class User extends Authenticatable
     }
 
     /**
+     * Daftar label field profil utama yang masih kosong pada akun pengguna.
+     * (NIP/NUPTK, Email, dan Foto bersifat opsional agar pengguna tanpa NIP/email tidak terjebak.)
+     *
+     * @return array<int, string>
+     */
+    public function missingProfileFields(): array
+    {
+        $requiredFields = [
+            'jabatan'       => 'Jabatan / Tugas',
+            'jenis_kelamin' => 'Jenis Kelamin',
+            'tempat_lahir'  => 'Tempat Lahir',
+            'tanggal_lahir' => 'Tanggal Lahir',
+            'telepon'       => 'Nomor WhatsApp / HP',
+            'alamat'        => 'Alamat Lengkap',
+        ];
+
+        $missing = [];
+        foreach ($requiredFields as $column => $label) {
+            $value = $this->{$column};
+            if (is_string($value)) {
+                $value = trim($value);
+            }
+            if ($value === null || $value === '' || $value === '-') {
+                $missing[] = $label;
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * Cek apakah seluruh data profil utama pengguna sudah dilengkapi.
+     */
+    public function isProfileComplete(): bool
+    {
+        return empty($this->missingProfileFields());
+    }
+
+    /**
+     * Persentase kelengkapan profil utama (0-100).
+     */
+    public function profileCompletionPercent(): int
+    {
+        $total = 6;
+        $missing = count($this->missingProfileFields());
+        $filled = max(0, $total - $missing);
+
+        return (int) round(($filled / $total) * 100);
+    }
+
+    /**
      * Temukan akun berdasarkan Nama Lengkap (ID login baru, case-insensitive) atau Email (kompatibilitas akun lama).
      */
     public static function findByLoginIdentifier(string $identifier): ?self
