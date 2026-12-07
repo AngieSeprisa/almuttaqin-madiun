@@ -15,9 +15,17 @@ class MataPelajaran extends Model
         'lembaga_id',
         'kode',
         'mata_pelajaran',
+        'nama_singkat',
+        'is_mapel_lokal',
+        'is_transkrip',
         // Alias backward compatibility:
         'kode_mapel',
         'nama_pelajaran',
+    ];
+
+    protected $casts = [
+        'is_mapel_lokal' => 'boolean',
+        'is_transkrip'   => 'boolean',
     ];
 
     /**
@@ -101,5 +109,28 @@ class MataPelajaran extends Model
     public function setKodeMapelAttribute($value): void
     {
         $this->attributes['kode'] = $value;
+    }
+
+    /**
+     * Label singkat untuk kolom Leger Nilai & Grafik (maks 20 karakter).
+     */
+    public function getShortLabelAttribute(): string
+    {
+        $custom = trim((string) ($this->nama_singkat ?? ''));
+        if ($custom !== '') {
+            return mb_substr($custom, 0, 20);
+        }
+
+        $nama = trim((string) ($this->mata_pelajaran ?? ''));
+        if (mb_strlen($nama) <= 14) {
+            return $nama;
+        }
+
+        $kode = trim((string) ($this->kode ?? ''));
+        if ($kode !== '' && mb_strlen($kode) <= 12) {
+            return $kode;
+        }
+
+        return mb_substr($nama, 0, 14);
     }
 }

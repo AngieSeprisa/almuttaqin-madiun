@@ -41,6 +41,13 @@ use App\Http\Controllers\SekolahController;
 use App\Http\Controllers\SiswaController;
 use App\Http\Controllers\SpmbPublicController;
 use App\Http\Controllers\TimeSlotController;
+use App\Http\Controllers\Erapor\EraporCetakController;
+use App\Http\Controllers\Erapor\EraporDashboardController;
+use App\Http\Controllers\Erapor\EraporEkskulController;
+use App\Http\Controllers\Erapor\EraporNilaiController;
+use App\Http\Controllers\Erapor\EraporReferensiController;
+use App\Http\Controllers\Erapor\EraporTpController;
+use App\Http\Controllers\Erapor\EraporWaliKelasController;
 use App\Http\Controllers\UjianController;
 use App\Http\Controllers\UserController;
 
@@ -715,6 +722,166 @@ Route::get('/siswa/{id}/cetak-identitas', [SiswaController::class, 'cetakIdentit
         Route::get('/{ujian}/export-excel', [UjianController::class, 'exportExcel'])
             ->middleware('permission:ujian_nilai|ujian,view')
             ->name('export-excel');
+    });
+
+    // Menu e-Rapor (Kurikulum Merdeka PPA 2025 — Multi-Lembaga Formal)
+    Route::prefix('erapor')->name('erapor.')->group(function () {
+        Route::get('/', [EraporDashboardController::class, 'index'])
+            ->middleware('permission:erapor|erapor_pengaturan|erapor_tp|erapor_nilai|erapor_ekskul|erapor_wali_kelas|erapor_cetak,view')
+            ->name('index');
+        Route::post('/switch-periode', [EraporDashboardController::class, 'switchPeriode'])
+            ->middleware('permission:erapor|erapor_pengaturan|erapor_tp|erapor_nilai|erapor_ekskul|erapor_wali_kelas|erapor_cetak,view')
+            ->name('switch-periode');
+        Route::post('/toggle-input', [EraporDashboardController::class, 'toggleInputAccess'])
+            ->middleware('permission:erapor_pengaturan,edit')
+            ->name('toggle-input');
+
+        // Pengaturan & Referensi e-Rapor
+        Route::prefix('referensi')->name('referensi.')->group(function () {
+            Route::get('/', [EraporReferensiController::class, 'index'])
+                ->middleware('permission:erapor_pengaturan,view')
+                ->name('index');
+            Route::post('/periode', [EraporReferensiController::class, 'storePeriode'])
+                ->middleware('permission:erapor_pengaturan,create|edit')
+                ->name('periode.store');
+            Route::put('/periode/{periode}', [EraporReferensiController::class, 'updatePeriode'])
+                ->middleware('permission:erapor_pengaturan,edit')
+                ->name('periode.update');
+            Route::post('/periode/{periode}/activate', [EraporReferensiController::class, 'activatePeriode'])
+                ->middleware('permission:erapor_pengaturan,edit')
+                ->name('periode.activate');
+            Route::post('/sekolah', [EraporReferensiController::class, 'updateSekolah'])
+                ->middleware('permission:erapor_pengaturan,edit')
+                ->name('sekolah.update');
+            Route::post('/guru/{user}', [EraporReferensiController::class, 'updateGuru'])
+                ->middleware('permission:erapor_pengaturan,edit')
+                ->name('guru.update');
+            Route::put('/rombel/{classroom}', [EraporReferensiController::class, 'updateRombel'])
+                ->middleware('permission:erapor_pengaturan,edit')
+                ->name('rombel.update');
+            Route::post('/rombel/sync-snapshot', [EraporReferensiController::class, 'syncRombelSnapshot'])
+                ->middleware('permission:erapor_pengaturan,create|edit')
+                ->name('rombel.sync-snapshot');
+            Route::post('/mapel-mapping', [EraporReferensiController::class, 'saveMapelMapping'])
+                ->middleware('permission:erapor_pengaturan,create|edit')
+                ->name('mapel.save');
+            Route::post('/pembelajaran/sync', [EraporReferensiController::class, 'syncPembelajaran'])
+                ->middleware('permission:erapor_pengaturan,create|edit')
+                ->name('pembelajaran.sync');
+            Route::post('/pembelajaran', [EraporReferensiController::class, 'storePembelajaran'])
+                ->middleware('permission:erapor_pengaturan,create|edit')
+                ->name('pembelajaran.store');
+            Route::put('/pembelajaran/{pembelajaran}', [EraporReferensiController::class, 'updatePembelajaran'])
+                ->middleware('permission:erapor_pengaturan,edit')
+                ->name('pembelajaran.update');
+            Route::delete('/pembelajaran/{pembelajaran}', [EraporReferensiController::class, 'destroyPembelajaran'])
+                ->middleware('permission:erapor_pengaturan,delete|edit')
+                ->name('pembelajaran.destroy');
+            Route::post('/siswa/{siswa}', [EraporReferensiController::class, 'updateSiswaPelengkap'])
+                ->middleware('permission:erapor_pengaturan|erapor_wali_kelas,edit')
+                ->name('siswa.update');
+            Route::post('/siswa-foto-massal', [EraporReferensiController::class, 'uploadMassalFotoSiswa'])
+                ->middleware('permission:erapor_pengaturan,create|edit')
+                ->name('siswa.foto-massal');
+        });
+
+        // Tujuan Pembelajaran (TP)
+        Route::prefix('tp')->name('tp.')->group(function () {
+            Route::get('/', [EraporTpController::class, 'index'])
+                ->middleware('permission:erapor_tp|erapor,view')
+                ->name('index');
+            Route::post('/', [EraporTpController::class, 'store'])
+                ->middleware('permission:erapor_tp|erapor,create|edit')
+                ->name('store');
+            Route::put('/{tp}', [EraporTpController::class, 'update'])
+                ->middleware('permission:erapor_tp|erapor,edit')
+                ->name('update');
+            Route::delete('/{tp}', [EraporTpController::class, 'destroy'])
+                ->middleware('permission:erapor_tp|erapor,delete|edit')
+                ->name('destroy');
+            Route::get('/template', [EraporTpController::class, 'downloadTemplate'])
+                ->middleware('permission:erapor_tp|erapor,view')
+                ->name('template');
+            Route::post('/import', [EraporTpController::class, 'import'])
+                ->middleware('permission:erapor_tp|erapor,create|edit')
+                ->name('import');
+        });
+
+        // Input Nilai Rapor & Deskripsi Otomatis
+        Route::prefix('nilai')->name('nilai.')->group(function () {
+            Route::get('/', [EraporNilaiController::class, 'index'])
+                ->middleware('permission:erapor_nilai|erapor,view')
+                ->name('index');
+            Route::post('/save', [EraporNilaiController::class, 'save'])
+                ->middleware('permission:erapor_nilai|erapor,create|edit')
+                ->name('save');
+            Route::put('/{nilai}/deskripsi', [EraporNilaiController::class, 'updateDeskripsi'])
+                ->middleware('permission:erapor_nilai|erapor,edit')
+                ->name('update-deskripsi');
+            Route::delete('/{nilai}', [EraporNilaiController::class, 'destroy'])
+                ->middleware('permission:erapor_nilai|erapor,delete|edit')
+                ->name('destroy');
+            Route::get('/template', [EraporNilaiController::class, 'downloadTemplate'])
+                ->middleware('permission:erapor_nilai|erapor,view')
+                ->name('template');
+            Route::post('/import', [EraporNilaiController::class, 'import'])
+                ->middleware('permission:erapor_nilai|erapor,create|edit')
+                ->name('import');
+            Route::get('/export-kemendikdasmen', [EraporNilaiController::class, 'exportKemendikdasmen'])
+                ->middleware('permission:erapor_nilai|erapor_cetak|erapor,view')
+                ->name('export-kemendikdasmen');
+        });
+
+        // Penilaian Ekstrakurikuler
+        Route::prefix('ekskul')->name('ekskul.')->group(function () {
+            Route::get('/', [EraporEkskulController::class, 'index'])
+                ->middleware('permission:erapor_ekskul|erapor,view')
+                ->name('index');
+            Route::post('/save', [EraporEkskulController::class, 'save'])
+                ->middleware('permission:erapor_ekskul|erapor,create|edit')
+                ->name('save');
+            Route::delete('/{nilaiEkskul}', [EraporEkskulController::class, 'destroy'])
+                ->middleware('permission:erapor_ekskul|erapor,delete|edit')
+                ->name('destroy');
+            Route::get('/template', [EraporEkskulController::class, 'downloadTemplate'])
+                ->middleware('permission:erapor_ekskul|erapor,view')
+                ->name('template');
+            Route::post('/import', [EraporEkskulController::class, 'import'])
+                ->middleware('permission:erapor_ekskul|erapor,create|edit')
+                ->name('import');
+        });
+
+        // Kelengkapan Data Wali Kelas (Absensi, Catatan, Kenaikan)
+        Route::prefix('wali-kelas')->name('wali-kelas.')->group(function () {
+            Route::get('/', [EraporWaliKelasController::class, 'index'])
+                ->middleware('permission:erapor_wali_kelas|erapor,view')
+                ->name('index');
+            Route::post('/save', [EraporWaliKelasController::class, 'save'])
+                ->middleware('permission:erapor_wali_kelas|erapor,create|edit')
+                ->name('save');
+            Route::post('/sync-absensi', [EraporWaliKelasController::class, 'syncAbsensi'])
+                ->middleware('permission:erapor_wali_kelas|erapor,create|edit')
+                ->name('sync-absensi');
+        });
+
+        // Leger Nilai & Cetak Rapor PPA 2025
+        Route::prefix('cetak')->name('cetak.')->group(function () {
+            Route::get('/', [EraporCetakController::class, 'index'])
+                ->middleware('permission:erapor_cetak|erapor,view')
+                ->name('index');
+            Route::get('/leger-excel', [EraporCetakController::class, 'legerExcel'])
+                ->middleware('permission:erapor_cetak|erapor,view')
+                ->name('leger-excel');
+            Route::get('/leger-semua-semester', [EraporCetakController::class, 'legerSemuaSemesterExcel'])
+                ->middleware('permission:erapor_cetak|erapor,view')
+                ->name('leger-semua-semester');
+            Route::get('/pelengkap', [EraporCetakController::class, 'cetakPelengkap'])
+                ->middleware('permission:erapor_cetak|erapor,view')
+                ->name('pelengkap');
+            Route::get('/rapor', [EraporCetakController::class, 'cetakRapor'])
+                ->middleware('permission:erapor_cetak|erapor,view')
+                ->name('rapor');
+        });
     });
 
     // Menu Pengaturan Sekolah: Absensi Guru

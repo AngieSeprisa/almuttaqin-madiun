@@ -20,8 +20,11 @@ class User extends Authenticatable
     protected $fillable = [
         'rfid_uid',
         'name',
+        'gelar_depan',
+        'gelar_belakang',
         'email',
         'foto',
+        'ttd_path',
         'password',
         'role',
         'jabatan',
@@ -362,6 +365,7 @@ class User extends Authenticatable
             'data_warga'         => ['siswa', 'guru_warga', 'lulus_warga', 'mutasi_warga'],
             'sekolah'            => ['sekolah_jurnal', 'sekolah_rekap_jurnal', 'ekskul', 'jadwal_pelajaran', 'jadwal_saya'],
             'ujian'              => ['ujian_soal', 'ujian_ljk', 'ujian_sesi', 'ujian_berita_acara', 'ujian_koreksi', 'ujian_nilai'],
+            'erapor'             => ['erapor_pengaturan', 'erapor_tp', 'erapor_nilai', 'erapor_ekskul', 'erapor_wali_kelas', 'erapor_cetak'],
             'pondok'             => ['materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi'],
             'perpustakaan'       => ['daftar_buku', 'pinjam_buku'],
             'perizinan'          => ['perizinan_sambang', 'perizinan_sakit', 'perizinan_haid'],
@@ -396,6 +400,13 @@ class User extends Authenticatable
             'ujian_berita_acara'       => 'ujian',
             'ujian_koreksi'            => 'ujian',
             'ujian_nilai'              => 'ujian',
+            'erapor'                   => 'sekolah',
+            'erapor_pengaturan'        => 'erapor',
+            'erapor_tp'                => 'erapor',
+            'erapor_nilai'             => 'erapor',
+            'erapor_ekskul'            => 'erapor',
+            'erapor_wali_kelas'        => 'erapor',
+            'erapor_cetak'             => 'erapor',
             'ekskul'                   => 'sekolah',
             'jurnal_ekskul'            => 'ekskul',
             'jadwal_pelajaran'         => 'sekolah',
@@ -483,6 +494,7 @@ class User extends Authenticatable
         $granularCodes = [
             'sekolah_jurnal', 'sekolah_rekap_jurnal', 'jadwal_saya', 'ujian',
             'ujian_soal', 'ujian_ljk', 'ujian_sesi', 'ujian_berita_acara', 'ujian_koreksi', 'ujian_nilai',
+            'erapor', 'erapor_pengaturan', 'erapor_tp', 'erapor_nilai', 'erapor_ekskul', 'erapor_wali_kelas', 'erapor_cetak',
             'materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi',
             'daftar_buku', 'pinjam_buku',
             'pelanggaran_input', 'pelanggaran_rekap',
@@ -500,10 +512,15 @@ class User extends Authenticatable
         if (in_array($this->role, ['admin_lembaga', 'guru']) && in_array($menuCode, [
             'sekolah', 'sekolah_jurnal', 'sekolah_rekap_jurnal', 'jadwal_pelajaran', 'jadwal_saya', 'ujian',
             'ujian_soal', 'ujian_ljk', 'ujian_sesi', 'ujian_berita_acara', 'ujian_koreksi', 'ujian_nilai',
+            'erapor', 'erapor_tp', 'erapor_nilai', 'erapor_ekskul', 'erapor_wali_kelas', 'erapor_cetak',
             'ekskul', 'jurnal_ekskul', 'plotting_ekskul', 'rekap_ekskul', 'rekap_sekolah',
             'pelanggaran', 'pelanggaran_input', 'pelanggaran_rekap',
             'analisis', 'analisis_ketertiban'
         ], true)) {
+            return true;
+        }
+
+        if ($this->role === 'admin_lembaga' && $menuCode === 'erapor_pengaturan') {
             return true;
         }
 
@@ -564,6 +581,34 @@ class User extends Authenticatable
             return asset('storage/' . $this->foto);
         }
         return null;
+    }
+
+    /**
+     * URL publik gambar tanda tangan guru / wali kelas.
+     */
+    public function getTtdUrlAttribute(): ?string
+    {
+        if ($this->ttd_path && \Illuminate\Support\Facades\Storage::disk('public')->exists($this->ttd_path)) {
+            return asset('storage/' . $this->ttd_path);
+        }
+        return null;
+    }
+
+    /**
+     * Nama lengkap guru disertai gelar depan & belakang untuk cetak rapor.
+     */
+    public function getNamaBergelarAttribute(): string
+    {
+        $depan = trim((string) ($this->gelar_depan ?? ''));
+        $nama = trim((string) ($this->name ?? ''));
+        $belakang = trim((string) ($this->gelar_belakang ?? ''));
+
+        $full = $depan !== '' ? ($depan . ' ' . $nama) : $nama;
+        if ($belakang !== '') {
+            $full .= (str_starts_with($belakang, ',') ? '' : ', ') . $belakang;
+        }
+
+        return trim($full);
     }
 
     /**

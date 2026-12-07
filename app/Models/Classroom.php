@@ -14,6 +14,10 @@ class Classroom extends Model
         'jenjang',
         'nama_kelas',
         'tingkat',
+        'wali_kelas_id',
+        'fase',
+        'kurikulum',
+        'jenis_rombel',
         'urutan',
         'is_active',
     ];
@@ -30,6 +34,38 @@ class Classroom extends Model
     public function lembaga()
     {
         return $this->belongsTo(Lembaga::class, 'lembaga_id');
+    }
+
+    /**
+     * Relasi ke Wali Kelas (User guru).
+     */
+    public function waliKelas()
+    {
+        return $this->belongsTo(User::class, 'wali_kelas_id');
+    }
+
+    /**
+     * Fase Kurikulum Merdeka otomatis berdasarkan tingkat kelas.
+     */
+    public function getResolvedFaseAttribute(): string
+    {
+        if (!empty(trim((string) $this->fase))) {
+            return strtoupper(trim((string) $this->fase));
+        }
+
+        return self::defaultFaseForTingkat((int) $this->tingkat);
+    }
+
+    public static function defaultFaseForTingkat(int $tingkat): string
+    {
+        return match (true) {
+            $tingkat <= 2 => 'A',
+            $tingkat <= 4 => 'B',
+            $tingkat <= 6 => 'C',
+            $tingkat <= 9 => 'D',
+            $tingkat === 10 => 'E',
+            default => 'F',
+        };
     }
 
     /**

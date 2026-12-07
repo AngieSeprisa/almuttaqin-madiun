@@ -14,6 +14,18 @@ class Siswa extends Model
         'kelas',
         'kamar',
         'jenis_kelamin',
+        'foto_siswa',
+        'agama',
+        'status_dalam_keluarga',
+        'telepon_siswa',
+        'diterima_di_kelas',
+        'tanggal_diterima',
+        'wali_nama',
+        'wali_pekerjaan',
+        'wali_alamat',
+        'wali_hp',
+        'nomor_ijazah_nasional',
+        'nomor_transkrip',
         'kelas_pengajian_id',
         'status',
         'kategori_lulus',
@@ -26,8 +38,9 @@ class Siswa extends Model
     ];
 
     protected $casts = [
-        'tanggal_lulus'  => 'date',
-        'tanggal_mutasi' => 'date',
+        'tanggal_lulus'    => 'date',
+        'tanggal_mutasi'   => 'date',
+        'tanggal_diterima' => 'date',
     ];
 
     /**
@@ -66,6 +79,39 @@ class Siswa extends Model
     public function getNisnAttribute(): ?string
     {
         return $this->attributes['nisn'] ?? $this->pendaftaran?->nisn ?? null;
+    }
+
+    /**
+     * Accessor NIS / No. Induk siswa (dari formulir pendaftaran).
+     */
+    public function getNoIndukTampilAttribute(): ?string
+    {
+        return $this->pendaftaran?->no_induk ?? null;
+    }
+
+    /**
+     * URL pas foto siswa untuk pelengkap rapor, buku induk & transkrip.
+     */
+    public function getFotoSiswaUrlAttribute(): ?string
+    {
+        if (!empty($this->foto_siswa) && \Illuminate\Support\Facades\Storage::disk('public')->exists($this->foto_siswa)) {
+            return asset('storage/' . $this->foto_siswa);
+        }
+
+        return null;
+    }
+
+    /**
+     * Agama siswa untuk cetak rapor (default Islam).
+     */
+    public function getAgamaTampilAttribute(): string
+    {
+        $agama = trim((string) ($this->agama ?? ''));
+        if ($agama !== '') {
+            return $agama;
+        }
+
+        return $this->pendaftaran?->ayah_agama ?: 'Islam';
     }
 
     /**

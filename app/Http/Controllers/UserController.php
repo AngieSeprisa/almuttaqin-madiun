@@ -43,6 +43,14 @@ class UserController extends Controller
                 'ujian_koreksi'      => 'Koreksi Ujian',
                 'ujian_nilai'        => 'Nilai Ujian',
             ],
+            'e-Rapor' => [
+                'erapor_pengaturan' => 'Pengaturan & Referensi e-Rapor',
+                'erapor_tp'         => 'Tujuan Pembelajaran (TP)',
+                'erapor_nilai'      => 'Input Nilai & Deskripsi Rapor',
+                'erapor_ekskul'     => 'Nilai Ekstrakurikuler',
+                'erapor_wali_kelas' => 'Kelengkapan Wali Kelas',
+                'erapor_cetak'      => 'Leger & Cetak Rapor',
+            ],
             'Pondok' => [
                 'materi_pondok'    => 'Daftar Materi',
                 'target_pengajian' => 'Target Pengajian',

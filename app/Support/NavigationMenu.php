@@ -312,6 +312,96 @@ class NavigationMenu
             ];
         }
 
+        $eraporItems = [];
+        $hasAnyErapor = $can('erapor')
+            || $can('erapor_pengaturan')
+            || $can('erapor_tp')
+            || $can('erapor_nilai')
+            || $can('erapor_ekskul')
+            || $can('erapor_wali_kelas')
+            || $can('erapor_cetak');
+
+        if ($hasAnyErapor) {
+            $eraporItems[] = [
+                'label' => 'Beranda e-Rapor',
+                'short_label' => 'Beranda Rapor',
+                'url' => route('erapor.index'),
+                'icon' => 'item_erapor_home',
+                'tone' => 'blue',
+                'is_active' => request()->routeIs('erapor.index'),
+            ];
+        }
+        if ($can('erapor_pengaturan')) {
+            $eraporItems[] = [
+                'label' => 'Pengaturan & Referensi',
+                'short_label' => 'Referensi Rapor',
+                'url' => route('erapor.referensi.index'),
+                'icon' => 'item_erapor_setting',
+                'tone' => 'amber',
+                'is_active' => request()->routeIs('erapor.referensi.*'),
+            ];
+        }
+        if ($can('erapor_tp')) {
+            $eraporItems[] = [
+                'label' => 'Tujuan Pembelajaran',
+                'short_label' => 'Tujuan (TP)',
+                'url' => route('erapor.tp.index'),
+                'icon' => 'item_erapor_tp',
+                'tone' => 'teal',
+                'is_active' => request()->routeIs('erapor.tp.*'),
+            ];
+        }
+        if ($can('erapor_nilai')) {
+            $eraporItems[] = [
+                'label' => 'Input Nilai & Deskripsi',
+                'short_label' => 'Nilai Rapor',
+                'url' => route('erapor.nilai.index'),
+                'icon' => 'item_erapor_nilai',
+                'tone' => 'indigo',
+                'is_active' => request()->routeIs('erapor.nilai.*'),
+            ];
+        }
+        if ($can('erapor_ekskul')) {
+            $eraporItems[] = [
+                'label' => 'Nilai Ekstrakurikuler',
+                'short_label' => 'Nilai Ekskul',
+                'url' => route('erapor.ekskul.index'),
+                'icon' => 'item_ekskul',
+                'tone' => 'orange',
+                'is_active' => request()->routeIs('erapor.ekskul.*'),
+            ];
+        }
+        if ($can('erapor_wali_kelas')) {
+            $eraporItems[] = [
+                'label' => 'Kelengkapan Wali Kelas',
+                'short_label' => 'Wali Kelas',
+                'url' => route('erapor.wali-kelas.index'),
+                'icon' => 'item_erapor_wali',
+                'tone' => 'emerald',
+                'is_active' => request()->routeIs('erapor.wali-kelas.*'),
+            ];
+        }
+        if ($can('erapor_cetak')) {
+            $eraporItems[] = [
+                'label' => 'Leger & Cetak Rapor',
+                'short_label' => 'Cetak Rapor',
+                'url' => route('erapor.cetak.index'),
+                'icon' => 'item_erapor_cetak',
+                'tone' => 'violet',
+                'is_active' => request()->routeIs('erapor.cetak.*'),
+            ];
+        }
+        if (!empty($eraporItems)) {
+            $sekolahGroups[] = [
+                'id' => 'navGroupErapor',
+                'toggle_id' => 'toggleErapor',
+                'label' => 'e-Rapor',
+                'icon' => 'erapor',
+                'is_active' => request()->routeIs('erapor.*'),
+                'items' => $eraporItems,
+            ];
+        }
+
         $perpusItems = [];
         if ($can('daftar_buku')) {
             $perpusItems[] = [
@@ -813,7 +903,7 @@ class NavigationMenu
                 'key' => 'sekolah',
                 'label' => 'Akademik Sekolah',
                 'short_label' => 'Sekolah',
-                'subtitle' => 'Jurnal, jadwal, ujian & perpus',
+                'subtitle' => 'Jurnal, jadwal, ujian, e-Rapor & perpus',
                 'accent' => '#059669',
                 'accent_soft' => 'rgba(5, 150, 105, 0.12)',
                 'icon' => 'cat_sekolah',
@@ -1315,6 +1405,18 @@ class NavigationMenu
             'sekolah', 'cat_sekolah', 'item_lulus' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>',
 
             'ujian', 'item_soal' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>',
+
+            'erapor', 'item_erapor_home' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path><path d="M9 8h6"></path><path d="M9 12h6"></path><path d="M9 16h3"></path></svg>',
+
+            'item_erapor_setting' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>',
+
+            'item_erapor_tp' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M9 12l2 2 4-4"></path></svg>',
+
+            'item_erapor_nilai' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>',
+
+            'item_erapor_wali' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1"></rect><line x1="8" y1="12" x2="16" y2="12"></line><line x1="8" y1="16" x2="13" y2="16"></line></svg>',
+
+            'item_erapor_cetak' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>',
 
             'perpustakaan', 'item_buku' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>',
 

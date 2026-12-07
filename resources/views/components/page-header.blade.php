@@ -45,6 +45,18 @@
                 $bcParent = 'Sekolah';
                 $bcParentRoute = route('sekolah.rekap-jurnal');
                 $bcChild = 'Rekap Jurnal';
+            } elseif (request()->routeIs('erapor.*')) {
+                $bcParent = 'e-Rapor';
+                $bcParentRoute = route('erapor.index');
+                $bcChild = match (true) {
+                    request()->routeIs('erapor.referensi.*')  => 'Pengaturan & Referensi',
+                    request()->routeIs('erapor.tp.*')         => 'Tujuan Pembelajaran',
+                    request()->routeIs('erapor.nilai.*')      => 'Input Nilai & Deskripsi',
+                    request()->routeIs('erapor.ekskul.*')     => 'Nilai Ekstrakurikuler',
+                    request()->routeIs('erapor.wali-kelas.*') => 'Kelengkapan Wali Kelas',
+                    request()->routeIs('erapor.cetak.*')      => 'Leger & Cetak Rapor',
+                    default                                   => 'Beranda',
+                };
             } elseif (request()->routeIs('pondok.materi.*')) {
                 $bcParent = 'Pondok';
                 $bcParentRoute = route('pondok.materi.index');

@@ -20,6 +20,21 @@ class Lembaga extends Model
         'logo',
         'telepon',
         'email',
+        'npsn',
+        'nss',
+        'kelurahan',
+        'kecamatan',
+        'kab_kota',
+        'provinsi',
+        'kode_pos',
+        'website',
+        'kepala_sekolah_nama',
+        'kepala_sekolah_nip',
+        'kepala_sekolah_status',
+        'label_nip',
+        'logo_pemda',
+        'ttd_kepala_sekolah',
+        'gambar_kop',
         'icon',
         'is_active',
         'urutan',
@@ -60,6 +75,42 @@ class Lembaga extends Model
         }
 
         return asset('images/logo.png');
+    }
+
+    /**
+     * URL Logo Pemda (opsional untuk sampul rapor).
+     */
+    public function getLogoPemdaUrlAttribute(): ?string
+    {
+        if (!empty($this->logo_pemda) && Storage::disk('public')->exists($this->logo_pemda)) {
+            return asset('storage/' . $this->logo_pemda);
+        }
+
+        return null;
+    }
+
+    /**
+     * URL gambar TTD + Stempel Kepala Sekolah (PNG transparan).
+     */
+    public function getTtdKepalaSekolahUrlAttribute(): ?string
+    {
+        if (!empty($this->ttd_kepala_sekolah) && Storage::disk('public')->exists($this->ttd_kepala_sekolah)) {
+            return asset('storage/' . $this->ttd_kepala_sekolah);
+        }
+
+        return null;
+    }
+
+    /**
+     * URL gambar Kop Sekolah (untuk Transkrip / dokumen resmi).
+     */
+    public function getGambarKopUrlAttribute(): ?string
+    {
+        if (!empty($this->gambar_kop) && Storage::disk('public')->exists($this->gambar_kop)) {
+            return asset('storage/' . $this->gambar_kop);
+        }
+
+        return null;
     }
 
     /**
