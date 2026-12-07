@@ -118,7 +118,7 @@
             </div>
             @endif
 
-            <nav class="sidebar-nav" aria-label="Menu Utama Sidebar">
+            <nav class="sidebar-nav" id="sidebarNav" aria-label="Menu Utama Sidebar">
                 @foreach($navCategories as $catIndex => $category)
                     <div class="sidebar-section-label {{ $catIndex > 0 ? 'sidebar-section-divider' : '' }}" data-category-key="{{ $category['key'] }}">
                         {{ $category['label'] }}
@@ -165,6 +165,21 @@
                     @endforeach
                 @endforeach
             </nav>
+            <script>
+                (function () {
+                    try {
+                        var nav = document.getElementById('sidebarNav');
+                        if (!nav) return;
+                        var saved = sessionStorage.getItem('sidebar_nav_scroll_top');
+                        if (saved !== null) {
+                            var topVal = parseInt(saved, 10);
+                            if (!isNaN(topVal) && topVal >= 0) {
+                                nav.scrollTop = topVal;
+                            }
+                        }
+                    } catch (e) {}
+                })();
+            </script>
         </aside>
 
         <!-- Main Content Area -->

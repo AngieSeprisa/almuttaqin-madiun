@@ -190,12 +190,113 @@ document.addEventListener('DOMContentLoaded', function () {
         if (group.classList.contains('open')) {
           setTimeout(() => {
             group.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            setTimeout(() => {
+              const nav = document.getElementById('sidebarNav') || document.querySelector('.sidebar-nav');
+              if (nav) {
+                try { sessionStorage.setItem('sidebar_nav_scroll_top', String(Math.round(nav.scrollTop))); } catch (err) {}
+              }
+            }, 220);
           }, 80);
         }
       });
     }
   });
 
+  // Kunci posisi scroll sidebar saat berpindah antar menu (tidak kembali ke atas)
+  const sidebarNavEl = document.getElementById('sidebarNav') || document.querySelector('.sidebar-nav');
+  if (sidebarNavEl) {
+    const SCROLL_KEY = 'sidebar_nav_scroll_top';
+    const OFFSET_KEY = 'sidebar_nav_clicked_offset';
+
+    const saveSidebarScroll = function (clickedEl) {
+      try {
+        sessionStorage.setItem(SCROLL_KEY, String(Math.round(sidebarNavEl.scrollTop)));
+        if (clickedEl && typeof clickedEl.getBoundingClientRect === 'function') {
+          const navRect = sidebarNavEl.getBoundingClientRect();
+          const itemRect = clickedEl.getBoundingClientRect();
+          sessionStorage.setItem(OFFSET_KEY, String(Math.round(itemRect.top - navRect.top)));
+        } else {
+          sessionStorage.removeItem(OFFSET_KEY);
+        }
+      } catch (err) {}
+    };
+
+    const restoreSidebarScroll = function (isFinalPass) {
+      try {
+        const savedRaw = sessionStorage.getItem(SCROLL_KEY);
+        const savedOffsetRaw = sessionStorage.getItem(OFFSET_KEY);
+        const activeLink = sidebarNavEl.querySelector('.subnav-item.active, .nav-item.active:not(.nav-item-has-sub)');
+
+        if (savedRaw !== null) {
+          const savedTop = parseInt(savedRaw, 10);
+          if (!isNaN(savedTop) && savedTop >= 0) {
+            sidebarNavEl.scrollTop = savedTop;
+          }
+
+          // Jika grup menu di atasnya otomatis tertutup setelah pindah menu sehingga menu aktif terpotong di luar area pandang,
+          // sesuaikan seminimal mungkin agar menu aktif tetap di posisi visual semula
+          if (activeLink && sidebarNavEl.clientHeight > 0) {
+            const navRect = sidebarNavEl.getBoundingClientRect();
+            const itemRect = activeLink.getBoundingClientRect();
+            const relTop = itemRect.top - navRect.top;
+            const relBottom = itemRect.bottom - navRect.top;
+            const isOutOfView = relTop < 0 || relBottom > sidebarNavEl.clientHeight;
+
+            if (isOutOfView) {
+              const prevOffset = savedOffsetRaw !== null ? parseInt(savedOffsetRaw, 10) : NaN;
+              if (!isNaN(prevOffset) && prevOffset >= 0 && prevOffset <= sidebarNavEl.clientHeight - 24) {
+                sidebarNavEl.scrollTop = Math.max(0, sidebarNavEl.scrollTop + (relTop - prevOffset));
+              } else {
+                activeLink.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+              }
+              sessionStorage.setItem(SCROLL_KEY, String(Math.round(sidebarNavEl.scrollTop)));
+            }
+          }
+          if (isFinalPass) {
+            sessionStorage.removeItem(OFFSET_KEY);
+          }
+        } else if (activeLink && sidebarNavEl.clientHeight > 0) {
+          // Kunjungan tab baru langsung ke menu bagian bawah: pastikan menu aktif terlihat
+          const navRect = sidebarNavEl.getBoundingClientRect();
+          const itemRect = activeLink.getBoundingClientRect();
+          if (itemRect.top < navRect.top || itemRect.bottom > navRect.bottom) {
+            activeLink.scrollIntoView({ behavior: 'auto', block: 'center' });
+            sessionStorage.setItem(SCROLL_KEY, String(Math.round(sidebarNavEl.scrollTop)));
+          }
+        }
+      } catch (err) {}
+    };
+
+    restoreSidebarScroll(false);
+    requestAnimationFrame(function () {
+      restoreSidebarScroll(true);
+    });
+
+    let scrollSaveTicking = false;
+    sidebarNavEl.addEventListener('scroll', function () {
+      if (scrollSaveTicking) return;
+      scrollSaveTicking = true;
+      requestAnimationFrame(function () {
+        scrollSaveTicking = false;
+        try {
+          sessionStorage.setItem(SCROLL_KEY, String(Math.round(sidebarNavEl.scrollTop)));
+        } catch (err) {}
+      });
+    }, { passive: true });
+
+    window.addEventListener('pagehide', function () {
+      try {
+        sessionStorage.setItem(SCROLL_KEY, String(Math.round(sidebarNavEl.scrollTop)));
+      } catch (err) {}
+    });
+
+    // Simpan posisi scroll tepat saat link menu diklik
+    sidebarNavEl.querySelectorAll('a.nav-item, a.subnav-item').forEach(function (link) {
+      link.addEventListener('click', function () {
+        saveSidebarScroll(link);
+      });
+    });
+  }
 
   // Close sidebar on mobile when navigating (both nav-item and subnav-item)
   document.querySelectorAll('.sidebar-nav .nav-item:not(.nav-item-has-sub), .sidebar-nav .subnav-item').forEach(item => {
