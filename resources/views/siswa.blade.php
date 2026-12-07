@@ -1518,7 +1518,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         <span style="display:block; font-size:11px; opacity:0.85;">Nomor pendaftaran tetap tersimpan terpisah dan tidak akan terhapus.</span>
                     </div>
                     <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">NIS (Nomor Induk Siswa — Custom):</label>
-                    <input id="swal_nis_input" class="swal2-input" style="margin:0; width:100%; box-sizing:border-box; font-family:monospace; font-size:14px; font-weight:600;" maxlength="50" placeholder="Contoh: 2026001 / SMP-001" value="${escapeHtmlSiswa(currentNis)}">
+                    <input id="swal_nis_input" name="nis_siswa_custom" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" class="swal2-input" style="margin:0; width:100%; box-sizing:border-box; font-family:monospace; font-size:16px; font-weight:600;" maxlength="50" placeholder="Contoh: 2026001 / SMP-001" value="${escapeHtmlSiswa(currentNis)}">
                     <div style="font-size:11.5px; color:#64748b; margin-top:6px;">Kosongkan jika ingin menghapus NIS siswa ini.</div>
                 </div>
             `,
@@ -1648,7 +1648,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <p style="margin-bottom:10px;">Santri: <strong>${nama}</strong></p>
                     <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">UID Kartu RFID:</label>
                     <div style="display:flex; gap:8px;">
-                        <input id="swal_rfid_uid" class="swal2-input" style="margin:0; flex:1; text-transform:uppercase; font-family:monospace; font-size:14px; font-weight:600;" placeholder="Contoh: C1F8EFA7" value="${currentUid}">
+                        <input id="swal_rfid_uid" name="rfid_uid_kartu" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" data-lpignore="true" data-form-type="other" class="swal2-input" style="margin:0; flex:1; min-width:0; text-transform:uppercase; font-family:monospace; font-size:16px; font-weight:600;" placeholder="Contoh: C1F8EFA7" value="${currentUid}">
                         <button type="button" id="btn_detect_rfid" class="btn btn-secondary" style="font-size:12px; padding:0 12px; white-space:nowrap; border-radius:8px;" title="Ambil tap kartu terakhir di alat">
                             📡 Cek Tap Terakhir
                         </button>

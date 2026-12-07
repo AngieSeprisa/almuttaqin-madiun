@@ -67,6 +67,27 @@ class SiswaNisCustomTest extends TestCase
             ->assertSee('data-flash-success="Data tersimpan secara live"', false);
     }
 
+    public function test_input_mobile_ios_tidak_auto_zoom_karena_font_size_minimal_16px(): void
+    {
+        $css = file_get_contents(public_path('css/style.css'));
+
+        // Aturan khusus iOS Safari memaksa font-size input >= 16px agar layar tidak auto-zoom saat mengetik
+        $this->assertStringContainsString('@supports (-webkit-touch-callout: none)', $css);
+        $this->assertMatchesRegularExpression('/\.swal2-input[\s\S]{0,400}font-size:\s*16px\s*!important/', $css);
+
+        // Viewport tetap mengizinkan pinch-zoom manual (aksesibilitas): tidak boleh ada maximum-scale / user-scalable=no
+        $this->actingAs($this->admin)->get(route('siswa'))
+            ->assertOk()
+            ->assertDontSee('maximum-scale', false)
+            ->assertDontSee('user-scalable=no', false);
+
+        // Input NIS pada popup memakai font-size 16px dan menonaktifkan saran Kata Sandi / autofill iOS
+        $blade = file_get_contents(resource_path('views/siswa.blade.php'));
+        $this->assertStringContainsString('id="swal_nis_input"', $blade);
+        $this->assertStringContainsString('font-size:16px', $blade);
+        $this->assertStringContainsString('autocomplete="off"', $blade);
+    }
+
     public function test_update_nis_custom_dari_halaman_siswa_tidak_menghapus_no_pendaftaran(): void
     {
         $pendaftaran = Pendaftaran::create([
