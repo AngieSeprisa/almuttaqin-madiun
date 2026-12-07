@@ -60,8 +60,10 @@
 </head>
 @php
     $resolvedBodyClass = trim(($showMobileBottomNav ? '' : 'is-mobile-inner-page ') . trim((string) $__env->yieldContent('body_class')));
+    $flashSuccessAttr = is_string(session('success')) ? session('success') : '';
+    $flashErrorAttr = is_string(session('error')) ? session('error') : '';
 @endphp
-<body{!! $resolvedBodyClass !== '' ? ' class="' . e($resolvedBodyClass) . '"' : '' !!}>
+<body{!! $resolvedBodyClass !== '' ? ' class="' . e($resolvedBodyClass) . '"' : '' !!}{!! $flashSuccessAttr !== '' ? ' data-flash-success="' . e($flashSuccessAttr) . '"' : '' !!}{!! $flashErrorAttr !== '' ? ' data-flash-error="' . e($flashErrorAttr) . '"' : '' !!}>
     <div class="sidebar-overlay"></div>
 
     <div class="app-layout">

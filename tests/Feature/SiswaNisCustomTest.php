@@ -53,6 +53,18 @@ class SiswaNisCustomTest extends TestCase
         $this->assertNull($siswa->fresh()->nis);
         $this->assertSame('PSB-2026-0273', $siswa->fresh()->no_pendaftaran);
         $this->assertSame('PSB-2026-0273', $siswa->fresh()->no_induk_tampil);
+
+        // Pastikan pembaruan NIS & RFID memakai update DOM langsung tanpa location.reload()
+        $response->assertDontSee('location.reload()', false);
+        $response->assertSee('refreshFiTableRow', false);
+        $response->assertSee('showAppToast', false);
+
+        // Pastikan flash session diteruskan lewat data-flash-success di <body> untuk mesin live update universal
+        $this->actingAs($this->admin)
+            ->withSession(['success' => 'Data tersimpan secara live'])
+            ->get(route('siswa'))
+            ->assertOk()
+            ->assertSee('data-flash-success="Data tersimpan secara live"', false);
     }
 
     public function test_update_nis_custom_dari_halaman_siswa_tidak_menghapus_no_pendaftaran(): void

@@ -1559,36 +1559,62 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }).then((result) => {
             if (result.isConfirmed && result.value) {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'NIS Tersimpan!',
-                    text: result.value.message || 'NIS berhasil diperbarui.',
-                    timer: 1400,
-                    showConfirmButton: false
-                }).then(() => {
-                    if (typeof window.saveCurrentScrollPosition === 'function') {
-                        window.saveCurrentScrollPosition();
+                var newNis = result.value.nis ? String(result.value.nis) : '';
+                var rowEl = document.querySelector('tr[data-id="' + siswaId + '"]');
+                if (rowEl) {
+                    var inlineBtn = rowEl.querySelector('.btn-nis-inline');
+                    if (inlineBtn) {
+                        inlineBtn.setAttribute('data-nis', newNis);
+                        if (newNis !== '') {
+                            inlineBtn.innerHTML = '<span style="font-family:monospace; font-weight:700; color:var(--text-primary); background:rgba(37, 99, 235, 0.08); border:1px solid rgba(37, 99, 235, 0.22); padding:2px 8px; border-radius:6px; font-size:12px;">' + escapeHtmlSiswa(newNis) + '</span>';
+                        } else {
+                            inlineBtn.innerHTML = '<span style="color:#2563eb; font-size:11.5px; font-weight:600; border:1px dashed rgba(37, 99, 235, 0.4); padding:2px 8px; border-radius:6px;">+ Isi NIS</span>';
+                        }
                     }
-                    location.reload();
-                });
+                    var aksiNisBtn = rowEl.querySelector('.btn-nis-edit');
+                    if (aksiNisBtn) {
+                        aksiNisBtn.setAttribute('data-nis', newNis);
+                    }
+                }
+
+                var mobCard = document.querySelector('.mobile-siswa-card[data-id="' + siswaId + '"]');
+                if (mobCard) {
+                    mobCard.setAttribute('data-nis', newNis);
+                    var mobNisSub = mobCard.querySelector('[data-col-idx="11"]');
+                    if (mobNisSub) {
+                        mobNisSub.innerHTML = '• <span class="sub-label">NIS:</span> ' + escapeHtmlSiswa(newNis || '-');
+                    }
+                }
+
+                if (rowEl && typeof window.refreshFiTableRow === 'function') {
+                    window.refreshFiTableRow(rowEl);
+                }
+
+                if (typeof window.showAppToast === 'function') {
+                    window.showAppToast('success', 'NIS Tersimpan!', result.value.message || 'NIS berhasil diperbarui.');
+                }
             }
         });
     }
     window.triggerNisEdit = triggerNisEdit;
 
-    document.querySelectorAll('.btn-nis-edit, .btn-nis-inline').forEach(function(btn) {
-        if (btn.id === 'sheetActionNis') return;
-        btn.addEventListener('click', function(e) {
+    if (!window._siswaNisClickBound) {
+        window._siswaNisClickBound = true;
+        document.addEventListener('click', function(e) {
+            var btn = e.target.closest('.btn-nis-edit, .btn-nis-inline');
+            if (!btn || btn.id === 'sheetActionNis') return;
             e.preventDefault();
             e.stopPropagation();
-            triggerNisEdit(
-                this.getAttribute('data-id'),
-                this.getAttribute('data-nama'),
-                this.getAttribute('data-nis') || '',
-                this.getAttribute('data-no-pendaftaran') || '-'
-            );
+            if (typeof window.triggerNisEdit === 'function') {
+                window.triggerNisEdit(
+                    btn.getAttribute('data-id'),
+                    btn.getAttribute('data-nama'),
+                    btn.getAttribute('data-nis') || '',
+                    btn.getAttribute('data-no-pendaftaran') || '-'
+                );
+            }
         });
-    });
+    }
 
     // Handler Pairing Kartu RFID Santri (Reusable)
     function triggerRfidPairing(siswaId, nama, currentUid) {
@@ -1682,32 +1708,63 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }).then((result) => {
             if (result.isConfirmed && result.value) {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Berhasil Dipasangkan!',
-                    text: result.value.message || 'Kartu RFID berhasil disimpan.',
-                    timer: 1600,
-                    showConfirmButton: false
-                }).then(() => {
-                    if (typeof window.saveCurrentScrollPosition === 'function') {
-                        window.saveCurrentScrollPosition();
+                var newUid = result.value.rfid_uid ? String(result.value.rfid_uid) : '';
+                var rowEl = document.querySelector('tr[data-id="' + siswaId + '"]');
+                if (rowEl) {
+                    var rfidCell = rowEl.querySelector('.cell-rfid');
+                    if (rfidCell) {
+                        if (newUid !== '') {
+                            rfidCell.innerHTML =
+                                '<span class="badge-rfid-active" style="background: rgba(16, 185, 129, 0.12); color: #059669; border: 1px solid rgba(16, 185, 129, 0.3); font-family: monospace; font-weight: 600; padding: 2px 7px; border-radius: 6px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px;">' +
+                                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px;"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg> ' +
+                                    escapeHtmlSiswa(newUid) +
+                                '</span>';
+                        } else {
+                            rfidCell.innerHTML = '<span style="color: var(--text-muted); font-size: 11px; font-style: italic;">Belum dipairing</span>';
+                        }
                     }
-                    location.reload();
-                });
+                    var aksiRfidBtn = rowEl.querySelector('.btn-rfid-pair');
+                    if (aksiRfidBtn) {
+                        aksiRfidBtn.setAttribute('data-uid', newUid);
+                    }
+                }
+
+                var mobCard = document.querySelector('.mobile-siswa-card[data-id="' + siswaId + '"]');
+                if (mobCard) {
+                    mobCard.setAttribute('data-rfid', newUid);
+                    var mobRfidSub = mobCard.querySelector('[data-col-idx="5"]');
+                    if (mobRfidSub) {
+                        mobRfidSub.innerHTML = '• <span class="sub-label">RFID:</span> ' + escapeHtmlSiswa(newUid || '-');
+                    }
+                }
+
+                if (rowEl && typeof window.refreshFiTableRow === 'function') {
+                    window.refreshFiTableRow(rowEl);
+                }
+
+                if (typeof window.showAppToast === 'function') {
+                    window.showAppToast('success', 'Berhasil Dipasangkan!', result.value.message || 'Kartu RFID berhasil disimpan.');
+                }
             }
         });
     }
     window.triggerRfidPairing = triggerRfidPairing;
 
-    document.querySelectorAll('.btn-rfid-pair').forEach(function(btn) {
-        btn.addEventListener('click', function(e) {
+    if (!window._siswaRfidClickBound) {
+        window._siswaRfidClickBound = true;
+        document.addEventListener('click', function(e) {
+            var btn = e.target.closest('.btn-rfid-pair');
+            if (!btn || btn.id === 'sheetActionRfid') return;
             e.preventDefault();
-            var siswaId = this.getAttribute('data-id');
-            var nama = this.getAttribute('data-nama');
-            var currentUid = this.getAttribute('data-uid') || '';
-            triggerRfidPairing(siswaId, nama, currentUid);
+            if (typeof window.triggerRfidPairing === 'function') {
+                window.triggerRfidPairing(
+                    btn.getAttribute('data-id'),
+                    btn.getAttribute('data-nama'),
+                    btn.getAttribute('data-uid') || ''
+                );
+            }
         });
-    });
+    }
 
     // ========================================================
     // LOGIKA ACTION BOTTOM SHEET (MOBILE)
@@ -1816,24 +1873,35 @@ document.addEventListener('DOMContentLoaded', function () {
         }, 280);
     }
 
+    window._openSiswaActionSheet = openActionSheet;
+    window._closeSiswaActionSheet = closeActionSheet;
+
     // Klik pada kartu santri mobile untuk membuka bottom sheet
-    document.addEventListener('click', function (e) {
-        var card = e.target.closest('.mobile-siswa-card');
-        if (!card) return;
-        // Jangan buka bottom sheet jika klik checkbox, link, atau form
-        if (e.target.closest('.fi-ta-checkbox, input[type="checkbox"], a, button, form')) return;
-        e.preventDefault();
-        openActionSheet(card);
-    });
+    if (!window._siswaMobileCardClickBound) {
+        window._siswaMobileCardClickBound = true;
+        document.addEventListener('click', function (e) {
+            var card = e.target.closest('.mobile-siswa-card');
+            if (!card) return;
+            // Jangan buka bottom sheet jika klik checkbox, link, atau form
+            if (e.target.closest('.fi-ta-checkbox, input[type="checkbox"], a, button, form')) return;
+            e.preventDefault();
+            if (typeof window._openSiswaActionSheet === 'function') {
+                window._openSiswaActionSheet(card);
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            var curSheet = document.getElementById('mobileActionSheet');
+            if (e.key === 'Escape' && curSheet && curSheet.classList.contains('is-open')) {
+                if (typeof window._closeSiswaActionSheet === 'function') {
+                    window._closeSiswaActionSheet();
+                }
+            }
+        });
+    }
 
     if (closeBtn) closeBtn.addEventListener('click', closeActionSheet);
     if (backdrop) backdrop.addEventListener('click', closeActionSheet);
-
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && sheet && sheet.classList.contains('is-open')) {
-            closeActionSheet();
-        }
-    });
 
     // Action NIS dari Bottom Sheet
     var sheetNisBtn = document.getElementById('sheetActionNis');
@@ -1887,7 +1955,7 @@ document.addEventListener('DOMContentLoaded', function () {
             setTimeout(function() {
                 if (typeof Swal === 'undefined') {
                     if (confirm('Konfirmasi Hapus Siswa?\nApakah Anda yakin ingin menghapus data santri ' + delNama + '? Tindakan ini tidak dapat dibatalkan.')) {
-                        delForm.submit();
+                        if (typeof delForm.requestSubmit === 'function') { delForm.requestSubmit(); } else { delForm.submit(); }
                     }
                     return;
                 }
@@ -1903,7 +1971,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     cancelButtonColor: '#64748b'
                 }).then(function (result) {
                     if (result.isConfirmed) {
-                        delForm.submit();
+                        if (typeof delForm.requestSubmit === 'function') { delForm.requestSubmit(); } else { delForm.submit(); }
                     }
                 });
             }, 250);

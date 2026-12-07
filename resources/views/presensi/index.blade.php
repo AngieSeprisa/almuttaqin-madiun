@@ -659,7 +659,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
 
                 stopScanner();
-                setTimeout(function() { window.location.reload(); }, 2000);
+                setTimeout(function() {
+                    if (typeof window.liveRefreshCurrentPage === 'function') {
+                        window.liveRefreshCurrentPage();
+                    } else {
+                        window.location.reload();
+                    }
+                }, 1200);
             } else {
                 Swal.fire({
                     icon: 'error',

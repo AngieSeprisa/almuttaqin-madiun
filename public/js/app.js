@@ -379,7 +379,7 @@ document.addEventListener('DOMContentLoaded', function () {
       restoreSavedPageScroll(true);
     }, { once: true });
 
-    // Bubble-phase: hanya simpan jika form benar-benar melakukan submit halaman (tidak dicegah AJAX)
+    // Bubble-phase: simpan posisi scroll untuk form yang tetap melakukan navigasi penuh
     document.addEventListener('submit', function (e) {
       if (e.defaultPrevented) return;
       const form = e.target;
@@ -388,6 +388,461 @@ document.addEventListener('DOMContentLoaded', function () {
       const method = (form.getAttribute('method') || 'GET').toUpperCase();
       if (method === 'GET') return;
       saveCurrentScrollPosition(form);
+    });
+  })();
+
+  // ==========================================
+  // UNIVERSAL TOAST & ZERO-RELOAD LIVE UPDATE ENGINE
+  // Memungkinkan pembaruan data (simpan/edit/hapus) di seluruh halaman langsung
+  // memperbarui tampilan secara real-time tanpa reload halaman, sekaligus menjaga
+  // posisi scroll, halaman tabel, pencarian, dan filter tetap utuh.
+  // ==========================================
+  (function initUniversalLiveUpdates() {
+    var DEFERRED_TOAST_KEY = 'app_live_deferred_toast';
+
+    function showAppToast(icon, title, text) {
+      if (!text && !title) return;
+      if (typeof Swal === 'undefined') return;
+      var isDark = document.documentElement.classList.contains('dark-mode') || document.body.classList.contains('dark-mode');
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: icon || 'success',
+        title: title || (icon === 'error' ? 'Terjadi Kesalahan!' : 'Berhasil!'),
+        text: text || '',
+        timer: icon === 'error' ? 5000 : 3500,
+        timerProgressBar: true,
+        showConfirmButton: false,
+        showCloseButton: true,
+        background: isDark ? '#141C28' : '#FFFFFF',
+        color: isDark ? '#F8FAFC' : '#111827',
+        customClass: {
+          container: 'swal2-app-toast-container',
+          popup: 'swal2-app-toast',
+          title: 'swal2-app-toast-title',
+          htmlContainer: 'swal2-app-toast-html',
+          timerProgressBar: 'swal2-app-toast-timer',
+          closeButton: 'swal2-app-toast-close'
+        }
+      });
+    }
+    window.showAppToast = showAppToast;
+
+    // Tampilkan toast tertunda jika sebelumnya ada redirect lintas halaman dari live form
+    try {
+      var deferredRaw = sessionStorage.getItem(DEFERRED_TOAST_KEY);
+      if (deferredRaw) {
+        sessionStorage.removeItem(DEFERRED_TOAST_KEY);
+        var deferred = JSON.parse(deferredRaw);
+        if (deferred && deferred.ts && (Date.now() - deferred.ts) < 15000 && (deferred.text || deferred.title)) {
+          setTimeout(function () {
+            showAppToast(deferred.icon || 'success', deferred.title, deferred.text);
+          }, 80);
+        }
+      }
+    } catch (err) {}
+
+    function extractFlashFromDoc(doc) {
+      if (!doc || !doc.body) return null;
+      var errMsg = doc.body.getAttribute('data-flash-error');
+      if (errMsg && errMsg.trim() !== '') {
+        return { icon: 'error', title: 'Terjadi Kesalahan!', text: errMsg.trim() };
+      }
+      var okMsg = doc.body.getAttribute('data-flash-success');
+      if (okMsg && okMsg.trim() !== '') {
+        return { icon: 'success', title: 'Berhasil!', text: okMsg.trim() };
+      }
+      var errBanner = doc.querySelector('.alert-error, .er-alert-error, .alert-danger');
+      if (errBanner) {
+        var eText = (errBanner.textContent || '').replace(/\s+/g, ' ').trim();
+        if (eText) return { icon: 'error', title: 'Terjadi Kesalahan!', text: eText };
+      }
+      var okBanner = doc.querySelector('.alert-success, .er-alert-success');
+      if (okBanner) {
+        var oText = (okBanner.textContent || '').replace(/\s+/g, ' ').trim();
+        if (oText) return { icon: 'success', title: 'Berhasil!', text: oText };
+      }
+      return null;
+    }
+
+    function isExcludedLiveUrl(urlObj) {
+      if (!urlObj || urlObj.origin !== window.location.origin) return true;
+      return /\/(login|logout|register|password|switch-lembaga|lembaga\/switch|room|export|download|cetak|print|pdf|excel|template)(\/|$|\?)/i.test(urlObj.pathname);
+    }
+
+    function executeSwappedScripts(container) {
+      // Hapus listener document yang pernah didaftarkan oleh script halaman hasil swap sebelumnya agar tidak ganda
+      if (Array.isArray(window._liveSwapDocListeners)) {
+        window._liveSwapDocListeners.forEach(function (entry) {
+          try {
+            document.removeEventListener(entry.type, entry.listener, entry.options);
+          } catch (e) {}
+        });
+      }
+      window._liveSwapDocListeners = [];
+
+      var scripts = Array.from(container.querySelectorAll('script'));
+      if (scripts.length === 0) return;
+
+      var pendingDomReady = [];
+      var origDocAdd = document.addEventListener.bind(document);
+
+      document.addEventListener = function (type, listener, options) {
+        if (type === 'DOMContentLoaded' && typeof listener === 'function') {
+          pendingDomReady.push(listener);
+          return;
+        }
+        window._liveSwapDocListeners.push({ type: type, listener: listener, options: options });
+        return origDocAdd(type, listener, options);
+      };
+
+      try {
+        scripts.forEach(function (oldScript) {
+          if (oldScript.src) return;
+          var sType = (oldScript.getAttribute('type') || '').trim().toLowerCase();
+          if (sType && sType !== 'text/javascript' && sType !== 'application/javascript') return;
+          var code = oldScript.textContent || '';
+          if (!code.trim()) return;
+
+          var hasTopConstOrLet = /^\s*(const|let)\s+/m.test(code) && !/['"]use strict['"]/.test(code);
+          var execCode = hasTopConstOrLet ? ('{\n' + code + '\n}') : code;
+
+          var freshScript = document.createElement('script');
+          freshScript.textContent = execCode;
+          oldScript.parentNode.replaceChild(freshScript, oldScript);
+        });
+
+        pendingDomReady.forEach(function (fn) {
+          try {
+            fn.call(document, new Event('DOMContentLoaded'));
+          } catch (err) {
+            console.warn('Live swap init callback error:', err);
+          }
+        });
+      } finally {
+        document.addEventListener = origDocAdd;
+      }
+    }
+
+    function applyLiveHtmlUpdate(html, finalUrlStr, opts) {
+      opts = opts || {};
+      var currentMain = document.querySelector('main.app-content');
+      if (!currentMain) return false;
+
+      // Jangan swap halaman berbasis Alpine.js atau Chart.js agar state reaktif/grafik tetap utuh
+      if (currentMain.querySelector('[x-data], canvas')) return false;
+
+      var parser = new DOMParser();
+      var doc = parser.parseFromString(html, 'text/html');
+      var newMain = doc.querySelector('main.app-content');
+      if (!newMain || newMain.querySelector('[x-data], canvas')) return false;
+
+      var finalUrl = new URL(finalUrlStr || window.location.href, window.location.origin);
+      var curUrl = new URL(window.location.href);
+      var curTab = curUrl.searchParams.get('tab') || '';
+      var newTab = finalUrl.searchParams.get('tab') || '';
+      var sameTab = (finalUrl.pathname === curUrl.pathname) && (curTab === newTab);
+
+      // 1. Rekam posisi scroll, anchor baris, dan state seluruh tabel sebelum swap
+      var savedY = Math.round(window.scrollY || document.documentElement.scrollTop || 0);
+      var anchorId = null;
+      var anchorTop = null;
+      if (opts.anchorEl && opts.anchorEl.id) {
+        anchorId = opts.anchorEl.id;
+        anchorTop = Math.round(opts.anchorEl.getBoundingClientRect().top);
+      }
+
+      var tableStates = [];
+      currentMain.querySelectorAll('.fi-ta-enhanced').forEach(function (card) {
+        if (typeof card._fiGetState === 'function') {
+          tableStates.push(card._fiGetState());
+        } else {
+          tableStates.push(null);
+        }
+      });
+
+      // 2. Tutup modal terbuka & bersihkan portal/modal hoisted lama agar tidak menumpuk
+      if (typeof window.closeAllFiSelects === 'function') {
+        window.closeAllFiSelects();
+      }
+      document.querySelectorAll('.app-modal.is-active, .app-modal.active').forEach(function (m) {
+        m.classList.remove('is-active', 'active');
+      });
+      document.querySelectorAll('.er-modal-backdrop.open, .pk-modal-backdrop.open').forEach(function (m) {
+        m.classList.remove('open');
+      });
+      document.body.style.overflow = '';
+
+      document.querySelectorAll('[data-fi-hoisted-modal="1"]').forEach(function (m) {
+        m.remove();
+      });
+      document.querySelectorAll('.fi-select-popover').forEach(function (p) {
+        p.remove();
+      });
+
+      // 3. Perbarui meta CSRF jika berubah
+      var newCsrf = doc.querySelector('meta[name="csrf-token"]');
+      var curCsrf = document.querySelector('meta[name="csrf-token"]');
+      if (newCsrf && curCsrf && newCsrf.getAttribute('content')) {
+        curCsrf.setAttribute('content', newCsrf.getAttribute('content'));
+      }
+
+      // 4. Swap konten <main class="app-content"> secara instan tanpa reload halaman
+      currentMain.innerHTML = newMain.innerHTML;
+
+      // 5. Jalankan ulang script inline di dalam <main> secara aman
+      executeSwappedScripts(currentMain);
+
+      // 6. Re-inisialisasi tabel, kartu mobile, dan select dropdown kustom
+      if (typeof window.initFilamentTables === 'function') {
+        window.initFilamentTables();
+      }
+      if (typeof window.initStandaloneFlutterMobileTables === 'function') {
+        window.initStandaloneFlutterMobileTables();
+      }
+      if (typeof window.initFilamentSelects === 'function') {
+        window.initFilamentSelects();
+      }
+
+      // 7. Pulihkan state tabel (halaman pagination, pencarian, per-halaman, filter) jika tetap di tab yang sama
+      if (sameTab && tableStates.length > 0) {
+        var newEnhancedCards = currentMain.querySelectorAll('.fi-ta-enhanced');
+        newEnhancedCards.forEach(function (card, idx) {
+          if (tableStates[idx] && typeof card._fiRestoreState === 'function') {
+            card._fiRestoreState(tableStates[idx]);
+          }
+        });
+      }
+
+      // 8. Sinkronkan URL browser tanpa reload
+      if (finalUrl.href !== window.location.href && finalUrl.pathname === curUrl.pathname) {
+        try {
+          history.replaceState(null, '', finalUrl.pathname + finalUrl.search + finalUrl.hash);
+        } catch (e) {}
+      }
+
+      // 9. Pulihkan posisi scroll secara presisi (tanpa loncat ke atas)
+      var preserveScroll = opts.preserveScroll !== undefined ? !!opts.preserveScroll : sameTab;
+      if (preserveScroll) {
+        var restoreNow = function () {
+          var targetY = savedY;
+          if (anchorId && typeof anchorTop === 'number') {
+            var newAnchor = document.getElementById(anchorId);
+            if (newAnchor) {
+              var curY = window.scrollY || document.documentElement.scrollTop || 0;
+              targetY = Math.max(0, Math.round(curY + newAnchor.getBoundingClientRect().top - anchorTop));
+            }
+          }
+          window.scrollTo({ top: targetY, behavior: 'auto' });
+        };
+        restoreNow();
+        requestAnimationFrame(restoreNow);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+
+      // 10. Tampilkan notifikasi toast (dari server flash atau opsi pemanggil)
+      var toastData = opts.toast || extractFlashFromDoc(doc);
+      if (toastData) {
+        showAppToast(toastData.icon, toastData.title, toastData.text);
+      }
+
+      return true;
+    }
+    window.applyLiveHtmlUpdate = applyLiveHtmlUpdate;
+
+    function liveRefreshCurrentPage(opts) {
+      opts = opts || {};
+      var targetUrl = opts.url || window.location.href;
+      return fetch(targetUrl, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: {
+          'Accept': 'text/html, application/xhtml+xml',
+          'X-App-Live-Form': '1'
+        }
+      })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text().then(function (html) {
+          var ok = applyLiveHtmlUpdate(html, res.url, opts);
+          if (!ok) {
+            window.location.href = res.url || targetUrl;
+          }
+        });
+      })
+      .catch(function () {
+        if (typeof window.saveCurrentScrollPosition === 'function') {
+          window.saveCurrentScrollPosition();
+        }
+        window.location.reload();
+      });
+    }
+    window.liveRefreshCurrentPage = liveRefreshCurrentPage;
+
+    // Interceptor universal (bubble-phase) untuk seluruh form pembaruan data (POST/PUT/PATCH/DELETE)
+    document.addEventListener('submit', function (e) {
+      if (e.defaultPrevented) return;
+
+      var form = e.target;
+      if (!form || form.tagName !== 'FORM') return;
+      if (form.hasAttribute('data-no-live') || form.dataset.noLive === '1') return;
+      if ((form.getAttribute('target') || '').toLowerCase() === '_blank') return;
+
+      var method = (form.getAttribute('method') || 'GET').toUpperCase();
+      if (method === 'GET') return;
+
+      var currentMain = document.querySelector('main.app-content');
+      if (!currentMain || !currentMain.contains(form) && !form.closest('.app-modal, .er-modal-backdrop, .pk-modal-backdrop')) {
+        // Izinkan juga form modal yang di-hoist ke body, tapi abaikan form di sidebar/topbar (misal logout)
+        if (!form.hasAttribute('data-fi-hoisted-modal') && !form.closest('[data-fi-hoisted-modal="1"]')) {
+          return;
+        }
+      }
+      if (currentMain && currentMain.querySelector('[x-data], canvas')) return;
+
+      var actionAttr = form.getAttribute('action') || window.location.href;
+      var actionUrl;
+      try {
+        actionUrl = new URL(actionAttr, window.location.origin);
+      } catch (err) {
+        return;
+      }
+      if (isExcludedLiveUrl(actionUrl)) return;
+
+      e.preventDefault();
+      try { sessionStorage.removeItem('app_form_scroll_restore'); } catch (err) {}
+
+      // Cegah double-submit
+      if (form.dataset.liveSubmitting === '1') return;
+      form.dataset.liveSubmitting = '1';
+
+      var submitter = e.submitter || null;
+      var formData;
+      try {
+        formData = submitter ? new FormData(form, submitter) : new FormData(form);
+      } catch (err) {
+        formData = new FormData(form);
+        if (submitter && submitter.name) {
+          formData.append(submitter.name, submitter.value || '');
+        }
+      }
+
+      var busyBtn = (submitter && (submitter.tagName === 'BUTTON' || submitter.tagName === 'INPUT'))
+        ? submitter
+        : form.querySelector('button[type="submit"], input[type="submit"]');
+      var prevDisabled = busyBtn ? busyBtn.disabled : false;
+      var prevOpacity = busyBtn ? busyBtn.style.opacity : '';
+      if (busyBtn) {
+        busyBtn.disabled = true;
+        busyBtn.style.opacity = '0.7';
+      }
+
+      // Cari anchor baris agar posisi scroll terkunci akurat
+      var anchorEl = null;
+      var explicitAnchor = form.getAttribute('data-scroll-anchor');
+      if (explicitAnchor) {
+        anchorEl = document.getElementById(explicitAnchor);
+      }
+      if (!anchorEl) {
+        var closestRow = form.closest('tr[id]');
+        if (closestRow) anchorEl = closestRow;
+      }
+
+      fetch(actionUrl.toString(), {
+        method: 'POST',
+        body: formData,
+        credentials: 'same-origin',
+        redirect: 'follow',
+        headers: {
+          'Accept': 'text/html, application/xhtml+xml, application/json;q=0.9',
+          'X-App-Live-Form': '1'
+        }
+      })
+      .then(function (res) {
+        var contentType = (res.headers.get('content-type') || '').toLowerCase();
+
+        // Kasus 1: Endpoint mengembalikan JSON
+        if (contentType.indexOf('application/json') !== -1) {
+          return res.json().then(function (data) {
+            if (!res.ok || (data && data.ok === false) || (data && data.success === false)) {
+              var msg = (data && data.message) || 'Gagal menyimpan perubahan.';
+              if (data && data.errors) {
+                var k = Object.keys(data.errors)[0];
+                if (k && data.errors[k] && data.errors[k][0]) msg = data.errors[k][0];
+              }
+              showAppToast('error', 'Terjadi Kesalahan!', msg);
+              return;
+            }
+            var okText = (data && data.message) || 'Perubahan berhasil disimpan.';
+            return liveRefreshCurrentPage({
+              anchorEl: anchorEl,
+              toast: { icon: 'success', title: 'Berhasil!', text: okText }
+            });
+          });
+        }
+
+        // Kasus 2: Non-HTML (misal unduhan file/PDF/Excel)
+        if (contentType.indexOf('text/html') === -1) {
+          return res.blob().then(function (blob) {
+            var disp = res.headers.get('content-disposition') || '';
+            var match = /filename\*?=(?:UTF-8''|")?([^";\r\n]+)/i.exec(disp);
+            var filename = match ? decodeURIComponent(match[1].replace(/"/g, '')) : 'unduhan';
+            var blobUrl = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 2000);
+          });
+        }
+
+        // Kasus 3: Respons HTML standar Laravel
+        return res.text().then(function (html) {
+          var finalUrl = new URL(res.url || window.location.href, window.location.origin);
+          var curUrl = new URL(window.location.href);
+
+          // Jika server mengarahkan ke halaman BERBEDA (misal /pendaftaran/create -> /pendaftaran/12 atau /login),
+          // bawa flash toast via sessionStorage lalu navigasi ke halaman tujuan tanpa double-POST
+          if (finalUrl.pathname !== curUrl.pathname) {
+            var tempDoc = new DOMParser().parseFromString(html, 'text/html');
+            var flash = extractFlashFromDoc(tempDoc);
+            if (flash) {
+              try {
+                sessionStorage.setItem(DEFERRED_TOAST_KEY, JSON.stringify({
+                  icon: flash.icon,
+                  title: flash.title,
+                  text: flash.text,
+                  ts: Date.now()
+                }));
+              } catch (err) {}
+            }
+            window.location.href = finalUrl.href;
+            return;
+          }
+
+          // Tetap di halaman yang sama: perbarui DOM langsung di tempat tanpa reload halaman!
+          var swapped = applyLiveHtmlUpdate(html, finalUrl.href, { anchorEl: anchorEl });
+          if (!swapped) {
+            if (typeof window.saveCurrentScrollPosition === 'function') {
+              window.saveCurrentScrollPosition(form);
+            }
+            window.location.href = finalUrl.href;
+          }
+        });
+      })
+      .catch(function () {
+        showAppToast('error', 'Terjadi Kesalahan!', 'Gagal terhubung ke server. Silakan coba lagi.');
+      })
+      .finally(function () {
+        delete form.dataset.liveSubmitting;
+        if (busyBtn && document.body.contains(busyBtn)) {
+          busyBtn.disabled = prevDisabled;
+          busyBtn.style.opacity = prevOpacity;
+        }
+      });
     });
   })();
 
@@ -619,7 +1074,11 @@ document.addEventListener('DOMContentLoaded', function () {
         hidden.value = btn.value;
         form.appendChild(hidden);
       }
-      form.submit();
+      if (typeof form.requestSubmit === 'function') {
+        form.requestSubmit();
+      } else {
+        form.submit();
+      }
     }
 
     if (btn.closest('.fi-ta-ctn') || typeof Swal === 'undefined') {
@@ -745,6 +1204,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var modals = table.tBodies[0].querySelectorAll('.app-modal, .clean-modal-backdrop, .pk-modal-backdrop, [role="dialog"]');
     Array.from(modals).forEach(function (mdl) {
       mdl.classList.add('fl-auto-bottom-modal');
+      mdl.setAttribute('data-fi-hoisted-modal', '1');
       document.body.appendChild(mdl);
     });
   }
@@ -2089,7 +2549,11 @@ document.addEventListener('DOMContentLoaded', function () {
               if (delBtn) {
                 delBtn.click();
               } else if (selMeta.deleteForm) {
-                selMeta.deleteForm.submit();
+                if (typeof selMeta.deleteForm.requestSubmit === 'function') {
+                  selMeta.deleteForm.requestSubmit();
+                } else {
+                  selMeta.deleteForm.submit();
+                }
               }
             });
             bulkMenu.appendChild(bDelOne);
@@ -2126,7 +2590,17 @@ document.addEventListener('DOMContentLoaded', function () {
                       });
                     });
                   }, Promise.resolve()).then(function () {
-                    window.location.reload();
+                    if (typeof window.liveRefreshCurrentPage === 'function') {
+                      window.liveRefreshCurrentPage({
+                        toast: {
+                          icon: 'success',
+                          title: 'Berhasil!',
+                          text: deletableSelected.length + ' data terpilih berhasil dihapus.'
+                        }
+                      });
+                    } else {
+                      window.location.reload();
+                    }
                   });
                 }
               });
@@ -2671,6 +3145,7 @@ document.addEventListener('DOMContentLoaded', function () {
       });
 
       document.addEventListener('click', function (ev) {
+        if (!document.body.contains(card)) return;
         if (!bulkWrap.contains(ev.target)) bulkMenu.classList.remove('is-open');
         var clickedInFiSelect = ev.target && ev.target.closest && ev.target.closest('.fi-select-popover');
         var clickedInFilter = filterWrap.contains(ev.target) || filterPopover.contains(ev.target) || Boolean(clickedInFiSelect);
@@ -2684,6 +3159,7 @@ document.addEventListener('DOMContentLoaded', function () {
       });
 
       document.addEventListener('keydown', function (ev) {
+        if (!document.body.contains(card)) return;
         if (ev.key === 'Escape') {
           bulkMenu.classList.remove('is-open');
           closeFilterAndColPopovers();
@@ -2757,9 +3233,81 @@ document.addEventListener('DOMContentLoaded', function () {
         });
       }
 
+      // Hooks untuk sinkronisasi & pemulihan state tabel saat live update tanpa reload
+      card._fiGetState = function () {
+        return {
+          search: searchInput ? (searchInput.value || '') : '',
+          currentPage: currentPage,
+          perPage: perPage,
+          keyword: appliedKeywordFilter || '',
+          colFilters: clientColumnFilters.map(function (cf) {
+            return { colIdx: cf.colIdx, val: cf.appliedValue || '' };
+          })
+        };
+      };
+
+      card._fiRestoreState = function (st) {
+        if (!st) return;
+        if (searchInput && typeof st.search === 'string') {
+          searchInput.value = st.search;
+          if (searchClear) {
+            searchClear.classList.toggle('is-visible', st.search.trim() !== '');
+          }
+        }
+        if (typeof st.perPage === 'number' && st.perPage > 0) {
+          perPage = st.perPage;
+          if (perPageSelect) {
+            perPageSelect.value = String(st.perPage);
+          }
+        }
+        if (typeof st.keyword === 'string') {
+          appliedKeywordFilter = st.keyword;
+          if (keywordFilterInput) keywordFilterInput.value = st.keyword;
+        }
+        if (Array.isArray(st.colFilters)) {
+          st.colFilters.forEach(function (savedCf) {
+            clientColumnFilters.forEach(function (cf) {
+              if (cf.colIdx === savedCf.colIdx) {
+                cf.appliedValue = savedCf.val || '';
+                if (cf.select) {
+                  cf.select.value = savedCf.val || '';
+                  cf.select.dispatchEvent(new Event('fi-select:sync'));
+                }
+              }
+            });
+          });
+        }
+        if (typeof st.currentPage === 'number' && st.currentPage >= 1) {
+          currentPage = st.currentPage;
+        }
+        updateFilterBadge();
+        renderTableState();
+      };
+
+      card._fiRefreshRow = function (targetTr) {
+        if (!targetTr) return;
+        for (var r = 0; r < rowMeta.length; r++) {
+          if (rowMeta[r].tr === targetTr) {
+            var m = rowMeta[r];
+            m.searchText = ((m.tr.textContent || '') + ' ' + (m.mCard ? m.mCard.textContent : '')).replace(/\s+/g, ' ').toLowerCase();
+            break;
+          }
+        }
+      };
+
       renderTableState();
     });
   }
+
+  window.refreshFiTableRow = function (tr) {
+    if (!tr || !tr.closest) return;
+    var card = tr.closest('.fi-ta-enhanced');
+    if (card && typeof card._fiRefreshRow === 'function') {
+      card._fiRefreshRow(tr);
+    }
+  };
+  window.initFilamentTables = initFilamentTables;
+  window.initStandaloneFlutterMobileTables = initStandaloneFlutterMobileTables;
 
   initFilamentTables();
   initStandaloneFlutterMobileTables();
