@@ -129,12 +129,22 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  // Restore sidebar state from localStorage for desktop
+  // Restore sidebar state from localStorage for desktop (sinkron pada <html> & <body>)
+  function setSidebarCollapsed(collapsed) {
+    document.documentElement.classList.toggle('sidebar-collapsed', collapsed);
+    body.classList.toggle('sidebar-collapsed', collapsed);
+    try { localStorage.setItem('sidebar_collapsed', collapsed ? 'true' : 'false'); } catch (err) {}
+  }
+
   const isDesktop = window.innerWidth > 768;
   const savedSidebar = localStorage.getItem('sidebar_collapsed');
 
   if (isDesktop && savedSidebar === 'true') {
+    document.documentElement.classList.add('sidebar-collapsed');
     body.classList.add('sidebar-collapsed');
+  } else {
+    document.documentElement.classList.remove('sidebar-collapsed');
+    body.classList.remove('sidebar-collapsed');
   }
   updateBrandTooltip();
 
@@ -146,8 +156,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (window.innerWidth <= 768) {
         body.classList.toggle('sidebar-mobile-open');
       } else {
-        body.classList.toggle('sidebar-collapsed');
-        localStorage.setItem('sidebar_collapsed', body.classList.contains('sidebar-collapsed'));
+        setSidebarCollapsed(!body.classList.contains('sidebar-collapsed'));
         updateBrandTooltip();
       }
     });
@@ -158,8 +167,7 @@ document.addEventListener('DOMContentLoaded', function () {
     brandWrapper.addEventListener('click', function (e) {
       if (window.innerWidth > 768 && body.classList.contains('sidebar-collapsed')) {
         e.preventDefault();
-        body.classList.remove('sidebar-collapsed');
-        localStorage.setItem('sidebar_collapsed', 'false');
+        setSidebarCollapsed(false);
         updateBrandTooltip();
       }
     });
@@ -180,8 +188,7 @@ document.addEventListener('DOMContentLoaded', function () {
         e.preventDefault();
         e.stopPropagation();
         if (body.classList.contains('sidebar-collapsed')) {
-          body.classList.remove('sidebar-collapsed');
-          localStorage.setItem('sidebar_collapsed', 'false');
+          setSidebarCollapsed(false);
           group.classList.add('open');
         } else {
           group.classList.toggle('open');
@@ -862,11 +869,16 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   });
 
-  // Sticky Topbar Liquid Glass Scroll State
+  // Sticky Topbar Glass Scroll State (hanya sentuh DOM saat status berubah)
   const appHeader = document.querySelector('.app-header');
   if (appHeader) {
+    let lastHeaderScrolled = null;
     const syncHeaderGlass = function () {
-      appHeader.classList.toggle('is-scrolled', window.scrollY > 8);
+      const scrolled = window.scrollY > 8;
+      if (scrolled !== lastHeaderScrolled) {
+        lastHeaderScrolled = scrolled;
+        appHeader.classList.toggle('is-scrolled', scrolled);
+      }
     };
     syncHeaderGlass();
     window.addEventListener('scroll', syncHeaderGlass, { passive: true });
@@ -877,11 +889,9 @@ document.addEventListener('DOMContentLoaded', function () {
     if (window.innerWidth > 768) {
       body.classList.remove('sidebar-mobile-open');
       const saved = localStorage.getItem('sidebar_collapsed');
-      if (saved === 'true') {
-        body.classList.add('sidebar-collapsed');
-      } else {
-        body.classList.remove('sidebar-collapsed');
-      }
+      const isCol = saved === 'true';
+      document.documentElement.classList.toggle('sidebar-collapsed', isCol);
+      body.classList.toggle('sidebar-collapsed', isCol);
     }
   });
 
@@ -1587,7 +1597,39 @@ document.addEventListener('DOMContentLoaded', function () {
     };
   }
 
+  function isMobileCardViewport() {
+    return window.innerWidth <= 768;
+  }
+
+  var lazyFlutterCardBuilders = [];
+  var lazyFlutterResizeBound = false;
+
+  function registerLazyFlutterBuilder(fn) {
+    if (typeof fn !== 'function') return;
+    lazyFlutterCardBuilders.push(fn);
+    if (!lazyFlutterResizeBound) {
+      lazyFlutterResizeBound = true;
+      var resizeTimer = null;
+      window.addEventListener('resize', function () {
+        if (!isMobileCardViewport()) return;
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+          if (!isMobileCardViewport()) return;
+          var pending = lazyFlutterCardBuilders.splice(0, lazyFlutterCardBuilders.length);
+          pending.forEach(function (builder) {
+            try { builder(); } catch (err) {}
+          });
+          initStandaloneFlutterMobileTables();
+        }, 140);
+      }, { passive: true });
+    }
+  }
+
   function initStandaloneFlutterMobileTables() {
+    if (!isMobileCardViewport()) {
+      registerLazyFlutterBuilder(function () {});
+      return;
+    }
     var candidates = document.querySelectorAll('.table-card:not(.fi-ta-enhanced) table, .fi-ta-ctn:not(.fi-ta-enhanced) table, .form-section-card:not(.fi-ta-enhanced) table');
     candidates.forEach(function (table) {
       var card = table.closest('.table-card, .fi-ta-ctn, .form-section-card');
@@ -1831,7 +1873,7 @@ document.addEventListener('DOMContentLoaded', function () {
             mCb: mCb,
             selected: false,
             deleteForm: deleteForm,
-            searchText: ((tr.textContent || '') + ' ' + (mCard ? mCard.textContent : '')).replace(/\s+/g, ' ').toLowerCase()
+            searchText: ((tr.textContent || '') + (isMobileCardViewport() && mCard ? (' ' + mCard.textContent) : '')).replace(/\s+/g, ' ').toLowerCase()
           };
         });
       }
@@ -2962,11 +3004,13 @@ document.addEventListener('DOMContentLoaded', function () {
             applyAllSavedColVisibility();
             updateColspans();
 
-            if (shouldAutoFlutterTable(table, card)) {
+            if (shouldAutoFlutterTable(table, card) && isMobileCardViewport()) {
               flAuto = buildAutoFlutterCardsForTable(table, card, tableWrap, rowMeta, function () {
                 var filtered = getFilteredMeta();
                 syncSelectionUI(filtered, getPageMeta(filtered));
               });
+            } else {
+              flAuto = null;
             }
 
             initialSearchVal = qTrim;
@@ -3226,11 +3270,26 @@ document.addEventListener('DOMContentLoaded', function () {
         });
       });
 
-      if (shouldAutoFlutterTable(table, card)) {
-        flAuto = buildAutoFlutterCardsForTable(table, card, tableWrap, rowMeta, function () {
-          var filtered = getFilteredMeta();
-          syncSelectionUI(filtered, getPageMeta(filtered));
-        });
+      function ensureAutoFlutterCards() {
+        if (flAuto || !isMobileCardViewport()) return;
+        if (shouldAutoFlutterTable(table, card)) {
+          flAuto = buildAutoFlutterCardsForTable(table, card, tableWrap, rowMeta, function () {
+            var filtered = getFilteredMeta();
+            syncSelectionUI(filtered, getPageMeta(filtered));
+          });
+          renderTableState();
+        }
+      }
+
+      if (isMobileCardViewport()) {
+        if (shouldAutoFlutterTable(table, card)) {
+          flAuto = buildAutoFlutterCardsForTable(table, card, tableWrap, rowMeta, function () {
+            var filtered = getFilteredMeta();
+            syncSelectionUI(filtered, getPageMeta(filtered));
+          });
+        }
+      } else {
+        registerLazyFlutterBuilder(ensureAutoFlutterCards);
       }
 
       // Hooks untuk sinkronisasi & pemulihan state tabel saat live update tanpa reload
@@ -3311,6 +3370,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
   initFilamentTables();
   initStandaloneFlutterMobileTables();
+  document.documentElement.classList.remove('fi-booting');
+  requestAnimationFrame(function () {
+    document.documentElement.classList.remove('no-sidebar-transition');
+  });
 
   /* ========================================================
      FILAMENT 3.x STANDARDIZED SELECT DROPDOWN ENGINE (NATIVE: FALSE)
@@ -3378,6 +3441,8 @@ document.addEventListener('DOMContentLoaded', function () {
     return backdrop;
   }
 
+  var openFiSelectWraps = new Set();
+
   function isExcludedFilamentSelect(selectEl) {
     if (!selectEl || selectEl.tagName !== 'SELECT') return true;
     return (
@@ -3385,6 +3450,7 @@ document.addEventListener('DOMContentLoaded', function () {
       selectEl.classList.contains('no-fi-select') ||
       selectEl.classList.contains('swal2-select') ||
       Boolean(selectEl.closest('.swal2-container, .swal2-popup')) ||
+      Boolean(selectEl.closest('.fi-filter-docked')) ||
       (selectEl.size && selectEl.size > 1) ||
       Boolean(selectEl.closest('.fi-select-wrap'))
     );
@@ -3663,16 +3729,13 @@ document.addEventListener('DOMContentLoaded', function () {
           }
         }
 
-        // Update .is-selected on rendered options
-        optionsList.querySelectorAll('.fi-select-option').forEach(function (optItem) {
-          var val = optItem.dataset.value;
-          var opt = Array.from(selectEl.options).find(function (o) { return o.value === val; });
-          if (opt && opt.selected) {
-            optItem.classList.add('is-selected');
-          } else {
-            optItem.classList.remove('is-selected');
-          }
-        });
+        // Update .is-selected pada opsi hanya jika popover sudah pernah di-render (O(N) dengan Set)
+        if (optionsList.childElementCount > 0) {
+          var selectedValSet = new Set(selectedOpts.map(function (o) { return o.value; }));
+          optionsList.querySelectorAll('.fi-select-option').forEach(function (optItem) {
+            optItem.classList.toggle('is-selected', selectedValSet.has(optItem.dataset.value));
+          });
+        }
       }
 
       popover.addEventListener('click', function (e) {
@@ -3738,6 +3801,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         wrap.classList.add('is-open');
+        openFiSelectWraps.add(wrap);
         trigger.setAttribute('aria-expanded', 'true');
         renderOptions();
         syncFromNative();
@@ -3781,6 +3845,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       function closePopover() {
         wrap.classList.remove('is-open');
+        openFiSelectWraps.delete(wrap);
         trigger.setAttribute('aria-expanded', 'false');
         popover.classList.remove('is-open', 'is-portal', 'is-flutter-mobile', 'is-dropup');
         popover.style.top = '';
@@ -3894,22 +3959,27 @@ document.addEventListener('DOMContentLoaded', function () {
         }
       } catch (err) {}
 
-      // Synchronize when native select changes programmatically
+      // Synchronize when native select changes programmatically (render opsi secara lazy hanya saat terbuka)
       selectEl.addEventListener('change', function () {
-        renderOptions();
+        if (wrap.classList.contains('is-open')) {
+          renderOptions();
+        }
         syncFromNative();
       });
       selectEl.addEventListener('fi-select:sync', function () {
-        renderOptions();
+        if (wrap.classList.contains('is-open')) {
+          renderOptions();
+        }
         syncFromNative();
       });
 
-      // Initial render (+ delayed sync for Alpine.js deferred x-model selects)
-      renderOptions();
+      // Initial render: hanya sinkronisasi label trigger ringan; opsi dropdown di-render lazy saat diklik
       syncFromNative();
       if (selectEl.hasAttribute('x-model') || selectEl.hasAttribute('x-model.number')) {
         setTimeout(function () {
-          renderOptions();
+          if (wrap.classList.contains('is-open')) {
+            renderOptions();
+          }
           syncFromNative();
         }, 120);
       }
@@ -3948,11 +4018,17 @@ document.addEventListener('DOMContentLoaded', function () {
         }
       });
 
-      // Reposisi popover portal saat halaman/kontainer di-scroll agar selalu menempel rapi pada trigger
+      // Reposisi popover portal saat halaman/kontainer di-scroll — O(1) idle saat tidak ada dropdown terbuka
+      var fiSelectScrollRaf = 0;
       window.addEventListener('scroll', function (ev) {
+        if (openFiSelectWraps.size === 0) return;
         if (ev.target && ev.target.closest && ev.target.closest('.fi-select-popover')) return;
-        document.querySelectorAll('.fi-select-wrap.is-open').forEach(function (w) {
-          if (typeof w._fiReposition === 'function') w._fiReposition();
+        if (fiSelectScrollRaf) return;
+        fiSelectScrollRaf = requestAnimationFrame(function () {
+          fiSelectScrollRaf = 0;
+          openFiSelectWraps.forEach(function (w) {
+            if (typeof w._fiReposition === 'function') w._fiReposition();
+          });
         });
       }, true);
 

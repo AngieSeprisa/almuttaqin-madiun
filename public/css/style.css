@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+/* Font Plus Jakarta Sans dimuat non-blocking via <link> di layouts/app.blade.php */
 
 :root {
   --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -118,10 +118,9 @@ body {
   display: flex;
   flex-direction: column;
   z-index: 100;
-  transition: width var(--transition-default),
-              transform var(--transition-default),
-              background-color var(--transition-default),
-              border-color var(--transition-default);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 0.15s ease,
+              border-color 0.15s ease;
   overflow: hidden;
 }
 
@@ -134,7 +133,6 @@ body {
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--border-light);
-  transition: padding var(--transition-default);
   flex-shrink: 0;
 }
 
@@ -376,7 +374,7 @@ html.dark-mode .sidebar-room-check {
   justify-content: center;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .sidebar-collapse-btn:hover {
@@ -468,7 +466,7 @@ html.dark-mode .sidebar-nav::-webkit-scrollbar-thumb:hover {
   font-size: 14px;
   font-weight: 500;
   text-decoration: none;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .nav-item:hover {
@@ -732,60 +730,73 @@ html.dark-mode .sidebar-profile-card:hover .sidebar-profile-name {
 /* ========================================================
    COLLAPSED STATE (matching the right column in the image)
    ======================================================== */
+html.sidebar-collapsed .app-sidebar,
 body.sidebar-collapsed .app-sidebar {
   width: var(--sidebar-collapsed-width);
 }
 
+html.sidebar-collapsed .sidebar-header,
 body.sidebar-collapsed .sidebar-header {
   padding: 0;
   justify-content: center;
 }
 
+html.sidebar-collapsed .brand-wrapper,
 body.sidebar-collapsed .brand-wrapper {
   justify-content: center;
   cursor: pointer;
 }
 
+html.sidebar-collapsed .brand-logo-wrap,
 body.sidebar-collapsed .brand-logo-wrap {
   cursor: pointer;
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+html.sidebar-collapsed .brand-wrapper:hover .brand-logo-wrap,
 body.sidebar-collapsed .brand-wrapper:hover .brand-logo-wrap {
   transform: scale(1.08);
   border-color: var(--electric-blue);
   box-shadow: 0 2px 10px rgba(0, 82, 255, 0.25);
 }
 
+html.sidebar-collapsed .brand-info,
 body.sidebar-collapsed .brand-info {
   display: none;
 }
 
+html.sidebar-collapsed .brand-title,
 body.sidebar-collapsed .brand-title {
   display: none;
 }
 
+html.sidebar-collapsed .brand-subtitle,
 body.sidebar-collapsed .brand-subtitle {
   display: none;
 }
 
+html.sidebar-collapsed .sidebar-collapse-btn,
 body.sidebar-collapsed .sidebar-collapse-btn {
   display: none;
 }
 
+html.sidebar-collapsed .sidebar-room-area,
 body.sidebar-collapsed .sidebar-room-area {
   display: none !important;
 }
 
+html.sidebar-collapsed .sidebar-nav,
 body.sidebar-collapsed .sidebar-nav {
   padding: 16px 8px;
   align-items: center;
 }
 
+html.sidebar-collapsed .sidebar-section-label,
 body.sidebar-collapsed .sidebar-section-label {
   display: none;
 }
 
+html.sidebar-collapsed .nav-item,
 body.sidebar-collapsed .nav-item {
   width: 44px;
   height: 44px;
@@ -794,27 +805,32 @@ body.sidebar-collapsed .nav-item {
   border-radius: 10px;
 }
 
+html.sidebar-collapsed .nav-item-text,
 body.sidebar-collapsed .nav-item-text {
   display: none;
 }
 
 /* Active state in collapsed mode: rounded box container */
+html.sidebar-collapsed .nav-item.active,
 body.sidebar-collapsed .nav-item.active {
   background: var(--nav-active-bg);
   border: 1px solid var(--nav-active-border);
   box-shadow: var(--nav-active-shadow);
 }
 
+html.sidebar-collapsed .nav-item.active .nav-item-icon svg,
 body.sidebar-collapsed .nav-item.active .nav-item-icon svg {
   color: var(--nav-active-color);
 }
 
+html.sidebar-collapsed .sidebar-footer,
 body.sidebar-collapsed .sidebar-footer {
   padding: 12px 8px;
   display: flex;
   justify-content: center;
 }
 
+html.sidebar-collapsed .sidebar-profile-card,
 body.sidebar-collapsed .sidebar-profile-card {
   width: 44px;
   height: 44px;
@@ -823,17 +839,20 @@ body.sidebar-collapsed .sidebar-profile-card {
   border-radius: 10px;
 }
 
+html.sidebar-collapsed .sidebar-profile-info,
+html.sidebar-collapsed .sidebar-profile-action,
 body.sidebar-collapsed .sidebar-profile-info,
 body.sidebar-collapsed .sidebar-profile-action {
   display: none;
 }
 
+html.sidebar-collapsed .sidebar-profile-avatar,
 body.sidebar-collapsed .sidebar-profile-avatar {
   width: 36px;
   height: 36px;
 }
 
-/* Main Content Area */
+/* Main Content Area (tanpa animasi width/margin agar bebas layout reflow 60x/dtk) */
 .main-wrapper {
   flex: 1 1 0%;
   min-width: 0;
@@ -844,11 +863,11 @@ body.sidebar-collapsed .sidebar-profile-avatar {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  transition: margin-left var(--transition-default), width var(--transition-default), max-width var(--transition-default);
   background-color: var(--bg-page);
   box-sizing: border-box;
 }
 
+html.sidebar-collapsed .main-wrapper,
 body.sidebar-collapsed .main-wrapper {
   width: calc(100% - var(--sidebar-collapsed-width));
   max-width: calc(100% - var(--sidebar-collapsed-width));
@@ -856,11 +875,11 @@ body.sidebar-collapsed .main-wrapper {
 }
 
 /* ========================================================
-   TOPBAR & UTILITY HEADER (STICKY iOS LIQUID GLASS)
+   TOPBAR & UTILITY HEADER (STICKY GLASS RINGAN 6px — TANPA BLUR GPU BERAT)
    ======================================================== */
 .app-header {
   height: 60px;
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.88);
   border: none;
   border-bottom: 1px solid var(--border-light);
   border-radius: 0;
@@ -875,24 +894,9 @@ body.sidebar-collapsed .main-wrapper {
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, backdrop-filter 0.25s ease;
-}
-
-.app-header::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.55) 0%,
-    rgba(255, 255, 255, 0.14) 55%,
-    rgba(226, 232, 240, 0.18) 100%
-  );
-  transition: opacity 0.25s ease;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .app-header > * {
@@ -901,66 +905,33 @@ body.sidebar-collapsed .main-wrapper {
 }
 
 .app-header.is-scrolled {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.64) 0%,
-    rgba(248, 250, 252, 0.48) 100%
-  );
-  backdrop-filter: blur(26px) saturate(210%) brightness(1.04);
-  -webkit-backdrop-filter: blur(26px) saturate(210%) brightness(1.04);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.72);
-  box-shadow:
-    0 8px 28px rgba(15, 23, 42, 0.08),
-    0 1px 0 rgba(15, 23, 42, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.45);
-}
-
-.app-header.is-scrolled::before {
-  opacity: 1;
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
 }
 
 .app-header.is-scrolled .topbar-search-input {
-  background-color: rgba(255, 255, 255, 0.62);
-  border-color: rgba(203, 213, 225, 0.75);
-  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.7);
+  background-color: rgba(248, 250, 252, 0.92);
+  border-color: rgba(203, 213, 225, 0.85);
 }
 
 .app-header.is-scrolled .topbar-search-input:focus {
-  background-color: rgba(255, 255, 255, 0.92);
+  background-color: #FFFFFF;
 }
 
 html.dark-mode .app-header {
-  background: rgba(15, 23, 42, 0.78);
-}
-
-html.dark-mode .app-header::before {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.1) 0%,
-    rgba(255, 255, 255, 0.02) 60%,
-    rgba(15, 23, 42, 0.15) 100%
-  );
+  background: rgba(15, 23, 42, 0.88);
 }
 
 html.dark-mode .app-header.is-scrolled {
-  background: linear-gradient(
-    180deg,
-    rgba(15, 23, 42, 0.64) 0%,
-    rgba(15, 23, 42, 0.48) 100%
-  );
-  backdrop-filter: blur(26px) saturate(200%) brightness(1.08);
-  -webkit-backdrop-filter: blur(26px) saturate(200%) brightness(1.08);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  background: rgba(15, 23, 42, 0.92);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
 }
 
 html.dark-mode .app-header.is-scrolled .topbar-search-input {
-  background-color: rgba(30, 41, 59, 0.58);
-  border-color: rgba(148, 163, 184, 0.22);
+  background-color: rgba(30, 41, 59, 0.78);
+  border-color: rgba(148, 163, 184, 0.24);
   box-shadow: none;
 }
 
@@ -2486,6 +2457,7 @@ html.dark-mode .status-badge.status-sakit {
     z-index: 1000;
   }
 
+  html.sidebar-collapsed .app-sidebar,
   body.sidebar-collapsed .app-sidebar {
     transform: translateX(calc(-100% - 20px));
   }
@@ -13417,4 +13389,35 @@ html.dark-mode .action-btn-delete:hover {
     color: #111827 !important;
     border-bottom: 1px solid #9CA3AF !important;
   }
+}
+
+/* ==========================================================================
+   OPTIMASI PERFORMA RENDER & ANTI-FOUC (BEBAS LONJAKAN LOADING DI SEMUA MENU)
+   ========================================================================== */
+html.no-sidebar-transition *,
+html.no-sidebar-transition *::before,
+html.no-sidebar-transition *::after {
+  transition: none !important;
+}
+
+/* Sembunyikan form filter mentah & baris ke-12+ selama 10–20ms fase boot sebelum initFilamentTables() selesai */
+html.fi-booting .filter-card:has(+ .table-card:not(.no-fi-enhance)),
+html.fi-booting .filter-card:has(+ .fi-ta-ctn:not(.no-fi-enhance)) {
+  display: none !important;
+}
+
+html.fi-booting .table-card:not(.fi-ta-enhanced):not(.no-fi-enhance) tbody tr:nth-child(n + 12) {
+  display: none !important;
+}
+
+/* Isolasi style & lazy-paint untuk daftar kartu mobile panjang */
+.fi-ta-ctn,
+.table-card {
+  contain: style;
+}
+
+.mobile-siswa-card,
+.fl-auto-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 74px;
 }

@@ -78,6 +78,35 @@ class Lembaga extends Model
     }
 
     /**
+     * URL logo ringan (128px) khusus UI sidebar & topbar agar pemuatan halaman jauh lebih cepat,
+     * sambil tetap menjaga logo resolusi penuh untuk cetak PDF/Rapor.
+     */
+    public function getLogoUiUrlAttribute(): string
+    {
+        if (!empty($this->logo) && Storage::disk('public')->exists($this->logo)) {
+            return asset('storage/' . $this->logo);
+        }
+
+        if ($this->kode === 'smp' && file_exists(public_path('images/ui/logo-smp.png'))) {
+            return asset('images/ui/logo-smp.png');
+        }
+
+        if ($this->kode === 'sma' && file_exists(public_path('images/ui/logo-sma.png'))) {
+            return asset('images/ui/logo-sma.png');
+        }
+
+        if ($this->kode === 'pondok' && file_exists(public_path('images/ui/logo-pondok.png'))) {
+            return asset('images/ui/logo-pondok.png');
+        }
+
+        if (file_exists(public_path('images/ui/logo.png'))) {
+            return asset('images/ui/logo.png');
+        }
+
+        return $this->logo_url;
+    }
+
+    /**
      * URL Logo Pemda (opsional untuk sampul rapor).
      */
     public function getLogoPemdaUrlAttribute(): ?string

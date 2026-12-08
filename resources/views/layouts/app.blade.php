@@ -3,7 +3,10 @@
     $accessibleLembagas = $authUser ? $authUser->accessibleLembagas() : collect();
     $currentLembaga = $authUser ? $authUser->currentLembaga() : null;
 
-    $brandLogo = $currentLembaga ? $currentLembaga->logo_url : asset('images/logo.png');
+    $brandLogo = $currentLembaga
+        ? $currentLembaga->logo_ui_url
+        : (file_exists(public_path('images/ui/logo.png')) ? asset('images/ui/logo.png') : asset('images/logo.png'));
+    $brandFavicon = $currentLembaga ? $currentLembaga->logo_url : asset('images/logo.png');
     $brandTitle = $currentLembaga ? $currentLembaga->brand_title : 'PONDOK PESANTREN AL MUTTAQIN';
     $brandAlt = $brandTitle;
 
@@ -41,22 +44,39 @@
     <link rel="apple-touch-icon-precomposed" href="{{ asset('apple-touch-icon-precomposed.png') }}?v=2">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}?v=2">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16x16.png') }}?v=2">
-    <link rel="icon" type="image/png" href="{{ $brandLogo }}">
+    <link rel="icon" type="image/png" href="{{ $brandFavicon }}">
     <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=2">
     <link rel="manifest" href="{{ asset('manifest.json') }}?v=2">
+    <!-- Preconnect & Non-blocking Google Fonts (tidak memblokir render awal) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"></noscript>
     <script>
         (function() {
-            if (localStorage.getItem('theme') === 'dark') {
-                document.documentElement.classList.add('dark-mode');
-            }
+            var docEl = document.documentElement;
+            try {
+                if (localStorage.getItem('theme') === 'dark') {
+                    docEl.classList.add('dark-mode');
+                }
+                if (window.innerWidth > 768 && localStorage.getItem('sidebar_collapsed') === 'true') {
+                    docEl.classList.add('sidebar-collapsed');
+                }
+            } catch (e) {}
+            docEl.classList.add('no-sidebar-transition', 'fi-booting');
+            setTimeout(function() {
+                docEl.classList.remove('fi-booting', 'no-sidebar-transition');
+            }, 1200);
         })();
     </script>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v={{ filemtime(public_path('css/style.css')) }}">
     @stack('styles')
     <style>[x-cloak] { display: none !important; }</style>
 
-    <!-- Alpine.js (Local with CDN fallback) -->
+    <!-- Core Scripts (Deferred di <head> agar diunduh paralel bersama HTML tanpa memblokir render) -->
     <script defer src="{{ asset('js/vendor/alpine.min.js') }}" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js'"></script>
+    <script defer src="{{ asset('js/sweetalert2.all.min.js') }}"></script>
+    <script defer src="{{ asset('js/app.js') }}?v={{ filemtime(public_path('js/app.js')) }}"></script>
 </head>
 @php
     $resolvedBodyClass = trim(($showMobileBottomNav ? '' : 'is-mobile-inner-page ') . trim((string) $__env->yieldContent('body_class')));
@@ -72,7 +92,7 @@
             <div class="sidebar-header">
                 <a href="{{ route('beranda') }}" class="brand-wrapper" title="{{ $brandAlt }}" data-original-title="{{ $brandAlt }}">
                     <div class="brand-logo-wrap">
-                        <img src="{{ $brandLogo }}" alt="Logo {{ $brandAlt }}" class="brand-logo-img">
+                        <img src="{{ $brandLogo }}" alt="Logo {{ $brandAlt }}" class="brand-logo-img" width="28" height="28" decoding="async">
                     </div>
                     <div class="brand-info">
                         <span class="brand-title">{{ $brandTitle }}</span>
@@ -209,7 +229,7 @@
 
                     <!-- Mobile Topbar Brand (Tampil di Mobile <= 768px menggantikan tombol hamburger) -->
                     <a href="{{ route('beranda') }}" class="mobile-topbar-brand" title="{{ $brandAlt }}">
-                        <img src="{{ $brandLogo }}" alt="Logo {{ $brandAlt }}" class="mobile-topbar-logo">
+                        <img src="{{ $brandLogo }}" alt="Logo {{ $brandAlt }}" class="mobile-topbar-logo" width="28" height="28" decoding="async">
                         <span class="mobile-topbar-title">{{ $mobileBrandShort }}</span>
                     </a>
                 </div>
@@ -306,7 +326,7 @@
                     <div class="user-menu-wrap" id="userMenuWrap">
                         <button type="button" class="user-avatar-btn" id="userDropdownToggle" aria-label="Menu Akun: {{ $authUser->name }}" title="{{ $authUser->name }}" style="width:36px; height:36px; min-width:36px; min-height:36px; max-width:36px; max-height:36px; border-radius:50%; overflow:hidden; padding:0; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
                             @if($authUser->foto_url)
-                                <img src="{{ $authUser->foto_url }}" alt="{{ $authUser->name }}" class="topbar-avatar-circle topbar-avatar-img" style="width:36px; height:36px; min-width:36px; min-height:36px; max-width:36px; max-height:36px; border-radius:50%; object-fit:cover; display:block; flex-shrink:0;">
+                                <img src="{{ $authUser->foto_url }}" alt="{{ $authUser->name }}" class="topbar-avatar-circle topbar-avatar-img" width="36" height="36" loading="lazy" decoding="async" style="width:36px; height:36px; min-width:36px; min-height:36px; max-width:36px; max-height:36px; border-radius:50%; object-fit:cover; display:block; flex-shrink:0;">
                             @else
                                 <div class="topbar-avatar-circle topbar-avatar-initials" style="width:36px; height:36px; min-width:36px; min-height:36px; max-width:36px; max-height:36px; border-radius:50%;">
                                     {{ $authUser->initials }}
@@ -502,9 +522,7 @@
     </nav>
     @endif
 
-    <!-- SweetAlert2 & App Scripts -->
-    <script src="{{ asset('js/sweetalert2.all.min.js') }}"></script>
-    <script src="{{ asset('js/app.js') }}?v={{ filemtime(public_path('js/app.js')) }}"></script>
+    <!-- Core Scripts sudah dimuat dengan defer di <head> -->
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {

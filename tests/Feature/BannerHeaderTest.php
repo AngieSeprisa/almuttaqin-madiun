@@ -190,5 +190,43 @@ class BannerHeaderTest extends TestCase
             $response->assertSee('ui-pill-tabs', false);
         }
     }
+
+    public function test_performance_anti_fouc_and_lightweight_glass_optimizations_are_active(): void
+    {
+        $css = file_get_contents(public_path('css/style.css'));
+        $js = file_get_contents(public_path('js/app.js'));
+
+        $this->assertIsString($css);
+        $this->assertIsString($js);
+
+        // Tidak lagi memblokir render via @import Google Fonts maupun blur 26px berat di topbar
+        $this->assertStringNotContainsString("@import url('https://fonts.googleapis.com", $css);
+        $this->assertStringNotContainsString('backdrop-filter: blur(26px)', $css);
+        $this->assertStringContainsString('backdrop-filter: blur(6px);', $css);
+        $this->assertStringContainsString('html.fi-booting', $css);
+        $this->assertStringContainsString('html.sidebar-collapsed', $css);
+
+        // Guard lazy mobile cards, lazy select options, & pelepasan fi-booting di app.js
+        $this->assertStringContainsString('function isMobileCardViewport()', $js);
+        $this->assertStringContainsString('openFiSelectWraps', $js);
+        $this->assertStringContainsString("classList.remove('fi-booting')", $js);
+
+        // Thumbnail logo UI ringan tersedia (< 40 KB) sementara logo asli resolusi cetak tetap utuh
+        $this->assertFileExists(public_path('images/ui/logo.png'));
+        $this->assertLessThan(40000, filesize(public_path('images/ui/logo.png')));
+        $this->assertFileExists(public_path('images/logo.png'));
+
+        // Halaman utama memuat non-blocking fonts, early boot script, defer app.js, dan thumbnail logo UI
+        foreach ([route('siswa'), route('pondok.jurnal.index')] as $url) {
+            $response = $this->actingAs($this->admin)->get($url);
+            $response->assertStatus(200);
+            $response->assertSee('rel="preconnect" href="https://fonts.googleapis.com"', false);
+            $response->assertSee('media="print" onload="this.media=\'all\'"', false);
+            $response->assertSee('no-sidebar-transition', false);
+            $response->assertSee('fi-booting', false);
+            $response->assertSee('defer src=', false);
+            $response->assertSee('images/ui/logo', false);
+        }
+    }
 }
 
