@@ -111,7 +111,7 @@ class PlottingEkskulController extends Controller
         $jenjang = $selectedLembaga->jenjang_key;
         $aliasesLower = array_map('strtolower', Lembaga::jenjangAliasesForRoom($selectedLembaga->kode));
 
-        // Ambil daftar ekskul di jenjang/lembaga ini
+        // Ambil daftar ekskul di jenjang/lembaga ini (ekskul wajib di urutan atas)
         $ekskuls = Ekstrakurikuler::where(function ($q) use ($selectedLembaga, $aliasesLower) {
                 $q->where('lembaga_id', $selectedLembaga->id)
                   ->orWhere('jenjang', 'ALL');
@@ -119,19 +119,28 @@ class PlottingEkskulController extends Controller
                     $q->orWhereIn(\Illuminate\Support\Facades\DB::raw('LOWER(TRIM(jenjang))'), $aliasesLower);
                 }
             })
-            ->with(['pembina', 'anggota'])
+            ->with(['pembina', 'lembaga'])
             ->withCount('anggota')
+            ->orderByDesc('is_wajib')
             ->orderBy('nama_ekskul')
             ->get();
 
         // Query seluruh siswa aktif / sakit / pulang di jenjang sekolah ini
-        $siswaQuery = Siswa::where(function ($q) {
-                $q->whereIn('status', ['aktif', 'pulang', 'sakit'])
-                  ->orWhereNull('status');
-            })
-            ->whereRaw('LOWER(jenjang) != ?', ['reguler'])
-            ->forLembaga($selectedLembaga->kode)
-            ->with(['pendaftaran', 'ekstrakurikulers']);
+        $baseSiswaQuery = Siswa::masihTerdaftar()
+            ->whereRaw("LOWER(COALESCE(jenjang, '')) != ?", ['reguler'])
+            ->forLembaga($selectedLembaga->kode);
+
+        $totalSiswaAktifLembaga = (clone $baseSiswaQuery)->count();
+
+        foreach ($ekskuls as $ek) {
+            $ek->resolved_anggota_count = $ek->is_wajib
+                ? $totalSiswaAktifLembaga
+                : $ek->resolvedSiswaQuery($selectedLembaga)->count();
+        }
+
+        $ekskulsPilihan = $ekskuls->filter(fn ($ek) => !$ek->is_wajib)->values();
+
+        $siswaQuery = (clone $baseSiswaQuery)->with(['pendaftaran', 'ekstrakurikulers']);
 
         if ($request->filled('search')) {
             $search = trim($request->search);
@@ -146,9 +155,11 @@ class PlottingEkskulController extends Controller
 
         $allSiswa = $siswaQuery->orderBy('nama_lengkap')->get();
 
-        // Siswa yang belum mengikuti ekskul apapun
+        // Siswa yang belum mengikuti ekstrakurikuler pilihan (ekskul wajib tidak menghilangkan siswa dari tab ini)
         $belumTerdaftar = $allSiswa->filter(function ($s) {
-            return $s->ekstrakurikulers->isEmpty();
+            return $s->ekstrakurikulers
+                ->filter(fn ($ek) => !$ek->is_wajib && ($ek->pivot->is_active ?? true))
+                ->isEmpty();
         })->values();
 
         // Daftar guru resmi yang terdaftar di menu Guru Sekolah sesuai lembaga aktif
@@ -205,6 +216,8 @@ class PlottingEkskulController extends Controller
             'kodeLembaga',
             'jenjang',
             'ekskuls',
+            'ekskulsPilihan',
+            'totalSiswaAktifLembaga',
             'allSiswa',
             'belumTerdaftar',
             'gurus',
@@ -237,6 +250,7 @@ class PlottingEkskulController extends Controller
                 }),
             ],
             'pembina_id'   => 'nullable|exists:users,id',
+            'is_wajib'     => 'nullable|boolean',
         ], [
             'nama_ekskul.required' => 'Nama ekstrakurikuler wajib diisi.',
             'nama_ekskul.unique'   => 'Ekstrakurikuler tersebut sudah terdaftar.',
@@ -257,6 +271,7 @@ class PlottingEkskulController extends Controller
         $validated['jenjang'] = ($authUser->isYayasan() && strtoupper((string) ($validated['jenjang'] ?? '')) === 'ALL')
             ? 'ALL'
             : $lembaga->jenjang_key;
+        $validated['is_wajib'] = $request->boolean('is_wajib');
 
         if (!empty($validated['pembina_id'])) {
             $p = User::find($validated['pembina_id']);
@@ -298,10 +313,13 @@ class PlottingEkskulController extends Controller
                 })->ignore($ekstrakurikuler->id),
             ],
             'pembina_id'   => 'nullable|exists:users,id',
+            'is_wajib'     => 'nullable|boolean',
         ], [
             'nama_ekskul.required' => 'Nama ekstrakurikuler wajib diisi.',
             'nama_ekskul.unique'   => 'Ekstrakurikuler tersebut sudah terdaftar.',
         ]);
+
+        $validated['is_wajib'] = $request->boolean('is_wajib');
 
         if (!empty($validated['pembina_id'])) {
             $p = User::find($validated['pembina_id']);
@@ -372,34 +390,58 @@ class PlottingEkskulController extends Controller
         }
 
         $scopedFormal = Lembaga::activeScopedFormal($authUser);
-        $anggotaQuery = EkstrakurikulerSiswa::where('ekstrakurikuler_id', $ekstrakurikuler->id)
-            ->with(['siswa.pendaftaran']);
-        if ($scopedFormal) {
-            $anggotaQuery->whereHas('siswa', fn ($q) => $q->forLembaga($scopedFormal->kode));
+        $targetLembaga = $scopedFormal;
+        if (!$targetLembaga && $request->filled('lembaga')) {
+            $resolved = Lembaga::resolveByKode((string) $request->get('lembaga'));
+            if ($resolved && $resolved->isFormalSchool()) {
+                $targetLembaga = $resolved;
+            }
+        }
+        if (!$targetLembaga && $ekstrakurikuler->lembaga_id && strcasecmp((string) $ekstrakurikuler->jenjang, 'ALL') !== 0) {
+            $targetLembaga = $ekstrakurikuler->lembaga;
         }
 
-        $anggotaList = $anggotaQuery->get()
-            ->map(function ($item) {
-                $s = $item->siswa;
-                return [
-                    'pivot_id'     => $item->id,
-                    'siswa_id'     => $item->siswa_id,
-                    'nama_lengkap' => $s?->nama_lengkap ?? '-',
-                    'nisn'         => $s?->pendaftaran?->nisn ?? $s?->nisn ?? '-',
-                    'kelas'        => $s?->kelas ?? '-',
-                    'jenjang'      => $s?->jenjang ?? '-',
-                    'status'       => $s?->status ?? 'aktif',
-                    'peran'        => $item->peran ?? 'anggota',
-                ];
-            });
+        $siswaList = $ekstrakurikuler->resolvedSiswaQuery($targetLembaga)
+            ->with('pendaftaran')
+            ->orderBy('kelas')
+            ->orderBy('nama_lengkap')
+            ->get();
+
+        $pivotMap = !$ekstrakurikuler->is_wajib
+            ? EkstrakurikulerSiswa::where('ekstrakurikuler_id', $ekstrakurikuler->id)
+                ->get()
+                ->keyBy('siswa_id')
+            : collect();
+
+        $anggotaList = $siswaList->map(function ($s) use ($pivotMap, $ekstrakurikuler) {
+            $piv = $pivotMap->get($s->id);
+            return [
+                'pivot_id'     => $piv?->id,
+                'siswa_id'     => $s->id,
+                'nama_lengkap' => $s->nama_lengkap ?? '-',
+                'nisn'         => $s->pendaftaran?->nisn ?? $s->nisn ?? '-',
+                'kelas'        => $s->kelas ?? '-',
+                'jenjang'      => $s->jenjang ?? '-',
+                'status'       => $s->status ?? 'aktif',
+                'peran'        => $ekstrakurikuler->is_wajib ? 'wajib' : ($piv?->peran ?? 'anggota'),
+            ];
+        })->values();
+
+        $kelasOptions = $anggotaList->pluck('kelas')
+            ->filter(fn ($k) => !empty($k) && $k !== '-')
+            ->unique()
+            ->sort()
+            ->values();
 
         return response()->json([
-            'success'     => true,
-            'ekskul_id'   => $ekstrakurikuler->id,
-            'nama_ekskul' => $ekstrakurikuler->nama_ekskul,
-            'pembina'     => $ekstrakurikuler->nama_pembina ?? '-',
-            'total'       => $anggotaList->count(),
-            'anggota'     => $anggotaList,
+            'success'       => true,
+            'ekskul_id'     => $ekstrakurikuler->id,
+            'nama_ekskul'   => $ekstrakurikuler->nama_ekskul,
+            'is_wajib'      => (bool) $ekstrakurikuler->is_wajib,
+            'pembina'       => $ekstrakurikuler->nama_pembina ?? '-',
+            'total'         => $anggotaList->count(),
+            'kelas_options' => $kelasOptions,
+            'anggota'       => $anggotaList,
         ]);
     }
 
@@ -419,6 +461,14 @@ class PlottingEkskulController extends Controller
         $authUser = Auth::user();
         if ($authUser) {
             $this->ensureEkskulInRoom($authUser, $ekskul);
+        }
+
+        if ($ekskul->is_wajib) {
+            $msg = "Ekstrakurikuler {$ekskul->nama_ekskul} bersifat wajib dan sudah diikuti otomatis oleh seluruh siswa aktif.";
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+            return back()->with('error', $msg);
         }
 
         $ekskulId = $ekskul->id;
@@ -475,6 +525,14 @@ class PlottingEkskulController extends Controller
         $authUser = Auth::user();
         if ($authUser) {
             $this->ensureEkskulInRoom($authUser, $ekskul);
+        }
+
+        if ($ekskul->is_wajib) {
+            $msg = "Siswa tidak dapat dikeluarkan secara manual dari ekstrakurikuler wajib {$ekskul->nama_ekskul}.";
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+            return back()->with('error', $msg);
         }
 
         $ekskulId = $ekskul->id;

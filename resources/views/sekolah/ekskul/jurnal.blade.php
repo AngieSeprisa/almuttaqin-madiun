@@ -52,6 +52,20 @@
     .status-btn.active.is-sakit { background: #F59E0B; color: #FFFFFF; }
     .status-btn.active.is-izin { background: #2563EB; color: #FFFFFF; }
     .status-btn.active.is-alpa { background: #EF4444; color: #FFFFFF; }
+
+    .ek-wajib-pill {
+        display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
+        font-size: 11px; font-weight: 700; background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0;
+        vertical-align: middle; margin-left: 6px;
+    }
+    .dark-mode .ek-wajib-pill { background: rgba(22, 163, 74, 0.22); color: #86EFAC; border-color: rgba(34, 197, 94, 0.35); }
+    .ek-absensi-toolbar {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+        margin-top: 8px; padding: 10px 14px; background: var(--bg-card-header, #F8FAFC);
+        border: 1px solid var(--border-light); border-radius: 10px;
+    }
+    .ek-absensi-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 240px; }
+    .ek-absensi-row { content-visibility: auto; contain-intrinsic-size: auto 52px; }
 </style>
 @endpush
 
@@ -127,6 +141,8 @@
                     <select name="ekstrakurikuler_id" id="select_ekskul" class="form-select" required onchange="onEkskulChange(this.value)">
                         @foreach($ekskuls as $ek)
                             <option value="{{ $ek->id }}"
+                                    data-nama="{{ $ek->nama_ekskul }}"
+                                    data-wajib="{{ $ek->is_wajib ? '1' : '0' }}"
                                     data-pembina-id="{{ $ek->pembina_id }}"
                                     data-pembina="{{ $ek->nama_pembina }}"
                                     data-hari="{{ $ek->hari }}"
@@ -134,7 +150,7 @@
                                     data-selesai="{{ $ek->jam_selesai ? substr($ek->jam_selesai, 0, 5) : '' }}"
                                     data-tempat="{{ $ek->tempat }}"
                                     {{ ($selectedEkskul && $selectedEkskul->id == $ek->id) ? 'selected' : '' }}>
-                                {{ $ek->nama_ekskul }}{{ $ek->hari ? " ({$ek->hari})" : '' }}
+                                {{ $ek->nama_ekskul }}{{ $ek->is_wajib ? ' [Wajib]' : '' }}{{ $ek->hari ? " ({$ek->hari})" : '' }}
                             </option>
                         @endforeach
                     </select>
@@ -232,7 +248,10 @@
                         </svg>
                     </div>
                     <div class="form-section-title-wrap">
-                        <h2 class="form-section-title">Absensi Anggota: <span id="label_nama_ekskul">{{ $selectedEkskul?->nama_ekskul ?: '-' }}</span></h2>
+                        <h2 class="form-section-title">
+                            Absensi Anggota: <span id="label_nama_ekskul">{{ $selectedEkskul?->nama_ekskul ?: '-' }}</span>
+                            <span id="badge_ekskul_wajib" class="ek-wajib-pill" style="{{ $selectedEkskul?->is_wajib ? '' : 'display:none;' }}">Wajib &bull; Semua Siswa</span>
+                        </h2>
                         <span style="font-size:12.5px; color:var(--text-secondary);">Klik tombol status (Hadir, Sakit, Izin, Alpa) untuk setiap siswa</span>
                     </div>
                 </div>
@@ -262,6 +281,22 @@
                         <span>Plotting Ekskul</span>
                     </a>
                 </div>
+            </div>
+
+            {{-- Toolbar Filter Kelas & Pencarian Siswa (Sangat membantu untuk Ekskul Wajib) --}}
+            <div class="ek-absensi-toolbar">
+                <div class="ek-absensi-filters">
+                    <select id="filterKelasAbsensi" class="form-select" style="width:auto; min-width:155px; height:36px; padding:4px 10px; font-size:13px;" onchange="applyAbsensiFilter()">
+                        <option value="">Semua Kelas</option>
+                    </select>
+                    <input type="text"
+                           id="searchSiswaAbsensi"
+                           class="form-control"
+                           placeholder="Cari nama siswa atau NISN..."
+                           style="max-width:260px; height:36px; font-size:13px;"
+                           oninput="debouncedAbsensiFilter()">
+                </div>
+                <span id="infoFilterAbsensi" style="font-size:12px; font-weight:600; color:var(--text-secondary);">Total 0 siswa</span>
             </div>
 
             {{-- Tabel Daftar Siswa Anggota --}}
@@ -303,7 +338,19 @@
 </div>
 
 <script>
+const JURNAL_KODE_LEMBAGA = @json($kodeLembaga ?? '');
 let currentAnggotaList = [];
+let absensiCounts = { hadir: 0, sakit: 0, izin: 0, alpa: 0 };
+let absensiFilterTimer = null;
+
+function escJurnalHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 // Fungsi otomatisasi hitung Hari, Semester & Tahun Pelajaran saat ganti tanggal
 function updatePeriodeOtomatis(tglVal) {
@@ -332,7 +379,11 @@ function onEkskulChange(ekskulId) {
     const sel = document.getElementById('select_ekskul');
     const opt = sel.options[sel.selectedIndex];
 
-    document.getElementById('label_nama_ekskul').textContent = opt.textContent.split('(')[0].trim();
+    document.getElementById('label_nama_ekskul').textContent = opt.dataset.nama || opt.textContent.split('(')[0].replace('[Wajib]', '').trim();
+    const badgeWajib = document.getElementById('badge_ekskul_wajib');
+    if (badgeWajib) {
+        badgeWajib.style.display = opt.dataset.wajib === '1' ? 'inline-flex' : 'none';
+    }
 
     if (opt.dataset.pembinaId) {
         const selPembina = document.getElementById('select_pembina');
@@ -370,15 +421,36 @@ function loadAnggotaByEkskul(ekskulId) {
         </tr>
     `;
 
-    fetch(`/sekolah/ekskul/siswa/${ekskulId}`)
+    const kelasSel = document.getElementById('filterKelasAbsensi');
+    if (kelasSel) kelasSel.innerHTML = '<option value="">Semua Kelas</option>';
+    const searchEl = document.getElementById('searchSiswaAbsensi');
+    if (searchEl) searchEl.value = '';
+
+    const qs = JURNAL_KODE_LEMBAGA ? `?lembaga=${encodeURIComponent(JURNAL_KODE_LEMBAGA)}` : '';
+    fetch(`/sekolah/ekskul/siswa/${ekskulId}${qs}`)
         .then(r => r.json())
         .then(res => {
             if (res.success) {
                 currentAnggotaList = res.siswa || [];
+                const badgeWajib = document.getElementById('badge_ekskul_wajib');
+                if (badgeWajib) badgeWajib.style.display = res.is_wajib ? 'inline-flex' : 'none';
+
+                if (kelasSel) {
+                    const opts = ['<option value="">Semua Kelas</option>'];
+                    const kelasList = (res.kelas_options && res.kelas_options.length)
+                        ? res.kelas_options
+                        : Array.from(new Set(currentAnggotaList.map(s => s.kelas).filter(k => k && k !== '-'))).sort();
+                    kelasList.forEach(k => {
+                        const label = /kelas/i.test(k) ? k : `Kelas ${k}`;
+                        opts.push(`<option value="${escJurnalHtml(k)}">${escJurnalHtml(label)}</option>`);
+                    });
+                    kelasSel.innerHTML = opts.join('');
+                }
+
                 renderSiswaRows(currentAnggotaList);
             }
         })
-        .catch(err => {
+        .catch(() => {
             tbody.innerHTML = `
                 <tr>
                     <td colspan="5" style="text-align:center; padding:24px 16px; color:#DC2626;">
@@ -389,12 +461,16 @@ function loadAnggotaByEkskul(ekskulId) {
         });
 }
 
-// Render baris siswa
+// Render baris siswa dengan parts.join('') + event delegation (ringan meski ratusan siswa)
 function renderSiswaRows(list) {
     const tbody = document.getElementById('siswaEkskulTbody');
     tbody.innerHTML = '';
 
     if (!list || list.length === 0) {
+        absensiCounts = { hadir: 0, sakit: 0, izin: 0, alpa: 0 };
+        updateStatBadges();
+        const infoEl = document.getElementById('infoFilterAbsensi');
+        if (infoEl) infoEl.textContent = 'Total 0 siswa';
         tbody.innerHTML = `
             <tr>
                 <td colspan="5" style="text-align:center; padding:32px 16px; color:var(--text-secondary);">
@@ -412,101 +488,137 @@ function renderSiswaRows(list) {
                 </td>
             </tr>
         `;
-        recalcStats();
         return;
     }
 
-    let html = '';
-    list.forEach((s, idx) => {
+    const parts = [];
+    for (let idx = 0; idx < list.length; idx++) {
+        const s = list[idx];
         const sid = s.id;
-        const initial = s.nama_lengkap.substring(0, 2).toUpperCase();
+        const nama = s.nama_lengkap || '';
+        const namaSafe = escJurnalHtml(nama);
+        const nisnSafe = escJurnalHtml(s.nisn || '-');
+        const kelasRaw = s.kelas || '-';
+        const kelasSafe = escJurnalHtml(kelasRaw);
+        const initial = escJurnalHtml(nama.substring(0, 2).toUpperCase());
 
-        html += `
-            <tr>
-                <td style="text-align:center; font-weight:600; color:var(--text-secondary);">${idx + 1}</td>
-                <td>
-                    <div style="display:flex; align-items:center; gap:10px;">
-                        <div style="width:32px; height:32px; border-radius:50%; background:rgba(0, 82, 255, 0.1); color:#0052FF; font-weight:700; font-size:11px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                            ${initial}
-                        </div>
-                        <div>
-                            <div style="font-weight:600; font-size:13px; color:var(--text-primary);">${s.nama_lengkap}</div>
-                            <div style="font-size:11.5px; color:var(--text-secondary);">NISN: ${s.nisn || '-'}</div>
-                        </div>
-                    </div>
-                </td>
-                <td>
-                    <span style="font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:6px; background:#F1F5F9; color:#475569;">
-                        Kelas ${s.kelas || '-'}
-                    </span>
-                </td>
-                <td style="text-align:center;">
-                    <div class="status-btn-group" id="grp_${sid}">
-                        <input type="hidden" name="absensi[${sid}][status]" id="status_${sid}" value="hadir">
-                        <button type="button" class="status-btn active is-hadir" onclick="setStatus(${sid}, 'hadir')">Hadir</button>
-                        <button type="button" class="status-btn is-sakit" onclick="setStatus(${sid}, 'sakit')">Sakit</button>
-                        <button type="button" class="status-btn is-izin" onclick="setStatus(${sid}, 'izin')">Izin</button>
-                        <button type="button" class="status-btn is-alpa" onclick="setStatus(${sid}, 'alpa')">Alpa</button>
-                    </div>
-                </td>
-                <td>
-                    <input type="text" name="absensi[${sid}][keterangan]" class="form-control"
-                           placeholder="Catatan..." style="font-size:12px; height:32px; padding:4px 8px;">
-                </td>
-            </tr>
-        `;
-    });
+        parts.push(
+            `<tr class="ek-absensi-row" data-sid="${sid}" data-nama="${escJurnalHtml(nama.toLowerCase())}" data-nisn="${escJurnalHtml((s.nisn || '').toLowerCase())}" data-kelas="${kelasSafe}">` +
+                `<td style="text-align:center; font-weight:600; color:var(--text-secondary);">${idx + 1}</td>` +
+                `<td>` +
+                    `<div style="display:flex; align-items:center; gap:10px;">` +
+                        `<div style="width:32px; height:32px; border-radius:50%; background:rgba(0, 82, 255, 0.1); color:#0052FF; font-weight:700; font-size:11px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${initial}</div>` +
+                        `<div>` +
+                            `<div style="font-weight:600; font-size:13px; color:var(--text-primary);">${namaSafe}</div>` +
+                            `<div style="font-size:11.5px; color:var(--text-secondary);">NISN: ${nisnSafe}</div>` +
+                        `</div>` +
+                    `</div>` +
+                `</td>` +
+                `<td><span style="font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:6px; background:#F1F5F9; color:#475569;">Kelas ${kelasSafe}</span></td>` +
+                `<td style="text-align:center;">` +
+                    `<div class="status-btn-group" id="grp_${sid}">` +
+                        `<input type="hidden" name="absensi[${sid}][status]" id="status_${sid}" value="hadir">` +
+                        `<button type="button" class="status-btn active is-hadir" data-sid="${sid}" data-status="hadir">Hadir</button>` +
+                        `<button type="button" class="status-btn is-sakit" data-sid="${sid}" data-status="sakit">Sakit</button>` +
+                        `<button type="button" class="status-btn is-izin" data-sid="${sid}" data-status="izin">Izin</button>` +
+                        `<button type="button" class="status-btn is-alpa" data-sid="${sid}" data-status="alpa">Alpa</button>` +
+                    `</div>` +
+                `</td>` +
+                `<td><input type="text" name="absensi[${sid}][keterangan]" class="form-control" placeholder="Catatan..." style="font-size:12px; height:32px; padding:4px 8px;"></td>` +
+            `</tr>`
+        );
+    }
 
-    tbody.innerHTML = html;
-    recalcStats();
+    tbody.innerHTML = parts.join('');
+    absensiCounts = { hadir: list.length, sakit: 0, izin: 0, alpa: 0 };
+    updateStatBadges();
+    const infoEl = document.getElementById('infoFilterAbsensi');
+    if (infoEl) infoEl.textContent = `Total ${list.length} siswa`;
 }
 
-// Ubah status per siswa
+function updateStatBadges() {
+    document.getElementById('count_hadir').textContent = absensiCounts.hadir;
+    document.getElementById('count_sakit').textContent = absensiCounts.sakit;
+    document.getElementById('count_izin').textContent = absensiCounts.izin;
+    document.getElementById('count_alpa').textContent = absensiCounts.alpa;
+}
+
+// Ubah status per siswa dengan update O(1)
 function setStatus(siswaId, newStatus) {
     const input = document.getElementById(`status_${siswaId}`);
     if (!input) return;
+    const prev = input.value;
+    if (prev === newStatus) return;
+
     input.value = newStatus;
+    if (absensiCounts[prev] !== undefined) absensiCounts[prev] = Math.max(0, absensiCounts[prev] - 1);
+    if (absensiCounts[newStatus] !== undefined) absensiCounts[newStatus]++;
 
     const grp = document.getElementById(`grp_${siswaId}`);
-    if (!grp) return;
+    if (grp) {
+        const activeBtn = grp.querySelector('.status-btn.active');
+        if (activeBtn) activeBtn.classList.remove('active');
+        const nextBtn = grp.querySelector(`.status-btn.is-${newStatus}`);
+        if (nextBtn) nextBtn.classList.add('active');
+    }
 
-    grp.querySelectorAll('.status-btn').forEach(b => {
-        b.classList.remove('active');
-        if (b.classList.contains(`is-${newStatus}`)) {
-            b.classList.add('active');
-        }
-    });
-
-    recalcStats();
+    updateStatBadges();
 }
 
-// Set semua status siswa sekaligus (misal: "Set Semua Hadir")
+// Filter Kelas & Pencarian Nama Siswa (tidak menghapus input hidden agar semua kelas tetap tersimpan)
+function debouncedAbsensiFilter() {
+    clearTimeout(absensiFilterTimer);
+    absensiFilterTimer = setTimeout(applyAbsensiFilter, 80);
+}
+
+function applyAbsensiFilter() {
+    const kelasVal = (document.getElementById('filterKelasAbsensi')?.value || '').trim();
+    const q = (document.getElementById('searchSiswaAbsensi')?.value || '').toLowerCase().trim();
+    const rows = document.querySelectorAll('#siswaEkskulTbody tr.ek-absensi-row');
+    let visible = 0;
+
+    for (let i = 0; i < rows.length; i++) {
+        const tr = rows[i];
+        const matchKelas = !kelasVal || (tr.getAttribute('data-kelas') || '') === kelasVal;
+        const matchQuery = !q
+            || (tr.getAttribute('data-nama') || '').includes(q)
+            || (tr.getAttribute('data-nisn') || '').includes(q);
+        const show = matchKelas && matchQuery;
+        tr.style.display = show ? '' : 'none';
+        if (show) visible++;
+    }
+
+    const infoEl = document.getElementById('infoFilterAbsensi');
+    if (infoEl) {
+        infoEl.textContent = (visible === rows.length)
+            ? `Total ${rows.length} siswa`
+            : `Menampilkan ${visible} dari ${rows.length} siswa`;
+    }
+}
+
+// Set semua status siswa yang sedang tampil sekaligus (misal: "Set Semua Hadir")
 function setSemuaStatus(targetStatus) {
-    document.querySelectorAll('[id^="status_"]').forEach(input => {
-        const sid = input.id.replace('status_', '');
-        setStatus(sid, targetStatus);
-    });
+    const rows = document.querySelectorAll('#siswaEkskulTbody tr.ek-absensi-row');
+    for (let i = 0; i < rows.length; i++) {
+        if (rows[i].style.display === 'none') continue;
+        const sid = rows[i].getAttribute('data-sid');
+        if (sid) setStatus(sid, targetStatus);
+    }
 }
 
-// Hitung rekap jumlah status
-function recalcStats() {
-    let h = 0, s = 0, i = 0, a = 0;
-    document.querySelectorAll('[id^="status_"]').forEach(inp => {
-        const val = inp.value;
-        if (val === 'hadir') h++;
-        else if (val === 'sakit') s++;
-        else if (val === 'izin') i++;
-        else if (val === 'alpa') a++;
-    });
-
-    document.getElementById('count_hadir').textContent = h;
-    document.getElementById('count_sakit').textContent = s;
-    document.getElementById('count_izin').textContent = i;
-    document.getElementById('count_alpa').textContent = a;
-}
-
-// Initial load
+// Event delegation tunggal pada tbody absensi
 document.addEventListener('DOMContentLoaded', function() {
+    const tbody = document.getElementById('siswaEkskulTbody');
+    if (tbody) {
+        tbody.addEventListener('click', function(e) {
+            const btn = e.target.closest('.status-btn');
+            if (!btn) return;
+            const sid = btn.getAttribute('data-sid');
+            const st = btn.getAttribute('data-status');
+            if (sid && st) setStatus(sid, st);
+        });
+    }
+
     const sel = document.getElementById('select_ekskul');
     if (sel && sel.value) {
         onEkskulChange(sel.value);

@@ -125,7 +125,7 @@
                     <select name="ekskul_id" class="fi-select" onchange="this.form.submit()">
                         @foreach($ekskuls as $ek)
                             <option value="{{ $ek->id }}" {{ ($selectedEkskul && $selectedEkskul->id == $ek->id) ? 'selected' : '' }}>
-                                {{ $ek->nama_ekskul }}
+                                {{ $ek->nama_ekskul }}{{ $ek->is_wajib ? ' (Wajib)' : '' }}
                             </option>
                         @endforeach
                     </select>
@@ -151,6 +151,9 @@
                 </div>
                 <div class="rkp-meta-row">
                     <span class="rkp-meta-pill">{{ $selectedEkskul ? $selectedEkskul->nama_ekskul : 'Belum Ada Ekskul' }}</span>
+                    @if($selectedEkskul?->is_wajib)
+                        <span class="rkp-meta-pill" style="background:#DCFCE7; color:#15803D; border:1px solid #BBF7D0;">Wajib</span>
+                    @endif
                     <span class="rkp-meta-dot">&bull;</span>
                     <span class="rkp-meta-text">{{ $periodeLabel ?? '' }}</span>
                 </div>

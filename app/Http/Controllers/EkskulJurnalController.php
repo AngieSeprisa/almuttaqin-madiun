@@ -114,7 +114,8 @@ class EkskulJurnalController extends Controller
             ->where(function ($q) {
                 $q->whereNull('is_active')->orWhere('is_active', true);
             })
-            ->with(['pembina', 'siswas'])
+            ->with(['pembina', 'lembaga'])
+            ->orderByDesc('is_wajib')
             ->orderBy('nama_ekskul')
             ->get();
 
@@ -123,7 +124,8 @@ class EkskulJurnalController extends Controller
             $fallbackEkskuls = Ekstrakurikuler::where(function ($q) {
                     $q->whereNull('is_active')->orWhere('is_active', true);
                 })
-                ->with(['pembina', 'siswas'])
+                ->with(['pembina', 'lembaga'])
+                ->orderByDesc('is_wajib')
                 ->orderBy('nama_ekskul')
                 ->get();
 
@@ -151,15 +153,12 @@ class EkskulJurnalController extends Controller
             $selectedEkskul = $ekskuls->first();
         }
 
-        // Ambil siswa anggota ekskul terpilih (discope ke lembaga terpilih)
+        // Ambil siswa anggota ekskul terpilih (ekskul wajib otomatis memuat seluruh siswa aktif lembaga)
         $anggotaSiswa = collect();
         if ($selectedEkskul) {
-            $anggotaSiswa = $selectedEkskul->siswas()
-                ->where(function ($q) {
-                    $q->whereIn('siswas.status', ['aktif', 'pulang', 'sakit'])
-                      ->orWhereNull('siswas.status');
-                })
-                ->forLembaga($selectedLembaga->kode)
+            $anggotaSiswa = $selectedEkskul->resolvedSiswaQuery($selectedLembaga)
+                ->with('pendaftaran')
+                ->orderBy('kelas')
                 ->orderBy('nama_lengkap')
                 ->get();
         }
@@ -225,16 +224,20 @@ class EkskulJurnalController extends Controller
             }
         }
 
-        $siswaQuery = $ekstrakurikuler->siswas()
-            ->where(function ($q) {
-                $q->whereIn('siswas.status', ['aktif', 'pulang', 'sakit'])
-                  ->orWhereNull('siswas.status');
-            });
-        if ($scopedFormal) {
-            $siswaQuery->forLembaga($scopedFormal->kode);
+        $targetLembaga = $scopedFormal;
+        if (!$targetLembaga && $request->filled('lembaga')) {
+            $resolved = Lembaga::resolveByKode((string) $request->get('lembaga'));
+            if ($resolved && $resolved->isFormalSchool()) {
+                $targetLembaga = $resolved;
+            }
+        }
+        if (!$targetLembaga && $ekstrakurikuler->lembaga_id && strcasecmp((string) $ekstrakurikuler->jenjang, 'ALL') !== 0) {
+            $targetLembaga = $ekstrakurikuler->lembaga;
         }
 
-        $siswa = $siswaQuery
+        $siswa = $ekstrakurikuler->resolvedSiswaQuery($targetLembaga)
+            ->with('pendaftaran')
+            ->orderBy('kelas')
             ->orderBy('nama_lengkap')
             ->get()
             ->map(function ($s) {
@@ -246,20 +249,29 @@ class EkskulJurnalController extends Controller
                     'nisn'         => $s->pendaftaran?->nisn ?? $s->nisn ?? '-',
                     'status'       => $s->status ?? 'aktif',
                 ];
-            });
+            })
+            ->values();
+
+        $kelasOptions = $siswa->pluck('kelas')
+            ->filter(fn ($k) => !empty($k) && $k !== '-')
+            ->unique()
+            ->sort()
+            ->values();
 
         return response()->json([
-            'success'      => true,
-            'ekskul_id'    => $ekstrakurikuler->id,
-            'nama_ekskul'  => $ekstrakurikuler->nama_ekskul,
-            'pembina_id'   => $ekstrakurikuler->pembina_id,
-            'nama_pembina' => $ekstrakurikuler->nama_pembina,
-            'hari'         => $ekstrakurikuler->hari,
-            'jam_mulai'    => $ekstrakurikuler->jam_mulai ? substr((string) $ekstrakurikuler->jam_mulai, 0, 5) : null,
-            'jam_selesai'  => $ekstrakurikuler->jam_selesai ? substr((string) $ekstrakurikuler->jam_selesai, 0, 5) : null,
-            'tempat'       => $ekstrakurikuler->tempat,
-            'total_siswa'  => $siswa->count(),
-            'siswa'        => $siswa,
+            'success'       => true,
+            'ekskul_id'     => $ekstrakurikuler->id,
+            'nama_ekskul'   => $ekstrakurikuler->nama_ekskul,
+            'is_wajib'      => (bool) $ekstrakurikuler->is_wajib,
+            'pembina_id'    => $ekstrakurikuler->pembina_id,
+            'nama_pembina'  => $ekstrakurikuler->nama_pembina,
+            'hari'          => $ekstrakurikuler->hari,
+            'jam_mulai'     => $ekstrakurikuler->jam_mulai ? substr((string) $ekstrakurikuler->jam_mulai, 0, 5) : null,
+            'jam_selesai'   => $ekstrakurikuler->jam_selesai ? substr((string) $ekstrakurikuler->jam_selesai, 0, 5) : null,
+            'tempat'        => $ekstrakurikuler->tempat,
+            'total_siswa'   => $siswa->count(),
+            'kelas_options' => $kelasOptions,
+            'siswa'         => $siswa,
         ]);
     }
 
@@ -398,6 +410,7 @@ class EkskulJurnalController extends Controller
             ->where(function ($q) {
                 $q->whereNull('is_active')->orWhere('is_active', true);
             })
+            ->orderByDesc('is_wajib')
             ->orderBy('nama_ekskul')
             ->get();
 
@@ -406,6 +419,7 @@ class EkskulJurnalController extends Controller
             $fallbackEkskuls = Ekstrakurikuler::where(function ($q) {
                     $q->whereNull('is_active')->orWhere('is_active', true);
                 })
+                ->orderByDesc('is_wajib')
                 ->orderBy('nama_ekskul')
                 ->get();
             if ($fallbackEkskuls->isNotEmpty()) {

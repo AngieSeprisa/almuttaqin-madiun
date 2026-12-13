@@ -343,5 +343,193 @@ class EkstrakurikulerTest extends TestCase
         $rekapAbsensiResp->assertSee('SMP');
         $rekapAbsensiResp->assertSee('SMA');
     }
+
+    public function test_ekskul_wajib_otomatis_diikuti_semua_siswa_aktif_lintas_modul(): void
+    {
+        $admin = User::where('email', 'admin.smp@almuttaqin.id')->firstOrFail();
+        $smp = Lembaga::where('kode', 'smp')->firstOrFail();
+
+        // Siswa aktif SMP sebelum ekskul wajib dibuat
+        $siswaAktif1 = Siswa::create([
+            'nama_lengkap' => 'Budi Wajib Satu',
+            'jenjang'      => 'SMP',
+            'kelas'        => 'VII A',
+            'status'       => 'aktif',
+        ]);
+        $siswaSakit = Siswa::create([
+            'nama_lengkap' => 'Citra Wajib Sakit',
+            'jenjang'      => 'SMP',
+            'kelas'        => 'VIII A',
+            'status'       => 'sakit',
+        ]);
+        // Siswa yang harus DIKECUALIKAN: lulus, mutasi, reguler, dan SMA
+        $siswaLulus = Siswa::create([
+            'nama_lengkap' => 'Alumni Lulus SMP',
+            'jenjang'      => 'SMP',
+            'kelas'        => 'IX A',
+            'status'       => 'lulus',
+        ]);
+        $siswaReguler = Siswa::create([
+            'nama_lengkap' => 'Santri Reguler Pondok',
+            'jenjang'      => 'Reguler',
+            'kelas'        => null,
+            'status'       => 'aktif',
+        ]);
+        $siswaSma = Siswa::create([
+            'nama_lengkap' => 'Siswa Aktif SMA',
+            'jenjang'      => 'SMA',
+            'kelas'        => 'X A',
+            'status'       => 'aktif',
+        ]);
+
+        // 1. Admin membuat Ekskul Wajib lewat Plotting Ekskul
+        $storeResp = $this->actingAs($admin)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->post(route('plotting-ekskul.store-ekskul'), [
+                'lembaga_id'  => $smp->id,
+                'jenjang'     => 'SMP',
+                'nama_ekskul' => 'Pramuka Wajib SMP',
+                'pembina_id'  => $admin->id,
+                'is_wajib'    => '1',
+            ]);
+
+        $storeResp->assertRedirect();
+        $ekskulWajib = Ekstrakurikuler::where('nama_ekskul', 'Pramuka Wajib SMP')->firstOrFail();
+        $this->assertTrue($ekskulWajib->is_wajib);
+
+        // Tambah siswa baru SETELAH ekskul wajib dibuat — harus langsung otomatis terdaftar
+        $siswaBaru = Siswa::create([
+            'nama_lengkap' => 'Dina Siswa Baru',
+            'jenjang'      => 'SMP',
+            'kelas'        => 'VII B',
+            'status'       => 'aktif',
+        ]);
+
+        // 2. Halaman Plotting Ekskul: tampil badge Wajib & siswa tetap terpantau di tab Belum Ikut Ekskul Pilihan
+        $plottingResp = $this->actingAs($admin)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->get(route('plotting-ekskul.index'));
+
+        $plottingResp->assertStatus(200);
+        $plottingResp->assertSee('Pramuka Wajib SMP');
+        $plottingResp->assertSee('Belum Ikut Ekskul Pilihan');
+        $plottingResp->assertSee('Budi Wajib Satu');
+        $plottingResp->assertSee('Dina Siswa Baru');
+
+        // 3. Endpoint JSON Anggota Plotting Ekskul
+        $anggotaJson = $this->actingAs($admin)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->getJson(route('plotting-ekskul.anggota', $ekskulWajib->id));
+
+        $anggotaJson->assertStatus(200)
+            ->assertJsonPath('is_wajib', true)
+            ->assertJsonPath('total', 3)
+            ->assertJsonFragment(['nama_lengkap' => 'Budi Wajib Satu'])
+            ->assertJsonFragment(['nama_lengkap' => 'Citra Wajib Sakit'])
+            ->assertJsonFragment(['nama_lengkap' => 'Dina Siswa Baru'])
+            ->assertJsonMissing(['nama_lengkap' => 'Alumni Lulus SMP'])
+            ->assertJsonMissing(['nama_lengkap' => 'Santri Reguler Pondok'])
+            ->assertJsonMissing(['nama_lengkap' => 'Siswa Aktif SMA']);
+
+        // 4. Mutasi manual anggota pada ekskul wajib ditolak (422 JSON)
+        $this->actingAs($admin)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->postJson(route('plotting-ekskul.tambah-anggota'), [
+                'ekstrakurikuler_id' => $ekskulWajib->id,
+                'siswa_id'           => [$siswaAktif1->id],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->actingAs($admin)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->postJson(route('plotting-ekskul.hapus-anggota'), [
+                'ekstrakurikuler_id' => $ekskulWajib->id,
+                'siswa_id'           => [$siswaAktif1->id],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        // 5. Jurnal Ekskul & JSON peserta otomatis memuat seluruh siswa aktif SMP + toolbar filter kelas
+        $jurnalPage = $this->actingAs($admin)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->get(route('sekolah.ekskul.index', ['ekskul_id' => $ekskulWajib->id]));
+        $jurnalPage->assertStatus(200);
+        $jurnalPage->assertSee('filterKelasAbsensi', false);
+        $jurnalPage->assertSee('searchSiswaAbsensi', false);
+
+        $jurnalJson = $this->actingAs($admin)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->getJson(route('sekolah.ekskul.siswa-by-ekskul', $ekskulWajib->id));
+        $jurnalJson->assertStatus(200)
+            ->assertJsonPath('is_wajib', true)
+            ->assertJsonPath('total_siswa', 3)
+            ->assertJsonFragment(['nama_lengkap' => 'Dina Siswa Baru'])
+            ->assertJsonMissing(['nama_lengkap' => 'Alumni Lulus SMP']);
+
+        // 6. Rekap Absensi Ekskul menampilkan semua siswa aktif SMP
+        $rekapResp = $this->actingAs($admin)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->get(route('rekap-absensi.ekskul', ['ekskul_id' => $ekskulWajib->id]));
+        $rekapResp->assertStatus(200);
+        $rekapResp->assertSee('Budi Wajib Satu');
+        $rekapResp->assertSee('Dina Siswa Baru');
+        $rekapResp->assertDontSee('Alumni Lulus SMP');
+
+        // 7. e-Rapor Nilai Ekskul otomatis memuat semua siswa aktif SMP & mendukung filter kelas + simpan
+        $eraporResp = $this->actingAs($admin)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->get(route('erapor.ekskul.index', ['lembaga_id' => $smp->id, 'ekstrakurikuler_id' => $ekskulWajib->id]));
+        $eraporResp->assertStatus(200);
+        $eraporResp->assertSee('Budi Wajib Satu');
+        $eraporResp->assertSee('Citra Wajib Sakit');
+        $eraporResp->assertSee('Dina Siswa Baru');
+        $eraporResp->assertDontSee('Alumni Lulus SMP');
+
+        // Filter 1 kelas di e-Rapor
+        $eraporFiltered = $this->actingAs($admin)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->get(route('erapor.ekskul.index', [
+                'lembaga_id'         => $smp->id,
+                'ekstrakurikuler_id' => $ekskulWajib->id,
+                'kelas'              => 'VII B',
+            ]));
+        $eraporFiltered->assertStatus(200);
+        $eraporFiltered->assertSee('Dina Siswa Baru');
+        $eraporFiltered->assertDontSee('Citra Wajib Sakit');
+
+        // Simpan nilai ekskul wajib & pastikan tersimpan di erapor_nilai_ekskuls
+        $saveResp = $this->actingAs($admin)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->post(route('erapor.ekskul.save'), [
+                'lembaga_id'         => $smp->id,
+                'ekstrakurikuler_id' => $ekskulWajib->id,
+                'kelas'              => 'VII B',
+                'rows'               => [
+                    $siswaBaru->id => [
+                        'predikat'  => 'Sangat Baik',
+                        'deskripsi' => 'Sangat disiplin dalam kegiatan Pramuka wajib.',
+                    ],
+                ],
+            ]);
+        $saveResp->assertRedirect();
+        $this->assertDatabaseHas('erapor_nilai_ekskuls', [
+            'ekstrakurikuler_id' => $ekskulWajib->id,
+            'siswa_id'           => $siswaBaru->id,
+            'predikat'           => 'Sangat Baik',
+        ]);
+
+        // 8. Admin dapat mengubah kembali Ekskul Wajib -> Pilihan via updateEkskul
+        $this->actingAs($admin)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->put(route('plotting-ekskul.update-ekskul', $ekskulWajib->id), [
+                'nama_ekskul' => 'Pramuka Wajib SMP',
+                'pembina_id'  => $admin->id,
+                'is_wajib'    => '0',
+            ])
+            ->assertRedirect();
+
+        $this->assertFalse($ekskulWajib->fresh()->is_wajib);
+    }
 }
 

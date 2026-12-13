@@ -43,7 +43,7 @@ class EraporEkskulController extends Controller
             $ekskulQuery->where('pembina_id', $authUser->id);
         }
 
-        $ekskuls = $ekskulQuery->orderBy('nama_ekskul')->get();
+        $ekskuls = $ekskulQuery->orderByDesc('is_wajib')->orderBy('nama_ekskul')->get();
 
         $selectedEkskul = null;
         if ($request->filled('ekstrakurikuler_id')) {
@@ -60,11 +60,8 @@ class EraporEkskulController extends Controller
         $nilaiMap = collect();
 
         if ($selectedEkskul) {
-            $memberQuery = $selectedEkskul->siswas()
-                ->with('pendaftaran')
-                ->wherePivot('is_active', true)
-                ->forLembaga($lembaga->kode)
-                ->masihTerdaftar();
+            $memberQuery = $selectedEkskul->resolvedSiswaQuery($lembaga)
+                ->with('pendaftaran');
 
             if ($filterKelas !== '') {
                 $memberQuery->where('siswas.kelas', $filterKelas);
@@ -141,7 +138,15 @@ class EraporEkskulController extends Controller
             $saved++;
         }
 
-        return redirect()->route('erapor.ekskul.index', ['ekstrakurikuler_id' => $ekskul->id])
+        $redirectParams = [
+            'lembaga_id'         => $context['lembaga']->id,
+            'ekstrakurikuler_id' => $ekskul->id,
+        ];
+        if ($request->filled('kelas')) {
+            $redirectParams['kelas'] = trim((string) $request->input('kelas'));
+        }
+
+        return redirect()->route('erapor.ekskul.index', $redirectParams)
             ->with('success', "Nilai ekstrakurikuler {$ekskul->nama_ekskul} untuk {$saved} siswa berhasil disimpan.");
     }
 
@@ -158,7 +163,15 @@ class EraporEkskulController extends Controller
         $ekskulId = $nilaiEkskul->ekstrakurikuler_id;
         $nilaiEkskul->delete();
 
-        return redirect()->route('erapor.ekskul.index', ['ekstrakurikuler_id' => $ekskulId])
+        $redirectParams = [
+            'lembaga_id'         => $context['lembaga']->id,
+            'ekstrakurikuler_id' => $ekskulId,
+        ];
+        if ($request->filled('kelas')) {
+            $redirectParams['kelas'] = trim((string) $request->input('kelas'));
+        }
+
+        return redirect()->route('erapor.ekskul.index', $redirectParams)
             ->with('success', 'Nilai ekstrakurikuler siswa berhasil dihapus.');
     }
 
@@ -168,11 +181,12 @@ class EraporEkskulController extends Controller
         $periode = $context['periode'];
         $ekskul = Ekstrakurikuler::findOrFail((int) $request->input('ekstrakurikuler_id'));
 
-        $members = $ekskul->siswas()
-            ->with('pendaftaran')
-            ->wherePivot('is_active', true)
-            ->forLembaga($context['lembaga']->kode)
-            ->masihTerdaftar()
+        $memberQuery = $ekskul->resolvedSiswaQuery($context['lembaga'])
+            ->with('pendaftaran');
+        if ($request->filled('kelas')) {
+            $memberQuery->where('siswas.kelas', trim((string) $request->input('kelas')));
+        }
+        $members = $memberQuery
             ->orderBy('siswas.kelas')
             ->orderBy('siswas.nama_lengkap')
             ->get();
@@ -253,7 +267,7 @@ class EraporEkskulController extends Controller
             return redirect()->back()->with('error', 'File Excel tidak dapat dibaca: ' . $e->getMessage());
         }
 
-        $members = $ekskul->siswas()->with('pendaftaran')->get();
+        $members = $ekskul->resolvedSiswaQuery($context['lembaga'])->with('pendaftaran')->get();
         $byId = $members->keyBy('id');
         $imported = 0;
 
@@ -284,7 +298,15 @@ class EraporEkskulController extends Controller
             $imported++;
         }
 
-        return redirect()->route('erapor.ekskul.index', ['ekstrakurikuler_id' => $ekskul->id])
+        $redirectParams = [
+            'lembaga_id'         => $context['lembaga']->id,
+            'ekstrakurikuler_id' => $ekskul->id,
+        ];
+        if ($request->filled('kelas')) {
+            $redirectParams['kelas'] = trim((string) $request->input('kelas'));
+        }
+
+        return redirect()->route('erapor.ekskul.index', $redirectParams)
             ->with('success', "{$imported} nilai ekstrakurikuler berhasil diimpor dari Excel.");
     }
 }

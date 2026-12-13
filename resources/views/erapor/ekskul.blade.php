@@ -20,7 +20,7 @@
             </div>
             @if($selectedEkskul)
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <a href="{{ route('erapor.ekskul.template', ['lembaga_id' => $lembaga->id, 'ekstrakurikuler_id' => $selectedEkskul->id]) }}"
+                    <a href="{{ route('erapor.ekskul.template', array_filter(['lembaga_id' => $lembaga->id, 'ekstrakurikuler_id' => $selectedEkskul->id, 'kelas' => $filterKelas ?: null])) }}"
                        class="er-btn er-btn-sm er-btn-outline">Download Format Excel</a>
                     @if($canEdit)
                         <button type="button" class="er-btn er-btn-sm er-btn-amber" onclick="document.getElementById('importEkskulModal').classList.add('open')">
@@ -43,7 +43,7 @@
                         <select name="ekstrakurikuler_id" class="er-select" onchange="this.form.submit()">
                             @foreach($ekskuls as $ek)
                                 <option value="{{ $ek->id }}" {{ $selectedEkskul && $selectedEkskul->id === $ek->id ? 'selected' : '' }}>
-                                    {{ $ek->nama_ekskul }} {{ $ek->nama_pembina ? '(' . $ek->nama_pembina . ')' : '' }}
+                                    {{ $ek->nama_ekskul }}{{ $ek->is_wajib ? ' [Wajib]' : '' }} {{ $ek->nama_pembina ? '(' . $ek->nama_pembina . ')' : '' }}
                                 </option>
                             @endforeach
                         </select>
@@ -68,9 +68,17 @@
             @csrf
             <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
             <input type="hidden" name="ekstrakurikuler_id" value="{{ $selectedEkskul->id }}">
+            @if($filterKelas !== '')
+                <input type="hidden" name="kelas" value="{{ $filterKelas }}">
+            @endif
 
             <div class="er-card-header">
-                <h2 class="er-card-title">Anggota {{ $selectedEkskul->nama_ekskul }} ({{ $members->count() }} Siswa)</h2>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <h2 class="er-card-title">Anggota {{ $selectedEkskul->nama_ekskul }} ({{ $members->count() }} Siswa)</h2>
+                    @if($selectedEkskul->is_wajib)
+                        <span style="display:inline-flex; align-items:center; padding:2px 9px; border-radius:999px; font-size:11px; font-weight:700; background:#DCFCE7; color:#15803D; border:1px solid #BBF7D0;">Wajib &bull; Semua Siswa</span>
+                    @endif
+                </div>
                 @if($canEdit && $members->isNotEmpty())
                     <button type="submit" class="er-btn er-btn-primary">Simpan Nilai Ekskul</button>
                 @endif
@@ -143,6 +151,9 @@
         @csrf
         @method('DELETE')
         <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
+        @if($filterKelas !== '')
+            <input type="hidden" name="kelas" value="{{ $filterKelas }}">
+        @endif
     </form>
 
     <div class="er-modal-backdrop" id="importEkskulModal" onclick="if(event.target===this)this.classList.remove('open')">
@@ -155,6 +166,9 @@
                 @csrf
                 <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
                 <input type="hidden" name="ekstrakurikuler_id" value="{{ $selectedEkskul->id }}">
+                @if($filterKelas !== '')
+                    <input type="hidden" name="kelas" value="{{ $filterKelas }}">
+                @endif
                 <div>
                     <label class="er-label">Pilih File Excel (.xlsx / .xls)</label>
                     <input type="file" name="file" class="er-input" accept=".xlsx,.xls,.csv" required>

@@ -79,6 +79,7 @@ class RekapEkskulController extends Controller
             ->where(function ($q) {
                 $q->whereNull('is_active')->orWhere('is_active', true);
             })
+            ->orderByDesc('is_wajib')
             ->orderBy('nama_ekskul')
             ->get();
 
@@ -87,6 +88,7 @@ class RekapEkskulController extends Controller
             $fallbackEkskuls = Ekstrakurikuler::where(function ($q) {
                     $q->whereNull('is_active')->orWhere('is_active', true);
                 })
+                ->orderByDesc('is_wajib')
                 ->orderBy('nama_ekskul')
                 ->get();
             if ($fallbackEkskuls->isNotEmpty()) {
@@ -183,13 +185,10 @@ class RekapEkskulController extends Controller
             $jurnals = $jurnalQuery->orderBy('tanggal', 'asc')->get();
             $totalPertemuan = $jurnals->count();
 
-            // Ambil daftar seluruh siswa yang tergabung di ekskul ini
-            $anggotaSiswa = $selectedEkskul->siswas()
+            // Ambil daftar seluruh siswa yang tergabung di ekskul ini (ekskul wajib otomatis seluruh siswa aktif lembaga)
+            $anggotaSiswa = $selectedEkskul->resolvedSiswaQuery($selectedLembaga)
                 ->with('pendaftaran')
-                ->where(function ($q) {
-                    $q->whereIn('siswas.status', ['aktif', 'pulang', 'sakit'])
-                      ->orWhereNull('siswas.status');
-                })
+                ->orderBy('kelas')
                 ->orderBy('nama_lengkap')
                 ->get();
 

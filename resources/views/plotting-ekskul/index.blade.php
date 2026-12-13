@@ -83,7 +83,7 @@
                     class="pk-tab-item {{ $activeTab === 'belum_terdaftar' ? 'active' : '' }}"
                     id="tabBtnBelum"
                     onclick="switchTab('belum_terdaftar')">
-                <span>Belum Ikut Ekskul</span>
+                <span>Belum Ikut Ekskul Pilihan</span>
                 <span class="pk-tab-badge {{ $belumTerdaftar->count() > 0 ? 'pk-badge-notice' : '' }}">
                     {{ $belumTerdaftar->count() }}
                 </span>
@@ -176,6 +176,14 @@
                                 <button type="button" class="fi-ta-filter-reset" onclick="resetFilter('ekskul')">Reset</button>
                             </div>
                             <div class="fi-ta-filter-body">
+                                <div class="fi-ta-filter-field" style="margin-bottom:10px;">
+                                    <label for="fltEkskulJenis" class="fi-ta-filter-label">Jenis Ekskul</label>
+                                    <select id="fltEkskulJenis" class="fi-ta-filter-select">
+                                        <option value="">Semua Jenis</option>
+                                        <option value="wajib">Ekskul Wajib (Semua Siswa)</option>
+                                        <option value="pilihan">Ekskul Pilihan</option>
+                                    </select>
+                                </div>
                                 <label class="fi-ta-filter-check-row">
                                     <input type="checkbox" id="fltEkskulTerisi" class="fi-ta-checkbox">
                                     <span>Hanya ekskul yang memiliki anggota</span>
@@ -262,11 +270,13 @@
                     </thead>
                     <tbody id="tbodyEkskul">
                         @forelse($ekskuls as $item)
+                        @php $pesertaCount = (int) ($item->resolved_anggota_count ?? $item->anggota_count ?? 0); @endphp
                         <tr class="fi-ta-row js-row-ekskul"
                             data-id="{{ $item->id }}"
                             data-nama="{{ strtolower($item->nama_ekskul) }}"
                             data-pembina="{{ strtolower($item->nama_pembina ?? '') }}"
-                            data-count="{{ $item->anggota_count }}">
+                            data-wajib="{{ $item->is_wajib ? '1' : '0' }}"
+                            data-count="{{ $pesertaCount }}">
                             <td class="fi-ta-td-check">
                                 <input type="checkbox"
                                        class="fi-ta-checkbox row-check-ekskul"
@@ -275,13 +285,21 @@
                             </td>
                             <td class="fi-ta-td">
                                 <div class="pk-cell-kelas">
-                                    <div class="pk-kelas-main">
+                                    <div class="pk-kelas-main" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                                         <span class="pk-kelas-name">{{ $item->nama_ekskul }}</span>
+                                        @if($item->is_wajib)
+                                            <span class="pk-badge-wajib">Wajib</span>
+                                        @else
+                                            <span class="pk-badge-pilihan">Pilihan</span>
+                                        @endif
                                     </div>
                                     <div class="pk-kelas-sub">
                                         <span class="pk-badge-jenjang {{ strtolower($item->jenjang ?? $jenjang) }}">
                                             {{ $item->jenjang === 'ALL' ? 'Semua Sekolah' : ($item->jenjang ?? $jenjang) }}
                                         </span>
+                                        @if($item->is_wajib)
+                                            <span style="font-size:11px; color:#047857; font-weight:600;">Otomatis semua siswa aktif</span>
+                                        @endif
                                     </div>
                                 </div>
                             </td>
@@ -299,9 +317,9 @@
                                 <button type="button"
                                         class="pk-badge-count-btn"
                                         onclick="openAnggotaModal({{ $item->id }}, '{{ addslashes($item->nama_ekskul) }}')"
-                                        title="Lihat {{ $item->anggota_count }} Peserta">
-                                    <span class="pk-badge-count-num">{{ $item->anggota_count }}</span>
-                                    <span class="pk-badge-count-label">Peserta</span>
+                                        title="Lihat {{ $pesertaCount }} Peserta">
+                                    <span class="pk-badge-count-num">{{ $pesertaCount }}</span>
+                                    <span class="pk-badge-count-label">{{ $item->is_wajib ? 'Semua Siswa' : 'Peserta' }}</span>
                                 </button>
                             </td>
                             <td class="fi-ta-td fi-ta-td-right">
@@ -324,7 +342,8 @@
                                             onclick="openEditEkskulModal({
                                                 id: {{ $item->id }},
                                                 nama_ekskul: '{{ addslashes($item->nama_ekskul) }}',
-                                                pembina_id: '{{ $item->pembina_id ?? '' }}'
+                                                pembina_id: '{{ $item->pembina_id ?? '' }}',
+                                                is_wajib: {{ $item->is_wajib ? 'true' : 'false' }}
                                             })"
                                             title="Edit Ekskul">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px; height:15px;">
@@ -775,10 +794,19 @@
             </div>
 
             <div class="pk-modal-body" style="padding: 16px 20px;">
+                <div class="pk-wajib-banner" id="modalAnggotaWajibBanner" style="display:none;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px; height:16px; flex-shrink:0;">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    <span><strong>Ekskul Wajib:</strong> Seluruh siswa aktif otomatis terdaftar sebagai peserta (termasuk siswa baru) dan tidak perlu plotting manual.</span>
+                </div>
+
                 <div class="fi-ta-ctn" style="box-shadow:none;">
                     <div class="fi-ta-header-toolbar" style="padding: 10px 12px;">
                         <div class="fi-ta-toolbar-left">
-                            <div class="fi-ta-bulk-wrap">
+                            <div class="fi-ta-bulk-wrap" id="bulkWrapModal">
                                 <button type="button"
                                         class="fi-ta-bulk-btn"
                                         id="btnBulkModal"
@@ -806,10 +834,10 @@
                             </div>
                         </div>
 
-                        <div class="fi-ta-toolbar-right">
+                        <div class="fi-ta-toolbar-right" style="flex-wrap:wrap;">
                             {{-- Tombol Tambah Siswa Baru ke Ekskul ini --}}
                             @if(!auth()->check() || auth()->user()->canDo('plotting_ekskul', 'edit') || auth()->user()->canDo('ekskul', 'edit'))
-                            <button type="button" class="pk-btn-secondary" style="padding: 5px 12px; font-size: 12px;" onclick="openTambahAnggotaModal()">
+                            <button type="button" id="btnTambahAnggotaModal" class="pk-btn-secondary" style="padding: 5px 12px; font-size: 12px;" onclick="openTambahAnggotaModal()">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="13" height="13">
                                     <line x1="12" y1="5" x2="12" y2="19"></line>
                                     <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -818,7 +846,15 @@
                             </button>
                             @endif
 
-                            <div class="fi-ta-search-wrap" style="width: 200px;">
+                            {{-- Filter Kelas di Modal Peserta --}}
+                            <select id="modalAnggotaKelasFilter"
+                                    class="fi-ta-filter-select"
+                                    style="height:34px; width:145px; font-size:12.5px; padding:0 10px;"
+                                    onchange="filterModalAnggota()">
+                                <option value="">Semua Kelas</option>
+                            </select>
+
+                            <div class="fi-ta-search-wrap" style="width: 190px;">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="fi-ta-search-icon">
                                     <circle cx="11" cy="11" r="8"></circle>
                                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -827,7 +863,7 @@
                                        id="modalAnggotaSearch"
                                        class="fi-ta-search-input"
                                        placeholder="Cari siswa..."
-                                       oninput="filterModalAnggota(this.value)">
+                                       oninput="filterModalAnggota()">
                             </div>
                         </div>
                     </div>
@@ -836,7 +872,7 @@
                         <table class="fi-ta-table" id="tableModalAnggota">
                             <thead>
                                 <tr>
-                                    <th class="fi-ta-th-check">
+                                    <th class="fi-ta-th-check" id="thModalCheck">
                                         <input type="checkbox"
                                                class="fi-ta-checkbox"
                                                id="masterCheckModal"
@@ -844,7 +880,7 @@
                                     </th>
                                     <th class="fi-ta-th">Nama Siswa</th>
                                     <th class="fi-ta-th">Kelas</th>
-                                    <th class="fi-ta-th fi-ta-th-right" style="width: 80px;">Aksi</th>
+                                    <th class="fi-ta-th fi-ta-th-right" id="thModalAksi" style="width: 80px;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="tbodyModalAnggota">
@@ -892,13 +928,16 @@
 
                 <div class="pk-modal-body">
                     <div class="pk-form-group">
-                        <label for="selectEkskulTarget" class="pk-form-label">Pilih Ekstrakurikuler <span style="color:#EF4444;">*</span></label>
+                        <label for="selectEkskulTarget" class="pk-form-label">Pilih Ekstrakurikuler Pilihan <span style="color:#EF4444;">*</span></label>
                         <select name="ekstrakurikuler_id" id="selectEkskulTarget" class="pk-form-select" required>
-                            <option value="">-- Pilih Ekstrakurikuler --</option>
-                            @foreach($ekskuls as $ek)
+                            <option value="">-- Pilih Ekstrakurikuler Pilihan --</option>
+                            @foreach($ekskulsPilihan ?? $ekskuls->filter(fn($e) => !$e->is_wajib) as $ek)
                                 <option value="{{ $ek->id }}">{{ $ek->nama_ekskul }} ({{ $ek->hari ?: 'Jadwal belum diatur' }})</option>
                             @endforeach
                         </select>
+                        <span style="font-size:11.5px; color:#6B7280; margin-top:2px;">
+                            Ekskul wajib tidak perlu dipilih karena otomatis diikuti oleh seluruh siswa aktif.
+                        </span>
                     </div>
 
                     <input type="hidden" name="peran" value="anggota">
@@ -958,6 +997,16 @@
                             Diambil dari nama guru yang terdaftar di Guru Sekolah {{ $jenjang }}.
                         </span>
                     </div>
+
+                    <div class="pk-form-group">
+                        <label class="pk-wajib-toggle-card" for="inputIsWajib">
+                            <input type="checkbox" name="is_wajib" id="inputIsWajib" value="1" class="fi-ta-checkbox" style="margin-top:2px;">
+                            <div>
+                                <div class="pk-wajib-toggle-title">Ekskul Wajib (Diikuti Semua Siswa)</div>
+                                <div class="pk-wajib-toggle-desc">Jika diaktifkan, seluruh siswa aktif {{ $jenjang }} otomatis terdaftar sebagai peserta (termasuk siswa baru).</div>
+                            </div>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="pk-modal-footer">
@@ -1011,6 +1060,16 @@
                         <span style="font-size:11.5px; color:#6B7280; margin-top:2px;">
                             Diambil dari nama guru yang terdaftar di Guru Sekolah {{ $jenjang }}.
                         </span>
+                    </div>
+
+                    <div class="pk-form-group">
+                        <label class="pk-wajib-toggle-card" for="editIsWajib">
+                            <input type="checkbox" name="is_wajib" id="editIsWajib" value="1" class="fi-ta-checkbox" style="margin-top:2px;">
+                            <div>
+                                <div class="pk-wajib-toggle-title">Ekskul Wajib (Diikuti Semua Siswa)</div>
+                                <div class="pk-wajib-toggle-desc">Jika diaktifkan, seluruh siswa aktif {{ $jenjang }} otomatis menjadi peserta tanpa perlu plotting manual.</div>
+                            </div>
+                        </label>
                     </div>
                 </div>
 
@@ -1458,6 +1517,30 @@ textarea.pk-form-input { height: auto; padding: 8px 12px; }
     padding: 8px 18px; background: #DC2626; border: none; border-radius: 7px;
     font-size: 12.5px; font-weight: 600; color: #FFFFFF; cursor: pointer;
 }
+.pk-badge-wajib {
+    display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0;
+}
+.dark-mode .pk-badge-wajib { background: rgba(22, 163, 74, 0.22); color: #86EFAC; border-color: rgba(34, 197, 94, 0.35); }
+.pk-badge-pilihan {
+    display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0;
+}
+.dark-mode .pk-badge-pilihan { background: #1E293B; color: #CBD5E1; border-color: #334155; }
+.pk-wajib-toggle-card {
+    display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border-radius: 10px;
+    background: #F8FAFC; border: 1px solid #E2E8F0; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease;
+}
+.pk-wajib-toggle-card:hover { border-color: #93C5FD; background: #EFF6FF; }
+.dark-mode .pk-wajib-toggle-card { background: #1E293B; border-color: #334155; }
+.pk-wajib-toggle-title { font-size: 13px; font-weight: 700; color: var(--text-primary, #0F172A); }
+.pk-wajib-toggle-desc { font-size: 11.5px; color: #64748B; margin-top: 2px; line-height: 1.4; }
+.dark-mode .pk-wajib-toggle-desc { color: #94A3B8; }
+.pk-wajib-banner {
+    display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 12px;
+    border-radius: 10px; background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; font-size: 12.5px;
+}
+.dark-mode .pk-wajib-banner { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); color: #A7F3D0; }
 </style>
 
 <script>
@@ -1599,12 +1682,15 @@ function getMatchingRows(key) {
     const searchVal = (document.getElementById(isEkskul ? 'searchEkskul' : 'searchBelum')?.value || '').toLowerCase().trim();
 
     let fltTerisi = false;
+    let fltJenis = '';
     let fltKelas = '';
     let filterBadgeCount = 0;
 
     if (isEkskul) {
         fltTerisi = document.getElementById('fltEkskulTerisi')?.checked || false;
+        fltJenis = (document.getElementById('fltEkskulJenis')?.value || '').trim();
         if (fltTerisi) filterBadgeCount++;
+        if (fltJenis) filterBadgeCount++;
         const badgeEl = document.getElementById('badgeFilterEkskul');
         if (badgeEl) badgeEl.textContent = filterBadgeCount;
     } else {
@@ -1619,8 +1705,11 @@ function getMatchingRows(key) {
             const nama = row.getAttribute('data-nama') || '';
             const pembina = row.getAttribute('data-pembina') || '';
             const count = parseInt(row.getAttribute('data-count') || '0', 10);
+            const isWajib = row.getAttribute('data-wajib') === '1';
             if (searchVal && !nama.includes(searchVal) && !pembina.includes(searchVal)) return false;
             if (fltTerisi && count === 0) return false;
+            if (fltJenis === 'wajib' && !isWajib) return false;
+            if (fltJenis === 'pilihan' && isWajib) return false;
         } else {
             const nama = row.getAttribute('data-nama') || '';
             const nisn = row.getAttribute('data-nisn') || '';
@@ -1728,6 +1817,8 @@ function resetFilter(key) {
     if (key === 'ekskul') {
         const c1 = document.getElementById('fltEkskulTerisi');
         if (c1) c1.checked = false;
+        const s1 = document.getElementById('fltEkskulJenis');
+        if (s1) s1.value = '';
     } else {
         const s2 = document.getElementById('fltBelumKelas');
         if (s2) s2.value = '';
@@ -1810,6 +1901,8 @@ function openEditEkskulModal(data) {
         sel.value = data.pembina_id || '';
         sel.dispatchEvent(new Event('change', { bubbles: true }));
     }
+    const chkWajib = document.getElementById('editIsWajib');
+    if (chkWajib) chkWajib.checked = !!data.is_wajib;
     document.getElementById('modalEditEkskul').style.display = 'flex';
 }
 function closeEditEkskulModal() {
@@ -1817,25 +1910,66 @@ function closeEditEkskulModal() {
 }
 
 // Modal Anggota Ekskul
+let currentActiveEkskulIsWajib = false;
+const ACTIVE_KODE_LEMBAGA = @json($kodeLembaga);
+
+function escapeHtmlSafe(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function openAnggotaModal(ekskulId, namaEkskul) {
     currentActiveEkskulId = ekskulId;
+    currentActiveEkskulIsWajib = false;
     document.getElementById('modalAnggotaTitle').textContent = `Anggota: ${namaEkskul}`;
     document.getElementById('modalAnggotaSubtitle').textContent = `Memuat daftar siswa...`;
     document.getElementById('modalAnggota').style.display = 'flex';
-    document.getElementById('modalAnggotaSearch').value = '';
+    const searchEl = document.getElementById('modalAnggotaSearch');
+    if (searchEl) searchEl.value = '';
+    const kelasEl = document.getElementById('modalAnggotaKelasFilter');
+    if (kelasEl) kelasEl.innerHTML = '<option value="">Semua Kelas</option>';
+    const bannerEl = document.getElementById('modalAnggotaWajibBanner');
+    if (bannerEl) bannerEl.style.display = 'none';
+    document.getElementById('tbodyModalAnggota').innerHTML = `<tr><td colspan="4" style="padding:32px 16px; text-align:center; color:#6B7280;">Memuat data siswa...</td></tr>`;
 
-    fetch(`/plotting-ekskul/anggota/${ekskulId}`)
+    fetch(`/plotting-ekskul/anggota/${ekskulId}?lembaga=${encodeURIComponent(ACTIVE_KODE_LEMBAGA)}`)
         .then(r => r.json())
         .then(res => {
             if (res.success) {
-                currentModalAnggotaData = res.anggota;
-                document.getElementById('modalAnggotaSubtitle').textContent = `Pembina: ${res.pembina} • ${res.total} Anggota`;
-                renderModalAnggotaTable(res.anggota);
+                currentModalAnggotaData = res.anggota || [];
+                currentActiveEkskulIsWajib = !!res.is_wajib;
+
+                const labelJenis = currentActiveEkskulIsWajib ? 'Ekskul Wajib (Semua Siswa)' : 'Ekskul Pilihan';
+                document.getElementById('modalAnggotaSubtitle').textContent = `${labelJenis} • Pembina: ${res.pembina} • ${res.total} Peserta`;
+
+                if (bannerEl) bannerEl.style.display = currentActiveEkskulIsWajib ? 'flex' : 'none';
+                const bulkWrap = document.getElementById('bulkWrapModal');
+                if (bulkWrap) bulkWrap.style.display = currentActiveEkskulIsWajib ? 'none' : '';
+                const addBtn = document.getElementById('btnTambahAnggotaModal');
+                if (addBtn) addBtn.style.display = currentActiveEkskulIsWajib ? 'none' : '';
+                const thCheck = document.getElementById('thModalCheck');
+                if (thCheck) thCheck.style.display = currentActiveEkskulIsWajib ? 'none' : '';
+                const thAksi = document.getElementById('thModalAksi');
+                if (thAksi) thAksi.style.display = currentActiveEkskulIsWajib ? 'none' : '';
+
+                if (kelasEl) {
+                    const opts = ['<option value="">Semua Kelas</option>'];
+                    (res.kelas_options || []).forEach(k => {
+                        opts.push(`<option value="${escapeHtmlSafe(k)}">${escapeHtmlSafe(k)}</option>`);
+                    });
+                    kelasEl.innerHTML = opts.join('');
+                }
+
+                renderModalAnggotaTable(currentModalAnggotaData, currentActiveEkskulIsWajib);
             }
         })
-        .catch(err => {
+        .catch(() => {
             document.getElementById('tbodyModalAnggota').innerHTML = `
-                <tr><td colspan="5" style="padding:24px; text-align:center; color:#DC2626;">Gagal memuat data anggota.</td></tr>
+                <tr><td colspan="4" style="padding:24px; text-align:center; color:#DC2626;">Gagal memuat data anggota.</td></tr>
             `;
         });
 }
@@ -1847,17 +1981,22 @@ function closeAnggotaModal() {
 
 const CAN_MUTATE_EKSKUL = {{ (!auth()->check() || auth()->user()->canDo('plotting_ekskul', 'edit') || auth()->user()->canDo('ekskul', 'edit')) ? 'true' : 'false' }};
 
-function renderModalAnggotaTable(list) {
+function renderModalAnggotaTable(list, isWajib = false) {
     const tbody = document.getElementById('tbodyModalAnggota');
+    const colSpan = isWajib ? 2 : 4;
     if (!list || list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" style="padding:28px; text-align:center; color:#6B7280;">Belum ada anggota di ekstrakurikuler ini.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${colSpan}" style="padding:28px; text-align:center; color:#6B7280;">Belum ada anggota di ekstrakurikuler ini.</td></tr>`;
         document.getElementById('footerInfoModal').textContent = `Total 0 anggota`;
         return;
     }
 
-    let html = '';
-    list.forEach(a => {
-        const deleteBtnHtml = CAN_MUTATE_EKSKUL ? `
+    const parts = [];
+    for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        const namaSafe = escapeHtmlSafe(a.nama_lengkap);
+        const nisnSafe = escapeHtmlSafe(a.nisn || '-');
+        const kelasSafe = escapeHtmlSafe(a.kelas || '-');
+        const deleteBtnHtml = (!isWajib && CAN_MUTATE_EKSKUL) ? `
             <button type="button" class="pk-action-btn is-delete" onclick="keluarkanSingleModal(${a.siswa_id}, '${escapeJs(a.nama_lengkap)}')" title="Keluarkan dari ekskul">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -1866,36 +2005,38 @@ function renderModalAnggotaTable(list) {
             </button>
         ` : '';
 
-        html += `
-            <tr class="fi-ta-row modal-anggota-row" data-siswa-id="${a.siswa_id}" data-nama="${(a.nama_lengkap || '').toLowerCase()}">
-                <td class="fi-ta-td-check">
-                    <input type="checkbox" class="fi-ta-checkbox row-check-modal" value="${a.siswa_id}" onchange="onModalCheckChange()">
-                </td>
-                <td class="fi-ta-td">
-                    <div style="font-weight:600; color:var(--text-primary, #0F172A);">${a.nama_lengkap}</div>
-                    <div style="font-size:11.5px; color:#6B7280;">NISN: ${a.nisn}</div>
-                </td>
-                <td class="fi-ta-td">
-                    <span class="pk-badge-jenjang">${a.kelas || '-'}</span>
-                </td>
-                <td class="fi-ta-td fi-ta-td-right">
-                    ${deleteBtnHtml}
-                </td>
-            </tr>
-        `;
-    });
-    tbody.innerHTML = html;
-    document.getElementById('footerInfoModal').textContent = `Total ${list.length} anggota`;
+        parts.push(
+            `<tr class="fi-ta-row modal-anggota-row" data-siswa-id="${a.siswa_id}" data-nama="${(a.nama_lengkap || '').toLowerCase()}" data-nisn="${(a.nisn || '').toLowerCase()}" data-kelas="${escapeHtmlSafe(a.kelas || '')}">` +
+            (isWajib ? '' : `<td class="fi-ta-td-check"><input type="checkbox" class="fi-ta-checkbox row-check-modal" value="${a.siswa_id}" onchange="onModalCheckChange()"></td>`) +
+            `<td class="fi-ta-td"><div style="font-weight:600; color:var(--text-primary, #0F172A);">${namaSafe}</div><div style="font-size:11.5px; color:#6B7280;">NISN: ${nisnSafe}</div></td>` +
+            `<td class="fi-ta-td"><span class="pk-badge-jenjang">${kelasSafe}</span></td>` +
+            (isWajib ? '' : `<td class="fi-ta-td fi-ta-td-right">${deleteBtnHtml}</td>`) +
+            `</tr>`
+        );
+    }
+    tbody.innerHTML = parts.join('');
+    document.getElementById('footerInfoModal').textContent = `Total ${list.length} peserta`;
     onModalCheckChange();
 }
 
-function filterModalAnggota(q) {
-    const search = q.toLowerCase().trim();
+function filterModalAnggota() {
+    const search = (document.getElementById('modalAnggotaSearch')?.value || '').toLowerCase().trim();
+    const kelasVal = (document.getElementById('modalAnggotaKelasFilter')?.value || '').trim();
     const rows = document.querySelectorAll('.modal-anggota-row');
+    let visible = 0;
     rows.forEach(r => {
         const nama = r.getAttribute('data-nama') || '';
-        r.style.display = nama.includes(search) ? '' : 'none';
+        const nisn = r.getAttribute('data-nisn') || '';
+        const kelas = r.getAttribute('data-kelas') || '';
+        const matchSearch = !search || nama.includes(search) || nisn.includes(search);
+        const matchKelas = !kelasVal || kelas === kelasVal;
+        const show = matchSearch && matchKelas;
+        r.style.display = show ? '' : 'none';
+        if (show) visible++;
     });
+    const total = rows.length;
+    document.getElementById('footerInfoModal').textContent =
+        (visible === total) ? `Total ${total} peserta` : `Menampilkan ${visible} dari ${total} peserta`;
 }
 
 function toggleMasterCheckModal(isChecked) {
