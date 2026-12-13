@@ -707,30 +707,39 @@
         .fi-table td.rp-col-aksi {
             display: none !important;
         }
+        .app-content #tablePresensiPondokFilament thead th,
         .fi-table thead th {
-            background: #0F2C59;
-            color: #ffffff;
-            font-size: 10.5px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.03em;
-            padding: 9px 4px;
-            border-bottom: none;
+            background: #0F2C59 !important;
+            color: #ffffff !important;
+            font-size: 10px !important;
+            font-weight: 700 !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.01em !important;
+            padding: 10px 2px !important;
+            border: none !important;
+            line-height: 1.2 !important;
+            box-sizing: border-box !important;
+            box-shadow: 1px 0 0 #0F2C59;
         }
+        .app-content #tablePresensiPondokFilament thead th:first-child,
         .fi-table thead th:first-child {
             width: auto !important;
-            padding-left: 12px;
+            padding: 10px 6px 10px 12px !important;
             border-radius: 12px 0 0 12px;
         }
+        .app-content #tablePresensiPondokFilament thead th.rp-col-num,
         .fi-table thead th.rp-col-num {
-            width: 40px !important;
-            text-align: center !important;
-            white-space: nowrap;
-        }
-        .fi-table thead th.rp-col-alfa {
             width: 44px !important;
-            padding-right: 8px;
+            text-align: center !important;
+            white-space: nowrap !important;
+            padding: 10px 2px !important;
+        }
+        .app-content #tablePresensiPondokFilament thead th.rp-col-alfa,
+        .fi-table thead th.rp-col-alfa {
+            width: 48px !important;
+            padding: 10px 6px 10px 2px !important;
             border-radius: 0 12px 12px 0;
+            box-shadow: none;
         }
         /* Setiap baris tampil sebagai Flutter ListTile Card horizontal sejajar kolom */
         .fi-table tbody tr.fi-row-santri {
@@ -738,7 +747,7 @@
             -webkit-tap-highlight-color: transparent;
         }
         .fi-table tbody tr.fi-row-santri td {
-            padding: 11px 3px;
+            padding: 11px 2px;
             border-top: 1px solid #edf2f7;
             border-bottom: 1px solid #edf2f7;
             background: #ffffff;
@@ -751,7 +760,8 @@
             border-radius: 14px 0 0 14px;
         }
         .fi-table tbody tr.fi-row-santri td.rp-col-alfa {
-            padding-right: 8px;
+            padding-left: 2px;
+            padding-right: 6px;
             border-right: 1px solid #edf2f7;
             border-radius: 0 14px 14px 0;
         }
@@ -844,19 +854,30 @@
         }
     }
     @media (max-width: 380px) {
+        .app-content #tablePresensiPondokFilament thead th,
         .fi-table thead th {
-            font-size: 10px;
-            padding: 8px 2px;
+            font-size: 9.5px !important;
+            letter-spacing: 0 !important;
+            padding: 9px 1px !important;
         }
+        .app-content #tablePresensiPondokFilament thead th:first-child,
+        .fi-table thead th:first-child {
+            padding: 9px 4px 9px 10px !important;
+        }
+        .app-content #tablePresensiPondokFilament thead th.rp-col-num,
         .fi-table thead th.rp-col-num {
-            width: 35px !important;
+            width: 39px !important;
         }
+        .app-content #tablePresensiPondokFilament thead th.rp-col-alfa,
         .fi-table thead th.rp-col-alfa {
-            width: 38px !important;
-            padding-right: 6px;
+            width: 42px !important;
+            padding: 9px 5px 9px 1px !important;
         }
         .fi-table tbody tr.fi-row-santri td:first-child {
             padding-left: 10px;
+        }
+        .fi-table tbody tr.fi-row-santri td.rp-col-alfa {
+            padding-right: 5px;
         }
         .fi-nama-link {
             font-size: 12px;
@@ -895,10 +916,16 @@
     .dark-mode .rp-filter-actions-bar {
         border-top-color: #1e293b;
     }
+    .dark-mode .app-content #tablePresensiPondokFilament thead th,
     .dark-mode .fi-table thead th {
-        background: #0B1F40;
-        color: #f8fafc;
-        border-bottom: none;
+        background: #0B1F40 !important;
+        color: #f8fafc !important;
+        border: none !important;
+        box-shadow: 1px 0 0 #0B1F40;
+    }
+    .dark-mode .app-content #tablePresensiPondokFilament thead th.rp-col-alfa,
+    .dark-mode .fi-table thead th.rp-col-alfa {
+        box-shadow: none;
     }
     .dark-mode .fi-table tbody tr.fi-row-santri td {
         background: #141c28;

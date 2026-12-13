@@ -12770,21 +12770,23 @@ html.dark-mode .rkp-sheet-handle span {
 
   .rkp-m-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 38px 38px 38px 38px;
-    gap: 5px;
+    grid-template-columns: minmax(0, 1fr) 42px 42px 38px 42px;
+    gap: 2px;
     align-items: center;
-    padding: 9px 10px;
+    padding: 10px 8px 10px 12px;
     border-radius: 12px;
-    background: #f1f5f9;
-    font-size: 11.5px;
+    background: var(--ui-navy-header, #0F2C59);
+    font-size: 10px;
     font-weight: 700;
-    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    color: #ffffff;
     margin-bottom: 8px;
   }
 
   html.dark-mode .rkp-m-header {
-    background: #1e293b;
-    color: #94a3b8;
+    background: var(--ui-navy-header-dark, #0B1F40);
+    color: #f8fafc;
   }
 
   .rkp-m-col-nama {
@@ -12793,6 +12795,7 @@ html.dark-mode .rkp-sheet-handle span {
 
   .rkp-m-col-num {
     text-align: center;
+    white-space: nowrap;
   }
 
   .rkp-m-list {
@@ -12804,10 +12807,10 @@ html.dark-mode .rkp-sheet-handle span {
   .rkp-m-row {
     width: 100%;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 38px 38px 38px 38px;
-    gap: 5px;
+    grid-template-columns: minmax(0, 1fr) 42px 42px 38px 42px;
+    gap: 2px;
     align-items: center;
-    padding: 12px 10px;
+    padding: 11px 8px 11px 12px;
     border-radius: 14px;
     background: var(--bg-surface, #ffffff);
     border: 1px solid #eef2f7;
@@ -13156,6 +13159,36 @@ html.dark-mode .fi-ta-header-toolbar {
   border-bottom: none !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
   vertical-align: middle;
+}
+
+/* Mobile compact override: cegah padding 16px menabrak kolom angka sempit di tabel Rekap */
+@media (max-width: 768px) {
+  .app-content .fi-table thead th {
+    font-size: 10px !important;
+    letter-spacing: 0.01em !important;
+    padding: 10px 2px !important;
+    border: none !important;
+  }
+  .app-content .fi-table thead th:first-child {
+    padding: 10px 6px 10px 12px !important;
+  }
+  .app-content .fi-table thead th.rp-col-alfa {
+    padding: 10px 6px 10px 2px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .app-content .fi-table thead th {
+    font-size: 9.5px !important;
+    letter-spacing: 0 !important;
+    padding: 9px 1px !important;
+  }
+  .app-content .fi-table thead th:first-child {
+    padding: 9px 4px 9px 10px !important;
+  }
+  .app-content .fi-table thead th.rp-col-alfa {
+    padding: 9px 5px 9px 1px !important;
+  }
 }
 
 html.dark-mode .app-content .fi-ta-table thead th,
