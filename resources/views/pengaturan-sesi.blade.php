@@ -1,32 +1,88 @@
 @php
     $sesisJson = $sesis->map(function ($s) {
-        $allocDeviceIds = isset($s->allocations) ? $s->allocations->pluck('device_id')->filter()->join(' ') : '';
-        $allocTargets = isset($s->allocations) ? $s->allocations->pluck('target_filter')->filter()->join(' ') : '';
+        $allocs = isset($s->allocations) ? $s->allocations : collect();
+        $allocDeviceIds = $allocs->pluck('device_id')->filter()->join(' ');
+        $allocTargets = $allocs->pluck('target_filter')->filter()->join(' ');
+
+        $allocationsList = $allocs->map(function ($alloc) {
+            $genderTag = $alloc->target_gender === 'L' ? ' [Putra]' : ($alloc->target_gender === 'P' ? ' [Putri]' : '');
+            $targetDetail = '';
+            if ($alloc->target_kategori === 'kamar' && $alloc->target_filter) {
+                $targetDetail = 'Kamar: ' . \Illuminate\Support\Str::limit($alloc->target_filter, 32);
+            } elseif ($alloc->target_kategori === 'kelas_pengajian' && $alloc->target_filter) {
+                $targetDetail = 'Pengajian: ' . \Illuminate\Support\Str::limit($alloc->target_filter, 32);
+            } elseif ($alloc->target_kategori === 'kelas_sekolah' && $alloc->target_filter) {
+                $targetDetail = 'Sekolah: ' . $alloc->target_filter;
+            }
+
+            return [
+                'device_id'     => ($alloc->device_id ?: 'Semua Mesin') . $genderTag,
+                'lokasi'        => $alloc->device?->nama_lokasi ?: '',
+                'gender'        => $alloc->target_gender ?? '',
+                'target_detail' => $targetDetail,
+            ];
+        })->values()->all();
+
+        $targetKat = $s->target_kategori ?? 'semua_santri';
+        if ($allocs->isNotEmpty()) {
+            $targetSummary = $allocs->map(function ($a) {
+                $g = $a->target_gender === 'L' ? 'Putra' : ($a->target_gender === 'P' ? 'Putri' : '');
+                return match($a->target_kategori) {
+                    'gender'          => ($g ? "Khusus {$g}" : 'Semua Santri'),
+                    'kamar'           => 'Kamar: ' . ($a->target_filter ?: 'Semua') . ($g ? " [{$g}]" : ''),
+                    'kelas_pengajian' => 'Pengajian: ' . ($a->target_filter ?: 'Semua') . ($g ? " [{$g}]" : ''),
+                    'kelas_sekolah'   => 'Sekolah: ' . ($a->target_filter ?: 'Semua') . ($g ? " [{$g}]" : ''),
+                    'pegawai'         => 'Pegawai',
+                    default           => 'Semua Santri' . ($g ? " [{$g}]" : ''),
+                };
+            })->unique()->values()->implode(' • ');
+        } elseif ($targetKat === 'kamar_khusus') {
+            $targetSummary = 'Kamar: ' . ($s->target_filter ?: 'Reguler');
+        } elseif ($targetKat === 'sekolah') {
+            $targetSummary = 'Sekolah (' . ($s->target_filter ?: 'Semua Siswa') . ')';
+        } elseif ($targetKat === 'pegawai') {
+            $targetSummary = 'Guru & Pegawai';
+        } else {
+            $targetSummary = 'Semua Santri';
+        }
+
         return [
-            'id' => $s->id,
-            'kode_sesi' => $s->kode_sesi,
-            'nama_sesi' => $s->nama_sesi,
-            'jam_mulai' => substr((string) $s->jam_mulai, 0, 5),
-            'jam_selesai' => substr((string) $s->jam_selesai, 0, 5),
-            'toleransi_menit' => (int) ($s->toleransi_menit ?? 15),
+            'id'               => $s->id,
+            'kode_sesi'        => $s->kode_sesi,
+            'nama_sesi'        => $s->nama_sesi,
+            'jam_mulai'        => substr((string) $s->jam_mulai, 0, 5),
+            'jam_selesai'      => substr((string) $s->jam_selesai, 0, 5),
+            'toleransi_menit'  => (int) ($s->toleransi_menit ?? 15),
             'device_id_target' => $s->device_id_target ?? '',
-            'nama_lokasi' => $s->nama_lokasi ?? '',
-            'kategori' => strtolower((string) ($s->kategori ?? 'sholat')),
-            'target_kategori' => $s->target_kategori ?? 'semua_santri',
-            'target_filter' => $s->target_filter ?? '',
-            'alloc_devices' => $allocDeviceIds,
-            'alloc_targets' => $allocTargets,
+            'nama_lokasi'      => $s->nama_lokasi ?? '',
+            'kategori'         => strtolower((string) ($s->kategori ?? 'sholat')),
+            'target_kategori'  => $targetKat,
+            'target_filter'    => $s->target_filter ?? '',
+            'alloc_devices'    => $allocDeviceIds,
+            'alloc_targets'    => $allocTargets,
+            'allocations_list' => $allocationsList,
+            'target_summary'   => $targetSummary,
+            'edit_url'         => route('pengaturan.sesi.edit', $s->id),
         ];
     })->values();
 
     $devicesJson = $allDevices->map(function ($d) {
+        $lastSeenLabel = $d->last_seen_at
+            ? 'Terhubung ' . \Carbon\Carbon::parse($d->last_seen_at)->diffForHumans()
+            : 'Belum pernah mengirim sinyal';
+
         return [
-            'id' => $d->id,
-            'device_id' => $d->device_id,
-            'nama_lokasi' => $d->nama_lokasi ?? '',
-            'kategori_area' => strtolower((string) ($d->kategori_area ?? 'pondok')),
-            'ip_address' => $d->ip_address ?? '',
-            'status_aktif' => (bool) $d->status_aktif,
+            'id'              => $d->id,
+            'device_id'       => $d->device_id,
+            'nama_lokasi'     => $d->nama_lokasi ?? '',
+            'kategori_area'   => strtolower((string) ($d->kategori_area ?? 'pondok')),
+            'ip_address'      => $d->ip_address ?? '',
+            'status_aktif'    => (bool) $d->status_aktif,
+            'total_sesi'      => (int) ($d->total_sesi ?? 0),
+            'is_unlabeled'    => str_contains(strtolower((string) ($d->nama_lokasi ?? '')), 'belum diberi lokasi'),
+            'last_seen_label' => $lastSeenLabel,
+            'toggle_url'      => route('pengaturan.sesi.device.toggle', $d->id),
+            'delete_url'      => route('pengaturan.sesi.device.destroy', $d->id),
         ];
     })->values();
 
@@ -249,35 +305,148 @@
             box-shadow: 0 3px 10px rgba(0, 82, 255, 0.24);
         }
 
-        /* Flutter Elevated Cards */
-        .ps-fl-card {
-            background: #ffffff;
-            border: 1.5px solid #e2e8f0;
-            border-radius: 18px;
-            padding: 14px;
-            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+        /* Compact Mobile Table (Pas Layar, 0px Geser Horizontal) */
+        .ps-m-tap-hint {
             display: flex;
-            flex-direction: column;
-            gap: 10px;
-            transition: border-color 0.15s ease, background-color 0.15s ease;
+            align-items: center;
+            gap: 6px;
+            font-size: 11.5px;
+            font-weight: 500;
+            color: #64748b;
+            padding: 0 2px;
         }
-        .ps-fl-card.is-selected {
-            border-color: #0052FF;
-            background: #f8faff;
-            box-shadow: 0 4px 14px rgba(0, 82, 255, 0.1);
+        .ps-m-table-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        }
+        .ps-m-table {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+        }
+        .ps-m-table thead th {
+            background: #0F2C59 !important;
+            color: #ffffff !important;
+            font-size: 10px !important;
+            font-weight: 700 !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.03em !important;
+            padding: 10px 6px !important;
+            border: none !important;
+            text-align: left;
+            vertical-align: middle;
+        }
+        .ps-m-table thead th.col-chk {
+            width: 34px;
+            text-align: center;
+            padding: 10px 2px 10px 8px !important;
+        }
+        .ps-m-table thead th.col-waktu {
+            width: 92px;
+            text-align: left;
+        }
+        .ps-m-table thead th.col-area {
+            width: 72px;
+            text-align: center;
+        }
+        .ps-m-table thead th.col-status {
+            width: 78px;
+            text-align: right;
+            padding-right: 10px !important;
+        }
+        .ps-m-table tbody tr.ps-m-row {
+            border-bottom: 1px solid #f1f5f9;
+            background: #ffffff;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            transition: background-color 0.12s ease;
+        }
+        .ps-m-table tbody tr.ps-m-row:last-child {
+            border-bottom: none;
+        }
+        .ps-m-table tbody tr.ps-m-row:active {
+            background: #eff6ff;
+        }
+        .ps-m-table tbody tr.ps-m-row.is-selected {
+            background: #f0f6ff;
+        }
+        .ps-m-table tbody td {
+            padding: 10px 6px;
+            vertical-align: middle;
+            font-size: 12.5px;
+            color: #0f172a;
+        }
+        .ps-m-table tbody td.col-chk {
+            width: 34px;
+            text-align: center;
+            padding: 10px 2px 10px 8px;
+        }
+        .ps-m-table tbody td.col-status {
+            text-align: right;
+            padding-right: 8px;
+        }
+        .ps-m-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.28;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-word;
+        }
+        .ps-m-sub {
+            margin-top: 2px;
+            font-size: 10.5px;
+            color: #64748b;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .ps-m-time-main {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #1d4ed8;
+            white-space: nowrap;
+            line-height: 1.25;
+        }
+        .ps-m-time-sub {
+            margin-top: 2px;
+            font-size: 10px;
+            font-weight: 600;
+            color: #64748b;
+            white-space: nowrap;
+        }
+        .ps-m-status-wrap {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 3px;
+            white-space: nowrap;
+        }
+        .ps-m-chevron {
+            width: 14px;
+            height: 14px;
+            color: #94a3b8;
+            flex-shrink: 0;
         }
         .ps-fl-detail-box {
             background: #f8fafc;
             border: 1px solid #f1f5f9;
             border-radius: 13px;
-            padding: 10px 12px;
+            padding: 11px 12px;
             display: flex;
             flex-direction: column;
             gap: 8px;
         }
         .ps-fl-action-btn {
-            min-height: 39px;
-            padding: 8px 10px;
+            min-height: 41px;
+            padding: 9px 10px;
             border-radius: 12px;
             font-size: 12.5px;
             font-weight: 700;
@@ -291,6 +460,64 @@
         }
         .ps-fl-action-btn:active {
             transform: scale(0.97);
+        }
+
+        /* Dark Mode Mobile Table & Sheet */
+        html.dark-mode .ps-m-table-card {
+            background: #141c28;
+            border-color: #263449;
+        }
+        html.dark-mode .ps-m-table thead th {
+            background: #0B1F40 !important;
+            color: #f8fafc !important;
+        }
+        html.dark-mode .ps-m-table tbody tr.ps-m-row {
+            background: #141c28;
+            border-bottom-color: #1e293b;
+        }
+        html.dark-mode .ps-m-table tbody tr.ps-m-row.is-selected {
+            background: rgba(29, 78, 216, 0.16);
+        }
+        html.dark-mode .ps-m-title {
+            color: #f8fafc;
+        }
+        html.dark-mode .ps-m-sub,
+        html.dark-mode .ps-m-time-sub,
+        html.dark-mode .ps-m-tap-hint {
+            color: #94a3b8;
+        }
+        html.dark-mode .ps-m-time-main {
+            color: #60a5fa;
+        }
+        html.dark-mode .ps-mobile-sheet {
+            background: #141c28;
+            color: #f8fafc;
+        }
+        html.dark-mode .ps-fl-detail-box {
+            background: #0f172a;
+            border-color: #1e293b;
+        }
+
+        @media (max-width: 380px) {
+            .ps-m-table thead th {
+                font-size: 9.5px !important;
+                padding: 9px 4px !important;
+            }
+            .ps-m-table thead th.col-waktu {
+                width: 84px;
+            }
+            .ps-m-table thead th.col-status {
+                width: 72px;
+            }
+            .ps-m-table tbody td {
+                padding: 9px 4px;
+            }
+            .ps-m-title {
+                font-size: 12.5px;
+            }
+            .ps-m-time-main {
+                font-size: 11px;
+            }
         }
 
         /* Sticky Mobile Bottom Bar (Flutter FAB / Bulk Bar) */
@@ -363,8 +590,7 @@
             display: block;
             position: fixed;
             inset: 0;
-            background: rgba(15, 23, 42, 0.5);
-            backdrop-filter: blur(2px);
+            background: rgba(15, 23, 42, 0.54);
             z-index: 180;
         }
         .ps-mobile-sheet {
@@ -1545,192 +1771,99 @@
                 </div>
             </div>
 
-            <!-- Daftar Kartu Sesi Presensi -->
-            @forelse($sesis as $s)
-                @php
-                    $jamMulaiShort = substr((string) $s->jam_mulai, 0, 5);
-                    $jamSelesaiShort = substr((string) $s->jam_selesai, 0, 5);
-                    $targetKat = $s->target_kategori ?? 'semua_santri';
-                    $kat = strtolower((string) ($s->kategori ?? 'sholat'));
+            <!-- Petunjuk Ringkas -->
+            <div class="ps-m-tap-hint">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+                <span>Ketuk baris sesi untuk melihat detail perangkat, target &amp; aksi</span>
+            </div>
 
-                    $kategoriPill = match($kat) {
-                        'sholat' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                        'pengajian' => 'bg-teal-50 text-teal-700 border-teal-200',
-                        'sekolah' => 'bg-amber-50 text-amber-700 border-amber-200',
-                        'makan' => 'bg-purple-50 text-purple-700 border-purple-200',
-                        'pegawai' => 'bg-[#EFF4FF] text-[#0052FF] border-[#0052FF]/25',
-                        default => 'bg-slate-100 text-slate-700 border-slate-200',
-                    };
-                @endphp
-                <div x-show="isSesiRowVisible({{ $s->id }})"
-                     :class="isSesiSelected({{ $s->id }}) ? 'is-selected' : ''"
-                     class="ps-fl-card">
-                    <!-- Header Kartu: Checkbox + Nama + Kode + Status Live -->
-                    <div class="flex items-start gap-2.5">
-                        <input type="checkbox"
-                               :checked="isSesiSelected({{ $s->id }})"
-                               @change="toggleSesiSelect({{ $s->id }}, $event.target.checked)"
-                               class="w-4 h-4 mt-1 rounded border-slate-300 text-[#0052FF] accent-[#0052FF] shrink-0 cursor-pointer"
-                               aria-label="Pilih {{ $s->nama_sesi }}">
-
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="text-[14.5px] font-extrabold text-slate-900 leading-snug break-words">{{ $s->nama_sesi }}</div>
-                                <template x-if="isTimeActive('{{ $jamMulaiShort }}', '{{ $jamSelesaiShort }}')">
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10.5px] font-extrabold shrink-0">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                                        Aktif
-                                    </span>
-                                </template>
-                                <template x-if="!isTimeActive('{{ $jamMulaiShort }}', '{{ $jamSelesaiShort }}')">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-[10.5px] font-bold shrink-0">
-                                        Standby
-                                    </span>
-                                </template>
-                            </div>
-
-                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[11px] font-bold">
-                                    {{ $s->kode_sesi }}
-                                </span>
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-bold capitalize {{ $kategoriPill }}">
-                                    {{ $kat }}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Highlight Bar Jam & Toleransi -->
-                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#EFF4FF]/70 border border-[#0052FF]/15">
-                        <div class="inline-flex items-center gap-1.5 font-mono text-[12.5px] font-extrabold text-[#0052FF]">
-                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                                <circle cx="12" cy="12" r="9"></circle>
-                                <polyline points="12 7 12 12 15 14"></polyline>
-                            </svg>
-                            <span>{{ $jamMulaiShort }} – {{ $jamSelesaiShort }} WIB</span>
-                        </div>
-                        <span class="text-[11px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded-lg border border-slate-200 shrink-0">
-                            @if(($s->toleransi_menit ?? 0) > 0)
-                                Toleransi {{ $s->toleransi_menit }} mnt
-                            @else
-                                Tanpa batas
-                            @endif
-                        </span>
-                    </div>
-
-                    <!-- Detail Perangkat ESP32 & Target Peserta -->
-                    <div class="ps-fl-detail-box">
-                        <div>
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Perangkat ESP32</div>
-                            @if(isset($s->allocations) && $s->allocations->isNotEmpty())
-                                <div class="flex flex-col gap-1.5">
-                                    @foreach($s->allocations as $alloc)
-                                        @php
-                                            $genderTag = '';
-                                            if ($alloc->target_gender === 'L') {
-                                                $genderTag = ' [Putra]';
-                                            } elseif ($alloc->target_gender === 'P') {
-                                                $genderTag = ' [Putri]';
-                                            }
-                                            $badgeColor = match($alloc->target_gender) {
-                                                'L' => 'bg-[#EFF4FF] text-[#0052FF] border-[#0052FF]/20',
-                                                'P' => 'bg-pink-50 text-pink-700 border-pink-200',
-                                                default => 'bg-white text-slate-800 border-slate-200',
-                                            };
-                                            $targetDetail = '';
-                                            if ($alloc->target_kategori === 'kamar' && $alloc->target_filter) {
-                                                $targetDetail = 'Kamar: ' . \Illuminate\Support\Str::limit($alloc->target_filter, 24);
-                                            } elseif ($alloc->target_kategori === 'kelas_pengajian' && $alloc->target_filter) {
-                                                $targetDetail = 'Pengajian: ' . \Illuminate\Support\Str::limit($alloc->target_filter, 24);
-                                            } elseif ($alloc->target_kategori === 'kelas_sekolah' && $alloc->target_filter) {
-                                                $targetDetail = 'Sekolah: ' . $alloc->target_filter;
-                                            }
-                                        @endphp
-                                        <div class="flex flex-wrap items-center gap-1.5">
-                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border {{ $badgeColor }}">
-                                                <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                                    <rect x="4" y="4" width="16" height="16" rx="2"></rect>
-                                                    <rect x="9" y="9" width="6" height="6"></rect>
-                                                </svg>
-                                                <span class="break-all">{{ $alloc->device_id ?: 'Semua Mesin' }}{{ $genderTag }}</span>
+            <!-- Tabel Ringkas Mobile Jadwal Sesi (Pas Layar, Tanpa Geser) -->
+            @if($sesis->isNotEmpty())
+            <div class="ps-m-table-card" x-show="filteredSesiIds().length > 0">
+                <table class="ps-m-table no-flutter-mobile" data-no-flutter-mobile="true">
+                    <thead>
+                        <tr>
+                            <th class="col-chk">
+                                <input type="checkbox"
+                                       :checked="isAllPageSesiSelected()"
+                                       @change="toggleSelectPageSesi($event.target.checked)"
+                                       class="w-3.5 h-3.5 rounded border-white/50 accent-[#2563EB] cursor-pointer"
+                                       aria-label="Pilih semua sesi">
+                            </th>
+                            <th>Sesi</th>
+                            <th class="col-waktu">Waktu</th>
+                            <th class="col-status">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($sesis as $s)
+                            @php
+                                $jamMulaiShort = substr((string) $s->jam_mulai, 0, 5);
+                                $jamSelesaiShort = substr((string) $s->jam_selesai, 0, 5);
+                                $kat = strtolower((string) ($s->kategori ?? 'sholat'));
+                            @endphp
+                            <tr x-show="isSesiRowVisible({{ $s->id }})"
+                                :class="isSesiSelected({{ $s->id }}) ? 'is-selected' : ''"
+                                @click="openMobileSesiDetail({{ $s->id }})"
+                                class="ps-m-row">
+                                <td class="col-chk" @click.stop>
+                                    <input type="checkbox"
+                                           :checked="isSesiSelected({{ $s->id }})"
+                                           @change="toggleSesiSelect({{ $s->id }}, $event.target.checked)"
+                                           class="w-4 h-4 rounded border-slate-300 text-[#0052FF] accent-[#0052FF] cursor-pointer"
+                                           aria-label="Pilih {{ $s->nama_sesi }}">
+                                </td>
+                                <td>
+                                    <div class="ps-m-title">{{ $s->nama_sesi }}</div>
+                                    <div class="ps-m-sub">
+                                        <span class="capitalize font-semibold">{{ $kat }}</span>
+                                        <span>&bull;</span>
+                                        <span class="font-mono">{{ $s->kode_sesi }}</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="ps-m-time-main">{{ $jamMulaiShort }}–{{ $jamSelesaiShort }}</div>
+                                    <div class="ps-m-time-sub">
+                                        @if(($s->toleransi_menit ?? 0) > 0)
+                                            Tol. {{ $s->toleransi_menit }} mnt
+                                        @else
+                                            Tanpa batas
+                                        @endif
+                                    </div>
+                                </td>
+                                <td class="col-status">
+                                    <span class="ps-m-status-wrap">
+                                        <template x-if="isTimeActive('{{ $jamMulaiShort }}', '{{ $jamSelesaiShort }}')">
+                                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                Aktif
                                             </span>
-                                            @if($alloc->device && $alloc->device->nama_lokasi)
-                                                <span class="text-[11.5px] text-slate-600 font-medium">{{ $alloc->device->nama_lokasi }}</span>
-                                            @endif
-                                            @if($targetDetail)
-                                                <span class="text-[11px] text-slate-400">&bull; {{ $targetDetail }}</span>
-                                            @endif
-                                        </div>
-                                    @endforeach
-                                </div>
-                            @elseif($s->device_id_target)
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#EFF4FF] text-[#0052FF] border border-[#0052FF]/20 font-mono text-[11px] font-bold">
-                                        {{ $s->device_id_target }}
+                                        </template>
+                                        <template x-if="!isTimeActive('{{ $jamMulaiShort }}', '{{ $jamSelesaiShort }}')">
+                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-[10px] font-bold">
+                                                Standby
+                                            </span>
+                                        </template>
+                                        <svg class="ps-m-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                            <polyline points="9 18 15 12 9 6"></polyline>
+                                        </svg>
                                     </span>
-                                    <span class="text-[12px] font-medium text-slate-600">{{ $s->nama_lokasi ?? 'Lokasi belum diatur' }}</span>
-                                </div>
-                            @else
-                                <div class="text-[12.5px] font-bold text-slate-700">Semua Perangkat <span class="font-normal text-slate-400">(Lintas lokasi / Global)</span></div>
-                            @endif
-                        </div>
-
-                        <div class="pt-2 border-t border-slate-200/70 flex items-start justify-between gap-3">
-                            <span class="text-[11.5px] font-semibold text-slate-500 shrink-0">Target Peserta</span>
-                            <div class="text-[12px] font-bold text-slate-800 text-right break-words">
-                                @if(isset($s->allocations) && $s->allocations->isNotEmpty())
-                                    @php
-                                        $targetSummariesMobile = $s->allocations->map(function($a) {
-                                            $g = $a->target_gender === 'L' ? 'Putra' : ($a->target_gender === 'P' ? 'Putri' : '');
-                                            return match($a->target_kategori) {
-                                                'gender' => ($g ? "Khusus $g" : 'Semua Santri'),
-                                                'kamar' => 'Kamar: ' . ($a->target_filter ?: 'Semua') . ($g ? " [$g]" : ''),
-                                                'kelas_pengajian' => 'Pengajian: ' . ($a->target_filter ?: 'Semua') . ($g ? " [$g]" : ''),
-                                                'kelas_sekolah' => 'Sekolah: ' . ($a->target_filter ?: 'Semua') . ($g ? " [$g]" : ''),
-                                                'pegawai' => 'Pegawai',
-                                                default => 'Semua Santri' . ($g ? " [$g]" : ''),
-                                            };
-                                        })->unique()->values();
-                                    @endphp
-                                    <span>{{ $targetSummariesMobile->implode(' • ') }}</span>
-                                @elseif($targetKat === 'kamar_khusus')
-                                    <span>Kamar: {{ $s->target_filter ?: 'Reguler' }}</span>
-                                @elseif($targetKat === 'sekolah')
-                                    <span>Sekolah ({{ $s->target_filter ?: 'Semua Siswa' }})</span>
-                                @elseif($targetKat === 'pegawai')
-                                    <span>Guru &amp; Pegawai</span>
-                                @else
-                                    <span>Semua Santri</span>
-                                @endif
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Tombol Aksi 1-Tap (Edit & Hapus) -->
-                    <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
-                        <a href="{{ route('pengaturan.sesi.edit', $s->id) }}"
-                           class="ps-fl-action-btn bg-[#EFF4FF] border border-[#BFDBFE] text-[#0052FF]">
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                            </svg>
-                            <span>Edit Sesi</span>
-                        </a>
-                        <button type="button"
-                                @click="confirmDeleteSesi({{ $s->id }}, @js($s->nama_sesi), @js($s->kode_sesi))"
-                                class="ps-fl-action-btn bg-rose-50 border border-rose-200 text-rose-600">
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                            <span>Hapus</span>
-                        </button>
-                    </div>
-                </div>
-            @empty
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @else
                 <div class="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center">
                     <div class="text-sm font-bold text-slate-800">Belum Ada Sesi Presensi</div>
                     <p class="text-xs text-slate-500 mt-1">Ketuk tombol <strong>Tambah Sesi Baru</strong> di bagian bawah layar.</p>
                 </div>
-            @endforelse
+            @endif
 
             @if($sesis->isNotEmpty())
                 <div x-show="filteredSesiIds().length === 0" x-cloak
@@ -1830,106 +1963,78 @@
                 </span>
             </div>
 
-            @forelse($allDevices as $dev)
-                @php
-                    $isNewUnlabeled = str_contains(strtolower((string) $dev->nama_lokasi), 'belum diberi lokasi');
-                    $lastSeenFormatted = $dev->last_seen_at
-                        ? \Carbon\Carbon::parse($dev->last_seen_at)->diffForHumans()
-                        : null;
-                @endphp
-                <div x-show="matchesDeviceFilter({{ $dev->id }})" class="ps-fl-card">
-                    <div class="flex items-start gap-3">
-                        <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border {{ $dev->status_aktif ? 'bg-emerald-50 border-emerald-200 text-emerald-600' : 'bg-rose-50 border-rose-200 text-rose-500' }}">
-                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <rect x="4" y="4" width="16" height="16" rx="2"></rect>
-                                <rect x="9" y="9" width="6" height="6"></rect>
-                            </svg>
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="text-[14.5px] font-extrabold leading-snug break-words {{ $isNewUnlabeled ? 'text-amber-700' : 'text-slate-900' }}">
-                                    {{ $dev->nama_lokasi }}
-                                </div>
-                                @if($dev->status_aktif)
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10.5px] font-extrabold shrink-0">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                        Aktif
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-600 text-[10.5px] font-bold shrink-0">
-                                        Nonaktif
-                                    </span>
-                                @endif
-                            </div>
-                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#EFF4FF] text-[#0052FF] border border-[#0052FF]/20 font-mono text-[11px] font-bold break-all">
-                                    {{ $dev->device_id }}
-                                </span>
-                                @if($isNewUnlabeled)
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[10.5px] font-bold">
-                                        Beri Nama Lokasi
-                                    </span>
-                                @endif
-                            </div>
-                        </div>
-                    </div>
+            <!-- Petunjuk Ringkas Perangkat -->
+            <div class="ps-m-tap-hint">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+                <span>Ketuk baris perangkat untuk melihat IP, koneksi &amp; aksi</span>
+            </div>
 
-                    <div class="ps-fl-detail-box">
-                        <div class="flex items-center justify-between gap-2 text-[12px]">
-                            <span class="font-semibold text-slate-500">Area &amp; Sesi</span>
-                            <span class="font-bold text-slate-800">
-                                <span class="capitalize">{{ strtolower($dev->kategori_area) }}</span>
-                                <span class="text-slate-300 mx-1">&bull;</span>
-                                <span class="text-[#0052FF]">{{ $dev->total_sesi }} sesi</span>
-                            </span>
-                        </div>
-                        @if(!empty($dev->ip_address))
-                        <div class="flex items-center justify-between gap-2 text-[12px]">
-                            <span class="font-semibold text-slate-500">Alamat IP</span>
-                            <span class="font-mono font-bold text-slate-800">{{ $dev->ip_address }}</span>
-                        </div>
-                        @endif
-                        <div class="flex items-center justify-between gap-2 text-[12px]">
-                            <span class="font-semibold text-slate-500">Koneksi</span>
-                            <span class="font-semibold text-slate-700 text-right">
-                                {{ $lastSeenFormatted ? 'Terhubung ' . $lastSeenFormatted : 'Belum pernah mengirim sinyal' }}
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100">
-                        <button type="button"
-                                @click="openEditDeviceModal({{ $dev->id }}, @js($dev->device_id), @js($dev->nama_lokasi), @js($dev->kategori_area))"
-                                class="ps-fl-action-btn bg-[#EFF4FF] border border-[#BFDBFE] text-[#0052FF]">
-                            <span>Lokasi</span>
-                        </button>
-                        <form action="{{ route('pengaturan.sesi.device.toggle', $dev->id) }}" method="POST" class="m-0">
-                            @csrf
-                            @method('PATCH')
-                            <button type="submit"
-                                    class="ps-fl-action-btn {{ $dev->status_aktif ? 'bg-amber-50 border border-amber-200 text-amber-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-700' }}">
-                                <span>{{ $dev->status_aktif ? 'Matikan' : 'Aktifkan' }}</span>
-                            </button>
-                        </form>
-                        <form action="{{ route('pengaturan.sesi.device.destroy', $dev->id) }}" method="POST" class="m-0"
-                              onsubmit="return confirm('Hapus perangkat {{ $dev->device_id }}? Sesi yang terhubung ke alat ini akan otomatis dikembalikan ke Semua Perangkat (Global).');">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit"
-                                    class="ps-fl-action-btn bg-rose-50 border border-rose-200 text-rose-600">
-                                <span>Hapus</span>
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            @empty
+            <!-- Tabel Ringkas Mobile Perangkat ESP32 (Pas Layar, Tanpa Geser) -->
+            @if($allDevices->isNotEmpty())
+            <div class="ps-m-table-card" x-show="filteredDevicesCount() > 0">
+                <table class="ps-m-table no-flutter-mobile" data-no-flutter-mobile="true">
+                    <thead>
+                        <tr>
+                            <th>Perangkat / Lokasi</th>
+                            <th class="col-area">Area</th>
+                            <th class="col-status">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($allDevices as $dev)
+                            @php
+                                $isNewUnlabeled = str_contains(strtolower((string) $dev->nama_lokasi), 'belum diberi lokasi');
+                            @endphp
+                            <tr x-show="matchesDeviceFilter({{ $dev->id }})"
+                                @click="openMobileDeviceDetail({{ $dev->id }})"
+                                class="ps-m-row">
+                                <td>
+                                    <div class="ps-m-title {{ $isNewUnlabeled ? '!text-amber-700' : '' }}">{{ $dev->nama_lokasi }}</div>
+                                    <div class="ps-m-sub font-mono">{{ $dev->device_id }}</div>
+                                </td>
+                                <td style="text-align:center;">
+                                    <div class="text-[11.5px] font-bold capitalize text-slate-700">{{ strtolower($dev->kategori_area) }}</div>
+                                    <div class="ps-m-time-sub">{{ $dev->total_sesi }} sesi</div>
+                                </td>
+                                <td class="col-status">
+                                    <span class="ps-m-status-wrap">
+                                        @if($dev->status_aktif)
+                                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                Aktif
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-600 text-[10px] font-bold">
+                                                Off
+                                            </span>
+                                        @endif
+                                        <svg class="ps-m-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                            <polyline points="9 18 15 12 9 6"></polyline>
+                                        </svg>
+                                    </span>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <div x-show="filteredDevicesCount() === 0" x-cloak
+                 class="bg-white border border-dashed border-slate-300 rounded-2xl p-7 text-center">
+                <div class="text-sm font-bold text-slate-800">Tidak ada perangkat yang cocok</div>
+                <p class="text-xs text-slate-500 mt-1">Coba ubah kata kunci pencarian atau reset filter.</p>
+            </div>
+            @else
                 <div class="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center">
                     <div class="text-sm font-bold text-slate-900">Belum Ada Perangkat ESP32</div>
                     <p class="text-xs text-slate-500 mt-1 leading-relaxed">
                         Nyalakan ESP32 atau tap 1 kartu NFC agar serial hardware otomatis terdeteksi.
                     </p>
                 </div>
-            @endforelse
+            @endif
         </div>
     </div>
 
@@ -2092,6 +2197,179 @@
                 <button type="button" @click="applyDeviceFilters()" class="ps-fl-fab-primary w-full">Terapkan Filter</button>
             </div>
         </div>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- BOTTOM SHEET DETAIL & AKSI: JADWAL SESI (MOBILE)        -->
+    <!-- ======================================================= -->
+    <div x-show="detailSesi !== null" x-cloak class="ps-mobile-sheet-backdrop" @click="closeMobileSesiDetail()"></div>
+    <div x-show="detailSesi !== null" x-cloak class="ps-mobile-sheet" id="mobileSesiDetailSheet" @keydown.escape.window="closeMobileSesiDetail()">
+        <div class="ps-fl-handle"></div>
+        <template x-if="detailSesi">
+            <div class="space-y-3.5">
+                <!-- Header Sheet -->
+                <div class="flex items-start justify-between gap-2.5">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[11px] font-bold" x-text="detailSesi.kode_sesi"></span>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#EFF4FF] text-[#1D4ED8] text-[11px] font-bold capitalize" x-text="detailSesi.kategori"></span>
+                            <template x-if="isTimeActive(detailSesi.jam_mulai, detailSesi.jam_selesai)">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10.5px] font-extrabold">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                    Aktif
+                                </span>
+                            </template>
+                            <template x-if="!isTimeActive(detailSesi.jam_mulai, detailSesi.jam_selesai)">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-[10.5px] font-bold">
+                                    Standby
+                                </span>
+                            </template>
+                        </div>
+                        <h3 class="text-[17px] font-extrabold text-slate-900 leading-snug mt-1.5 break-words" x-text="detailSesi.nama_sesi"></h3>
+                    </div>
+                    <button type="button" @click="closeMobileSesiDetail()" class="text-2xl leading-none text-slate-400 px-1 shrink-0" aria-label="Tutup">&times;</button>
+                </div>
+
+                <!-- Highlight Jam & Toleransi -->
+                <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#EFF4FF] border border-[#0052FF]/15">
+                    <div class="inline-flex items-center gap-1.5 font-mono text-[13px] font-extrabold text-[#1D4ED8]">
+                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <polyline points="12 7 12 12 15 14"></polyline>
+                        </svg>
+                        <span x-text="detailSesi.jam_mulai + ' – ' + detailSesi.jam_selesai + ' WIB'"></span>
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-700 bg-white px-2.5 py-0.5 rounded-lg border border-slate-200 shrink-0"
+                          x-text="detailSesi.toleransi_menit > 0 ? ('Toleransi ' + detailSesi.toleransi_menit + ' mnt') : 'Tanpa batas'"></span>
+                </div>
+
+                <!-- Detail Perangkat ESP32 & Target Peserta -->
+                <div class="ps-fl-detail-box">
+                    <div>
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Perangkat ESP32</div>
+                        <template x-if="detailSesi.allocations_list && detailSesi.allocations_list.length > 0">
+                            <div class="flex flex-col gap-1.5">
+                                <template x-for="(al, aIdx) in detailSesi.allocations_list" :key="'al-' + aIdx">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border bg-white text-slate-800 border-slate-200">
+                                            <span class="break-all" x-text="al.device_id"></span>
+                                        </span>
+                                        <span x-show="al.lokasi" class="text-[12px] text-slate-600 font-medium" x-text="al.lokasi"></span>
+                                        <span x-show="al.target_detail" class="text-[11px] text-slate-400" x-text="'• ' + al.target_detail"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                        <template x-if="(!detailSesi.allocations_list || detailSesi.allocations_list.length === 0) && detailSesi.device_id_target">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#EFF4FF] text-[#1D4ED8] border border-[#0052FF]/20 font-mono text-[11px] font-bold" x-text="detailSesi.device_id_target"></span>
+                                <span class="text-[12px] font-medium text-slate-600" x-text="detailSesi.nama_lokasi || 'Lokasi belum diatur'"></span>
+                            </div>
+                        </template>
+                        <template x-if="(!detailSesi.allocations_list || detailSesi.allocations_list.length === 0) && !detailSesi.device_id_target">
+                            <div class="text-[12.5px] font-bold text-slate-700">Semua Perangkat <span class="font-normal text-slate-400">(Lintas lokasi / Global)</span></div>
+                        </template>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-200/70 flex items-start justify-between gap-3">
+                        <span class="text-[12px] font-semibold text-slate-500 shrink-0">Target Peserta</span>
+                        <span class="text-[12.5px] font-bold text-slate-800 text-right break-words" x-text="detailSesi.target_summary"></span>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi -->
+                <div class="grid grid-cols-2 gap-2.5 pt-1">
+                    <a :href="detailSesi.edit_url"
+                       class="ps-fl-action-btn bg-[#1D4ED8] text-white border border-[#1D4ED8]">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                        <span>Edit Sesi</span>
+                    </a>
+                    <button type="button"
+                            @click="const s = detailSesi; closeMobileSesiDetail(); confirmDeleteSesi(s.id, s.nama_sesi, s.kode_sesi)"
+                            class="ps-fl-action-btn bg-rose-50 border border-rose-200 text-rose-600">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                        <span>Hapus</span>
+                    </button>
+                </div>
+            </div>
+        </template>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- BOTTOM SHEET DETAIL & AKSI: PERANGKAT ESP32 (MOBILE)    -->
+    <!-- ======================================================= -->
+    <div x-show="detailDevice !== null" x-cloak class="ps-mobile-sheet-backdrop" @click="closeMobileDeviceDetail()"></div>
+    <div x-show="detailDevice !== null" x-cloak class="ps-mobile-sheet" id="mobileDeviceDetailSheet" @keydown.escape.window="closeMobileDeviceDetail()">
+        <div class="ps-fl-handle"></div>
+        <template x-if="detailDevice">
+            <div class="space-y-3.5">
+                <div class="flex items-start justify-between gap-2.5">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#EFF4FF] text-[#1D4ED8] border border-[#0052FF]/20 font-mono text-[11px] font-bold break-all" x-text="detailDevice.device_id"></span>
+                            <span x-show="detailDevice.status_aktif" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10.5px] font-extrabold">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                Aktif
+                            </span>
+                            <span x-show="!detailDevice.status_aktif" class="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-600 text-[10.5px] font-bold">
+                                Nonaktif
+                            </span>
+                        </div>
+                        <h3 class="text-[17px] font-extrabold text-slate-900 leading-snug mt-1.5 break-words" x-text="detailDevice.nama_lokasi"></h3>
+                    </div>
+                    <button type="button" @click="closeMobileDeviceDetail()" class="text-2xl leading-none text-slate-400 px-1 shrink-0" aria-label="Tutup">&times;</button>
+                </div>
+
+                <div class="ps-fl-detail-box">
+                    <div class="flex items-center justify-between gap-2 text-[12.5px]">
+                        <span class="font-semibold text-slate-500">Area &amp; Sesi</span>
+                        <span class="font-bold text-slate-800">
+                            <span class="capitalize" x-text="detailDevice.kategori_area"></span>
+                            <span class="text-slate-300 mx-1">&bull;</span>
+                            <span class="text-[#1D4ED8]" x-text="detailDevice.total_sesi + ' sesi'"></span>
+                        </span>
+                    </div>
+                    <div x-show="detailDevice.ip_address" class="flex items-center justify-between gap-2 text-[12.5px]">
+                        <span class="font-semibold text-slate-500">Alamat IP</span>
+                        <span class="font-mono font-bold text-slate-800" x-text="detailDevice.ip_address"></span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 text-[12.5px]">
+                        <span class="font-semibold text-slate-500">Koneksi</span>
+                        <span class="font-semibold text-slate-700 text-right" x-text="detailDevice.last_seen_label"></span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 pt-1">
+                    <button type="button"
+                            @click="const d = detailDevice; closeMobileDeviceDetail(); openEditDeviceModal(d.id, d.device_id, d.nama_lokasi, d.kategori_area)"
+                            class="ps-fl-action-btn bg-[#1D4ED8] border border-[#1D4ED8] text-white">
+                        <span>Lokasi</span>
+                    </button>
+                    <form :action="detailDevice.toggle_url" method="POST" class="m-0">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit"
+                                :class="detailDevice.status_aktif ? 'bg-amber-50 border border-amber-200 text-amber-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'"
+                                class="ps-fl-action-btn">
+                            <span x-text="detailDevice.status_aktif ? 'Matikan' : 'Aktifkan'"></span>
+                        </button>
+                    </form>
+                    <form :action="detailDevice.delete_url" method="POST" class="m-0"
+                          @submit="if (!confirm('Hapus perangkat ' + detailDevice.device_id + '? Sesi yang terhubung ke alat ini akan otomatis dikembalikan ke Semua Perangkat (Global).')) $event.preventDefault()">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit"
+                                class="ps-fl-action-btn bg-rose-50 border border-rose-200 text-rose-600">
+                            <span>Hapus</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </template>
     </div>
 
 
@@ -2356,6 +2634,8 @@
             showSesiColPopover: false,
             showMobileSesiFilter: false,
             showMobileDeviceFilter: false,
+            detailSesi: null,
+            detailDevice: null,
             sesiCols: {
                 nama: true,
                 perangkat: true,
@@ -2632,6 +2912,22 @@
                     nama: nama,
                     kode: kode
                 };
+            },
+
+            openMobileSesiDetail(id) {
+                this.detailSesi = this.sesisData.find(s => Number(s.id) === Number(id)) || null;
+            },
+
+            closeMobileSesiDetail() {
+                this.detailSesi = null;
+            },
+
+            openMobileDeviceDetail(id) {
+                this.detailDevice = this.devicesData.find(d => Number(d.id) === Number(id)) || null;
+            },
+
+            closeMobileDeviceDetail() {
+                this.detailDevice = null;
             },
 
             openCreateDeviceModal() {

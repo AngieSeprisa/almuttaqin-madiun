@@ -46,7 +46,10 @@ class PengaturanSesiTest extends TestCase
         $response->assertSee('pengaturanSesiMobileFlutterView');
         $response->assertSee('ps-fl-hero');
         $response->assertSee('ps-fl-tabs');
-        $response->assertSee('ps-fl-card');
+        $response->assertSee('ps-m-table-card');
+        $response->assertSee('ps-m-table');
+        $response->assertSee('mobileSesiDetailSheet');
+        $response->assertSee('mobileDeviceDetailSheet');
         $response->assertSee('pengaturanSesiMobileBottomBar');
         $response->assertSee('mobileSesiFilterSheet');
         $response->assertSee('mobileDeviceFilterSheet');
