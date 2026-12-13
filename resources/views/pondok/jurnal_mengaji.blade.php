@@ -444,6 +444,8 @@
         gap: 10px;
         padding: 8px 14px;
         border-bottom: 1px solid var(--border-light, #f1f5f9);
+        content-visibility: auto;
+        contain-intrinsic-size: auto 48px;
     }
 
     .jm-absensi-row:last-child {
@@ -482,7 +484,6 @@
         border: 1px solid #cbd5e1;
         background: #ffffff;
         color: #475569;
-        transition: all 0.15s ease;
     }
 
     .dark-mode .jm-pill-btn {
@@ -890,7 +891,7 @@
                         <td style="text-align:center;">
                             <div class="action-btn-group" style="justify-content:center;">
                                 @if(!auth()->check() || auth()->user()->canDo('jurnal_mengaji', 'edit'))
-                                <button type="button" class="action-btn action-btn-edit" data-modal-target="modalEditJurnal{{ $item->id }}" title="Edit Jurnal & Absensi">
+                                <button type="button" class="action-btn action-btn-edit" onclick="openEditJurnalModal({{ (int) $item->id }}, false)" title="Edit Jurnal & Absensi">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                                         <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
@@ -898,7 +899,7 @@
                                 </button>
                                 @endif
                                 @if(!auth()->check() || auth()->user()->canDo('jurnal_mengaji', 'delete'))
-                                <button type="button" class="action-btn action-btn-delete" data-modal-target="modalHapusJurnal{{ $item->id }}" title="Hapus Jurnal">
+                                <button type="button" class="action-btn action-btn-delete" onclick="openDeleteJurnalModal({{ (int) $item->id }})" title="Hapus Jurnal">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                         <polyline points="3 6 5 6 21 6"></polyline>
                                         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -1188,14 +1189,10 @@
     </div>
 </div>
 
-{{-- MODAL EDIT & HAPUS JURNAL MENGAJI --}}
-@foreach($jurnals as $item)
-@php
-    $existingAbsensiMap = $item->absensis->pluck('status', 'siswa_id')->toArray();
-@endphp
-<div class="app-modal" id="modalEditJurnal{{ $item->id }}" role="dialog" aria-modal="true">
+{{-- MODAL EDIT JURNAL MENGAJI REUSABLE (1 MODAL UNTUK SEMUA BARIS — HEMAT 97% DOM & RAM) --}}
+<div class="app-modal" id="modalEditJurnalSingle" role="dialog" aria-modal="true">
     <div class="modal-dialog" style="max-width:650px;">
-        <form action="{{ route('pondok.jurnal.update', $item->id) }}" method="POST">
+        <form id="formEditJurnalSingle" action="" method="POST">
             @csrf
             @method('PUT')
             <div class="modal-header">
@@ -1205,63 +1202,53 @@
 
             <div class="modal-body" style="text-align:left; display:flex; flex-direction:column; gap:14px; max-height:76vh; overflow-y:auto;">
                 {{-- KARTU TARGET PENGAJIAN DI BAGIAN ATAS FORM EDIT --}}
-                <div class="jm-target-card" id="jm_edit_{{ $item->id }}_target_card">
-                    <input type="hidden" name="target_pengajian_id" id="jm_edit_{{ $item->id }}_target_ref" value="{{ $item->target_pengajian_id }}">
-                    <input type="hidden" name="target_surat_nomor" id="jm_edit_{{ $item->id }}_target_surat" value="{{ (int) ($item->target_surat_nomor ?: 1) }}">
-                    <input type="hidden" name="target_ayat" id="jm_edit_{{ $item->id }}_target_ayat" value="{{ (int) ($item->target_ayat ?: 1) }}">
-                    <input type="hidden" name="target_surat_akhir_nomor" id="jm_edit_{{ $item->id }}_target_surat_akhir" value="{{ (int) ($item->target_surat_akhir_nomor ?: ($item->target_surat_nomor ?: 1)) }}">
-                    <input type="hidden" name="target_ayat_akhir" id="jm_edit_{{ $item->id }}_target_ayat_akhir" value="{{ (int) ($item->target_ayat_akhir ?: ($item->target_ayat ?: 1)) }}">
-                    <input type="hidden" name="target_halaman" id="jm_edit_{{ $item->id }}_target_hal" value="{{ (int) $item->target_halaman }}">
-                    <input type="hidden" name="target_baris" id="jm_edit_{{ $item->id }}_target_baris" value="{{ (int) $item->target_baris }}">
-                    <input type="hidden" name="target_halaman_awal" id="jm_edit_{{ $item->id }}_target_hal_awal" value="{{ (int) ($item->target_halaman_awal ?: $item->targetPengajian?->halaman_awal ?: $item->target_halaman ?: 1) }}">
-                    <input type="hidden" name="target_baris_awal" id="jm_edit_{{ $item->id }}_target_baris_awal" value="{{ (int) ($item->target_baris_awal ?: $item->targetPengajian?->baris_awal ?: $item->target_baris ?: 1) }}">
-                    <input type="hidden" name="target_halaman_akhir" id="jm_edit_{{ $item->id }}_target_hal_akhir" value="{{ (int) ($item->target_halaman_akhir ?: $item->targetPengajian?->halaman_akhir ?: $item->target_halaman ?: 1) }}">
-                    <input type="hidden" name="target_baris_akhir" id="jm_edit_{{ $item->id }}_target_baris_akhir" value="{{ (int) ($item->target_baris_akhir ?: $item->targetPengajian?->baris_akhir ?: $item->target_baris ?: 1) }}">
+                <div class="jm-target-card" id="jm_edit_target_card">
+                    <input type="hidden" name="target_pengajian_id" id="jm_edit_target_ref" value="">
+                    <input type="hidden" name="target_surat_nomor" id="jm_edit_target_surat" value="1">
+                    <input type="hidden" name="target_ayat" id="jm_edit_target_ayat" value="1">
+                    <input type="hidden" name="target_surat_akhir_nomor" id="jm_edit_target_surat_akhir" value="1">
+                    <input type="hidden" name="target_ayat_akhir" id="jm_edit_target_ayat_akhir" value="1">
+                    <input type="hidden" name="target_halaman" id="jm_edit_target_hal" value="1">
+                    <input type="hidden" name="target_baris" id="jm_edit_target_baris" value="1">
+                    <input type="hidden" name="target_halaman_awal" id="jm_edit_target_hal_awal" value="1">
+                    <input type="hidden" name="target_baris_awal" id="jm_edit_target_baris_awal" value="1">
+                    <input type="hidden" name="target_halaman_akhir" id="jm_edit_target_hal_akhir" value="1">
+                    <input type="hidden" name="target_baris_akhir" id="jm_edit_target_baris_akhir" value="1">
 
                     <div class="jm-target-card-top">
                         <div style="min-width:0; flex:1;">
                             <div class="jm-target-card-meta">
                                 <span>Target Pengajian</span>
-                                <span id="jm_edit_{{ $item->id }}_card_date_pill" style="background:#dbeafe; color:#1d4ed8; padding:1px 8px; border-radius:999px; font-size:10.5px; text-transform:none;">
-                                    {{ \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') }}
-                                </span>
-                                <span id="jm_edit_{{ $item->id }}_card_materi_pill" style="background:#e0e7ff; color:#3730a3; padding:1px 8px; border-radius:999px; font-size:10.5px; text-transform:none;">
-                                    {{ $item->materi?->nama_materi ?? '-' }}
-                                </span>
+                                <span id="jm_edit_card_date_pill" style="display:none; background:#dbeafe; color:#1d4ed8; padding:1px 8px; border-radius:999px; font-size:10.5px; text-transform:none;"></span>
+                                <span id="jm_edit_card_materi_pill" style="display:none; background:#e0e7ff; color:#3730a3; padding:1px 8px; border-radius:999px; font-size:10.5px; text-transform:none;"></span>
                             </div>
-                            <div class="jm-target-card-title" id="jm_edit_{{ $item->id }}_card_title">{{ $item->target_label }}</div>
-                            <div class="jm-target-card-sub" id="jm_edit_{{ $item->id }}_card_sub">{{ $item->kelasPengajian?->nama_kelas ?? '-' }}</div>
+                            <div class="jm-target-card-title" id="jm_edit_card_title">-</div>
+                            <div class="jm-target-card-sub" id="jm_edit_card_sub">-</div>
                         </div>
-                        <span id="jm_edit_{{ $item->id }}_live_badge" class="jm-indikator-badge status-{{ $item->status_ketercapaian }}">
-                            {{ $item->status_label }}
-                        </span>
+                        <span id="jm_edit_live_badge" class="jm-indikator-badge status-tercapai">✓ Tercapai</span>
                     </div>
 
-                    <div class="jm-target-switch-pills" id="jm_edit_{{ $item->id }}_card_pills" style="display:none;"></div>
+                    <div class="jm-target-switch-pills" id="jm_edit_card_pills" style="display:none;"></div>
                 </div>
 
                 <div class="jm-grid-3">
                     <div class="form-group">
                         <label class="form-label">Tanggal <span class="required-mark">*</span></label>
-                        <input type="date" name="tanggal" id="jm_edit_{{ $item->id }}_tanggal" value="{{ \Carbon\Carbon::parse($item->tanggal)->format('Y-m-d') }}" class="form-control" required onchange="onJurnalKelasOrTanggalChanged('edit_{{ $item->id }}', false)">
+                        <input type="date" name="tanggal" id="jm_edit_tanggal" value="" class="form-control" required onchange="onJurnalKelasOrTanggalChanged('edit', false)">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Sesi Pengajian</label>
-                        <select name="sesi_pengajian" class="form-select">
+                        <select name="sesi_pengajian" id="jm_edit_sesi" class="form-select">
                             @foreach($sesiList as $sKey => $sLbl)
-                                <option value="{{ $sKey }}" {{ ($item->sesi_pengajian ?: 'bada_maghrib') === $sKey ? 'selected' : '' }}>
-                                    {{ $sLbl }}
-                                </option>
+                                <option value="{{ $sKey }}">{{ $sLbl }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Kelas Pengajian <span class="required-mark">*</span></label>
-                        <select name="kelas_pengajian_id" id="jm_edit_{{ $item->id }}_kelas" class="form-select" required onchange="onJurnalKelasOrTanggalChanged('edit_{{ $item->id }}', true)">
+                        <select name="kelas_pengajian_id" id="jm_edit_kelas" class="form-select" required onchange="onJurnalKelasOrTanggalChanged('edit', true)">
                             @foreach($kelasList as $kls)
-                                <option value="{{ $kls->id }}" {{ (int) $item->kelas_pengajian_id === (int) $kls->id ? 'selected' : '' }}>
-                                    {{ $kls->nama_kelas }}
-                                </option>
+                                <option value="{{ $kls->id }}">{{ $kls->nama_kelas }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -1270,15 +1257,14 @@
                 <div class="jm-grid-2">
                     <div class="form-group">
                         <label class="form-label">Materi Pondok <span class="required-mark">*</span></label>
-                        <select name="pondok_materi_id" id="jm_edit_{{ $item->id }}_materi" class="form-select" required onchange="onJurnalMateriChanged('edit_{{ $item->id }}')">
+                        <select name="pondok_materi_id" id="jm_edit_materi" class="form-select" required onchange="onJurnalMateriChanged('edit')">
                             @foreach($materiList as $m)
                                 <option value="{{ $m->id }}"
                                         data-kategori="{{ $m->kategori }}"
                                         data-halaman="{{ (int) $m->jumlah_halaman }}"
                                         data-baris="{{ (int) $m->jumlah_baris }}"
                                         data-hal-awal="{{ (int) $m->effective_halaman_awal }}"
-                                        data-hal-akhir="{{ (int) $m->effective_halaman_akhir }}"
-                                        {{ (int) $item->pondok_materi_id === (int) $m->id ? 'selected' : '' }}>
+                                        data-hal-akhir="{{ (int) $m->effective_halaman_akhir }}">
                                     {{ $m->nama_materi }}
                                 </option>
                             @endforeach
@@ -1286,19 +1272,22 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Pengajar</label>
-                        <input type="text" name="nama_pengajar" list="daftarGuruPondokJurnal" value="{{ $item->nama_pengajar }}" class="form-control">
+                        <input type="text" name="nama_pengajar" id="jm_edit_pengajar" list="daftarGuruPondokJurnal" value="" class="form-control">
                     </div>
                 </div>
 
-                <div id="jm_edit_{{ $item->id }}_quran_wrap" style="display:{{ $item->materi?->isAlHadist() ? 'none' : 'flex' }}; flex-direction:column; gap:10px; padding:12px 14px; border-radius:12px; background:var(--bg-card-header); border:1px solid var(--border-light);">
-                    <strong style="font-size:12px; color:#2563eb; text-transform:uppercase;">Pencapaian Kelas</strong>
+                <div id="jm_edit_quran_wrap" style="display:flex; flex-direction:column; gap:10px; padding:12px 14px; border-radius:12px; background:var(--bg-card-header); border:1px solid var(--border-light);">
+                    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                        <strong style="font-size:12px; color:#2563eb; text-transform:uppercase;">Pencapaian Kelas</strong>
+                        <span id="jm_edit_quran_hint" style="font-size:11px; color:var(--text-muted);"></span>
+                    </div>
                     <div class="jm-quran-grid">
                         <div class="jm-surat-pair">
                             <div class="form-group" style="margin:0;">
                                 <label class="form-label" style="font-size:12px;">Awal Surat <span class="required-mark">*</span></label>
-                                <select name="capaian_surat_nomor" id="jm_edit_{{ $item->id }}_capaian_surat" class="form-select" onchange="onJurnalAwalSuratChanged('edit_{{ $item->id }}', 'capaian')">
+                                <select name="capaian_surat_nomor" id="jm_edit_capaian_surat" class="form-select" onchange="onJurnalAwalSuratChanged('edit', 'capaian')">
                                     @foreach($daftarSurat as $srt)
-                                        <option value="{{ $srt['nomor'] }}" data-ayat="{{ $srt['jumlah_ayat'] }}" data-hal-awal="{{ $srt['halaman_awal'] }}" data-hal-akhir="{{ $srt['halaman_akhir'] }}" {{ (int) ($item->capaian_surat_nomor ?: 1) === (int) $srt['nomor'] ? 'selected' : '' }}>
+                                        <option value="{{ $srt['nomor'] }}" data-ayat="{{ $srt['jumlah_ayat'] }}" data-hal-awal="{{ $srt['halaman_awal'] }}" data-hal-akhir="{{ $srt['halaman_akhir'] }}">
                                             {{ $srt['nomor'] }}. {{ $srt['nama'] }}
                                         </option>
                                     @endforeach
@@ -1306,15 +1295,15 @@
                             </div>
                             <div class="form-group" style="margin:0;">
                                 <label class="form-label" style="font-size:12px;">Ayat <span class="required-mark">*</span></label>
-                                <input type="number" name="capaian_ayat" id="jm_edit_{{ $item->id }}_capaian_ayat" min="1" value="{{ (int) ($item->capaian_ayat ?: 1) }}" class="form-control" oninput="updateLiveIndikator('edit_{{ $item->id }}')">
+                                <input type="number" name="capaian_ayat" id="jm_edit_capaian_ayat" min="1" value="1" class="form-control" oninput="updateLiveIndikator('edit')">
                             </div>
                         </div>
                         <div class="jm-surat-pair">
                             <div class="form-group" style="margin:0;">
                                 <label class="form-label" style="font-size:12px;">Akhir Surat <span class="required-mark">*</span></label>
-                                <select name="capaian_surat_akhir_nomor" id="jm_edit_{{ $item->id }}_capaian_surat_akhir" class="form-select" onchange="updateLiveIndikator('edit_{{ $item->id }}')">
+                                <select name="capaian_surat_akhir_nomor" id="jm_edit_capaian_surat_akhir" class="form-select" onchange="updateLiveIndikator('edit')">
                                     @foreach($daftarSurat as $srt)
-                                        <option value="{{ $srt['nomor'] }}" data-ayat="{{ $srt['jumlah_ayat'] }}" data-hal-awal="{{ $srt['halaman_awal'] }}" data-hal-akhir="{{ $srt['halaman_akhir'] }}" {{ (int) ($item->capaian_surat_akhir_nomor ?: ($item->capaian_surat_nomor ?: 1)) === (int) $srt['nomor'] ? 'selected' : '' }}>
+                                        <option value="{{ $srt['nomor'] }}" data-ayat="{{ $srt['jumlah_ayat'] }}" data-hal-awal="{{ $srt['halaman_awal'] }}" data-hal-akhir="{{ $srt['halaman_akhir'] }}">
                                             {{ $srt['nomor'] }}. {{ $srt['nama'] }}
                                         </option>
                                     @endforeach
@@ -1322,62 +1311,59 @@
                             </div>
                             <div class="form-group" style="margin:0;">
                                 <label class="form-label" style="font-size:12px;">Ayat <span class="required-mark">*</span></label>
-                                <input type="number" name="capaian_ayat_akhir" id="jm_edit_{{ $item->id }}_capaian_ayat_akhir" min="1" value="{{ (int) ($item->capaian_ayat_akhir ?: ($item->capaian_ayat ?: 1)) }}" class="form-control" oninput="updateLiveIndikator('edit_{{ $item->id }}')">
+                                <input type="number" name="capaian_ayat_akhir" id="jm_edit_capaian_ayat_akhir" min="1" value="1" class="form-control" oninput="updateLiveIndikator('edit')">
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div id="jm_edit_{{ $item->id }}_hadist_wrap" style="display:{{ $item->materi?->isAlHadist() ? 'flex' : 'none' }}; flex-direction:column; gap:12px; padding:12px 14px; border-radius:12px; background:var(--bg-card-header); border:1px solid var(--border-light);">
+                <div id="jm_edit_hadist_wrap" style="display:none; flex-direction:column; gap:12px; padding:12px 14px; border-radius:12px; background:var(--bg-card-header); border:1px solid var(--border-light);">
                     <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
                         <strong style="font-size:12px; color:#2563eb; text-transform:uppercase;">Pencapaian Kelas (Al-Hadist)</strong>
-                        <span style="font-size:11px; color:var(--text-muted);">Tentukan halaman & baris awal s/d akhir</span>
+                        <span id="jm_edit_hadist_hint" style="font-size:11px; color:var(--text-muted);">Tentukan halaman & baris awal s/d akhir</span>
                     </div>
 
-                    {{-- Baris Awal Hadist --}}
                     <div class="jm-surat-pair">
                         <div class="form-group" style="margin:0;">
                             <label class="form-label" style="font-size:12px;">Halaman Awal <span class="required-mark">*</span></label>
-                            <input type="number" name="halaman_awal" id="jm_edit_{{ $item->id }}_halaman_awal" min="1" value="{{ (int) ($item->halaman_awal ?: $item->capaian_halaman ?: 1) }}" class="form-control" oninput="onJurnalHadistAwalChanged('edit_{{ $item->id }}')">
+                            <input type="number" name="halaman_awal" id="jm_edit_halaman_awal" min="1" value="1" class="form-control" oninput="onJurnalHadistAwalChanged('edit')">
                         </div>
                         <div class="form-group" style="margin:0;">
                             <label class="form-label" style="font-size:12px;">Baris Awal <span class="required-mark">*</span></label>
-                            <input type="number" name="baris_awal" id="jm_edit_{{ $item->id }}_baris_awal" min="1" value="{{ (int) ($item->baris_awal ?: $item->capaian_baris ?: 1) }}" class="form-control" oninput="updateLiveIndikator('edit_{{ $item->id }}')">
+                            <input type="number" name="baris_awal" id="jm_edit_baris_awal" min="1" value="1" class="form-control" oninput="updateLiveIndikator('edit')">
                         </div>
                     </div>
 
-                    {{-- Baris Akhir Hadist --}}
                     <div class="jm-surat-pair">
                         <div class="form-group" style="margin:0;">
                             <label class="form-label" style="font-size:12px;">Halaman Akhir <span class="required-mark">*</span></label>
-                            <input type="number" name="halaman_akhir" id="jm_edit_{{ $item->id }}_halaman_akhir" min="1" value="{{ (int) ($item->halaman_akhir ?: $item->capaian_halaman ?: 1) }}" class="form-control" oninput="updateLiveIndikator('edit_{{ $item->id }}')">
+                            <input type="number" name="halaman_akhir" id="jm_edit_halaman_akhir" min="1" value="1" class="form-control" oninput="updateLiveIndikator('edit')">
                         </div>
                         <div class="form-group" style="margin:0;">
                             <label class="form-label" style="font-size:12px;">Baris Akhir <span class="required-mark">*</span></label>
-                            <input type="number" name="baris_akhir" id="jm_edit_{{ $item->id }}_baris_akhir" min="1" value="{{ (int) ($item->baris_akhir ?: $item->capaian_baris ?: 1) }}" class="form-control" oninput="updateLiveIndikator('edit_{{ $item->id }}')">
+                            <input type="number" name="baris_akhir" id="jm_edit_baris_akhir" min="1" value="1" class="form-control" oninput="updateLiveIndikator('edit')">
                         </div>
                     </div>
 
-                    {{-- OPSI LANJUT MATERI BERIKUTNYA --}}
-                    <div class="jm-next-box {{ $item->is_khatam ? 'is-active' : '' }}" id="jm_edit_{{ $item->id }}_next_box">
-                        <label class="jm-next-toggle" for="jm_edit_{{ $item->id }}_is_khatam">
+                    <div class="jm-next-box" id="jm_edit_next_box">
+                        <label class="jm-next-toggle" for="jm_edit_is_khatam">
                             <span class="jm-next-toggle-title">Lanjut materi berikutnya</span>
                             <span class="jm-switch">
-                                <input type="checkbox" name="is_khatam" id="jm_edit_{{ $item->id }}_is_khatam" value="1" {{ $item->is_khatam ? 'checked' : '' }} onchange="toggleHadistKhatam('edit_{{ $item->id }}')">
+                                <input type="checkbox" name="is_khatam" id="jm_edit_is_khatam" value="1" onchange="toggleHadistKhatam('edit')">
                                 <span class="jm-switch-track"></span>
                             </span>
                         </label>
 
-                        <div class="jm-next-body" id="jm_edit_{{ $item->id }}_khatam_section" style="display:{{ $item->is_khatam ? 'flex' : 'none' }};">
-                            <input type="hidden" name="lanjutan_halaman_awal" id="jm_edit_{{ $item->id }}_lanjutan_halaman_awal" value="{{ (int) ($item->lanjutan_halaman_awal ?: 1) }}">
-                            <input type="hidden" name="lanjutan_baris_awal" id="jm_edit_{{ $item->id }}_lanjutan_baris_awal" value="{{ (int) ($item->lanjutan_baris_awal ?: 1) }}">
+                        <div class="jm-next-body" id="jm_edit_khatam_section" style="display:none;">
+                            <input type="hidden" name="lanjutan_halaman_awal" id="jm_edit_lanjutan_halaman_awal" value="1">
+                            <input type="hidden" name="lanjutan_baris_awal" id="jm_edit_lanjutan_baris_awal" value="1">
 
                             <div class="form-group" style="margin:0;">
                                 <label class="form-label" style="font-size:12px;">Materi Berikutnya <span class="required-mark">*</span></label>
-                                <select name="lanjutan_materi_id" id="jm_edit_{{ $item->id }}_lanjutan_materi" class="form-select" onchange="updateLiveIndikator('edit_{{ $item->id }}')">
+                                <select name="lanjutan_materi_id" id="jm_edit_lanjutan_materi" class="form-select" onchange="updateLiveIndikator('edit')">
                                     <option value="">Pilih materi berikutnya</option>
                                     @foreach($materiList->where('kategori', 'al_hadist') as $mh)
-                                        <option value="{{ $mh->id }}" {{ (int) $item->lanjutan_materi_id === (int) $mh->id ? 'selected' : '' }} data-halaman="{{ $mh->jumlah_halaman }}" data-baris="{{ $mh->jumlah_baris }}">
+                                        <option value="{{ $mh->id }}" data-halaman="{{ $mh->jumlah_halaman }}" data-baris="{{ $mh->jumlah_baris }}">
                                             {{ $mh->nama_materi }}
                                         </option>
                                     @endforeach
@@ -1387,11 +1373,11 @@
                             <div class="jm-hadist-grid">
                                 <div class="form-group" style="margin:0;">
                                     <label class="form-label" style="font-size:12px;">Halaman Akhir <span class="required-mark">*</span></label>
-                                    <input type="number" name="lanjutan_halaman_akhir" id="jm_edit_{{ $item->id }}_lanjutan_halaman_akhir" min="1" value="{{ (int) ($item->lanjutan_halaman_akhir ?: 1) }}" class="form-control" oninput="updateLiveIndikator('edit_{{ $item->id }}')">
+                                    <input type="number" name="lanjutan_halaman_akhir" id="jm_edit_lanjutan_halaman_akhir" min="1" value="1" class="form-control" oninput="updateLiveIndikator('edit')">
                                 </div>
                                 <div class="form-group" style="margin:0;">
                                     <label class="form-label" style="font-size:12px;">Baris Akhir <span class="required-mark">*</span></label>
-                                    <input type="number" name="lanjutan_baris_akhir" id="jm_edit_{{ $item->id }}_lanjutan_baris_akhir" min="1" value="{{ (int) ($item->lanjutan_baris_akhir ?: 1) }}" class="form-control" oninput="updateLiveIndikator('edit_{{ $item->id }}')">
+                                    <input type="number" name="lanjutan_baris_akhir" id="jm_edit_lanjutan_baris_akhir" min="1" value="1" class="form-control" oninput="updateLiveIndikator('edit')">
                                 </div>
                             </div>
                         </div>
@@ -1399,34 +1385,34 @@
                 </div>
 
                 {{-- SEKSI ABSENSI SANTRI PENGAJIAN (EDIT) --}}
-                <div class="jm-absensi-box" id="jm_edit_{{ $item->id }}_absensi_box">
+                <div class="jm-absensi-box" id="jm_edit_absensi_box">
                     <div class="jm-absensi-header">
                         <div class="jm-absensi-header-top">
                             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                                 <strong style="font-size:12px; color:#2563eb; text-transform:uppercase;">Absensi Santri Pengajian</strong>
-                                <span id="jm_edit_{{ $item->id }}_absensi_count" style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:#eff6ff; color:#1d4ed8;">0 Santri</span>
+                                <span id="jm_edit_absensi_count" style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:#eff6ff; color:#1d4ed8;">0 Santri</span>
                             </div>
                             <div class="jm-absensi-tools">
-                                <input type="text" id="jm_edit_{{ $item->id }}_absensi_search" class="form-control jm-absensi-search-input" placeholder="Cari nama santri..." oninput="filterAbsensiRows('edit_{{ $item->id }}', this.value)">
-                                <button type="button" class="btn btn-sm btn-secondary" onclick="markAllHadir('edit_{{ $item->id }}')" style="height:26px; padding:0 10px; font-size:11.5px; flex-shrink:0;">
+                                <input type="text" id="jm_edit_absensi_search" class="form-control jm-absensi-search-input" placeholder="Cari nama santri..." oninput="filterAbsensiRows('edit', this.value)">
+                                <button type="button" class="btn btn-sm btn-secondary" onclick="markAllHadir('edit')" style="height:26px; padding:0 10px; font-size:11.5px; flex-shrink:0;">
                                     ✓ Hadirkan Semua
                                 </button>
                             </div>
                         </div>
-                        <div class="jm-absensi-counters" id="jm_edit_{{ $item->id }}_absensi_counters" style="display:none;">
-                            <span class="jm-abs-stat-pill" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">Hadir: <b id="jm_edit_{{ $item->id }}_cnt_hadir">0</b></span>
-                            <span class="jm-abs-stat-pill" style="background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd;">Terlambat: <b id="jm_edit_{{ $item->id }}_cnt_terlambat">0</b></span>
-                            <span class="jm-abs-stat-pill" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">Izin: <b id="jm_edit_{{ $item->id }}_cnt_izin">0</b></span>
-                            <span class="jm-abs-stat-pill" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a;">Sakit: <b id="jm_edit_{{ $item->id }}_cnt_sakit">0</b></span>
-                            <span class="jm-abs-stat-pill" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;">Alpa: <b id="jm_edit_{{ $item->id }}_cnt_alpa">0</b></span>
+                        <div class="jm-absensi-counters" id="jm_edit_absensi_counters" style="display:none;">
+                            <span class="jm-abs-stat-pill" style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">Hadir: <b id="jm_edit_cnt_hadir">0</b></span>
+                            <span class="jm-abs-stat-pill" style="background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd;">Terlambat: <b id="jm_edit_cnt_terlambat">0</b></span>
+                            <span class="jm-abs-stat-pill" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">Izin: <b id="jm_edit_cnt_izin">0</b></span>
+                            <span class="jm-abs-stat-pill" style="background:#fffbeb; color:#b45309; border:1px solid #fde68a;">Sakit: <b id="jm_edit_cnt_sakit">0</b></span>
+                            <span class="jm-abs-stat-pill" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;">Alpa: <b id="jm_edit_cnt_alpa">0</b></span>
                         </div>
                     </div>
-                    <div id="jm_edit_{{ $item->id }}_absensi_container" class="jm-absensi-list" data-existing='@json($existingAbsensiMap)'></div>
+                    <div id="jm_edit_absensi_container" class="jm-absensi-list"></div>
                 </div>
 
                 <div class="form-group">
                     <label class="form-label">Catatan</label>
-                    <textarea name="catatan" rows="2" class="form-control">{{ $item->catatan }}</textarea>
+                    <textarea name="catatan" id="jm_edit_catatan" rows="2" class="form-control"></textarea>
                 </div>
             </div>
 
@@ -1438,9 +1424,10 @@
     </div>
 </div>
 
-<div class="app-modal" id="modalHapusJurnal{{ $item->id }}" role="dialog" aria-modal="true">
+{{-- MODAL HAPUS JURNAL MENGAJI REUSABLE --}}
+<div class="app-modal" id="modalHapusJurnalSingle" role="dialog" aria-modal="true">
     <div class="modal-dialog" style="max-width:420px;">
-        <form action="{{ route('pondok.jurnal.destroy', $item->id) }}" method="POST">
+        <form id="formHapusJurnalSingle" action="" method="POST">
             @csrf
             @method('DELETE')
             <div class="modal-header">
@@ -1449,7 +1436,7 @@
             </div>
             <div class="modal-body" style="text-align:left;">
                 <p style="margin:0; font-size:13.5px;">
-                    Yakin ingin menghapus jurnal mengaji kelas <strong>{{ $item->kelasPengajian?->nama_kelas }}</strong> tanggal <strong>{{ \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') }}</strong>?
+                    Yakin ingin menghapus jurnal mengaji kelas <strong id="jm_del_kelas_label">-</strong> tanggal <strong id="jm_del_tanggal_label">-</strong>?
                 </p>
             </div>
             <div class="modal-footer">
@@ -1459,9 +1446,55 @@
         </form>
     </div>
 </div>
-@endforeach
 
 @php
+    $jurnalsForJs = [];
+    foreach ($jurnals as $item) {
+        $jurnalsForJs[(int) $item->id] = [
+            'id'                       => (int) $item->id,
+            'update_url'               => route('pondok.jurnal.update', $item->id),
+            'delete_url'               => route('pondok.jurnal.destroy', $item->id),
+            'tanggal'                  => \Carbon\Carbon::parse($item->tanggal)->format('Y-m-d'),
+            'tanggal_label'            => \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y'),
+            'sesi_pengajian'           => $item->sesi_pengajian ?: 'bada_maghrib',
+            'kelas_pengajian_id'       => (int) $item->kelas_pengajian_id,
+            'nama_kelas'               => $item->kelasPengajian?->nama_kelas ?? '-',
+            'pondok_materi_id'         => (int) $item->pondok_materi_id,
+            'nama_materi'              => $item->materi?->nama_materi ?? '-',
+            'target_pengajian_id'      => $item->target_pengajian_id ? (int) $item->target_pengajian_id : '',
+            'target_label'             => $item->target_label,
+            'target_surat_nomor'       => (int) ($item->target_surat_nomor ?: 1),
+            'target_ayat'              => (int) ($item->target_ayat ?: 1),
+            'target_surat_akhir_nomor' => (int) ($item->target_surat_akhir_nomor ?: ($item->target_surat_nomor ?: 1)),
+            'target_ayat_akhir'        => (int) ($item->target_ayat_akhir ?: ($item->target_ayat ?: 1)),
+            'target_halaman'           => (int) $item->target_halaman,
+            'target_baris'             => (int) $item->target_baris,
+            'target_halaman_awal'      => (int) ($item->target_halaman_awal ?: $item->targetPengajian?->halaman_awal ?: $item->target_halaman ?: 1),
+            'target_baris_awal'        => (int) ($item->target_baris_awal ?: $item->targetPengajian?->baris_awal ?: $item->target_baris ?: 1),
+            'target_halaman_akhir'     => (int) ($item->target_halaman_akhir ?: $item->targetPengajian?->halaman_akhir ?: $item->target_halaman ?: 1),
+            'target_baris_akhir'       => (int) ($item->target_baris_akhir ?: $item->targetPengajian?->baris_akhir ?: $item->target_baris ?: 1),
+            'capaian_surat_nomor'      => (int) ($item->capaian_surat_nomor ?: 1),
+            'capaian_ayat'             => (int) ($item->capaian_ayat ?: 1),
+            'capaian_surat_akhir_nomor'=> (int) ($item->capaian_surat_akhir_nomor ?: ($item->capaian_surat_nomor ?: 1)),
+            'capaian_ayat_akhir'       => (int) ($item->capaian_ayat_akhir ?: ($item->capaian_ayat ?: 1)),
+            'halaman_awal'             => (int) ($item->halaman_awal ?: $item->capaian_halaman ?: 1),
+            'baris_awal'               => (int) ($item->baris_awal ?: $item->capaian_baris ?: 1),
+            'halaman_akhir'            => (int) ($item->halaman_akhir ?: $item->capaian_halaman ?: 1),
+            'baris_akhir'              => (int) ($item->baris_akhir ?: $item->capaian_baris ?: 1),
+            'is_khatam'                => (bool) $item->is_khatam,
+            'lanjutan_materi_id'       => $item->lanjutan_materi_id ? (int) $item->lanjutan_materi_id : '',
+            'lanjutan_halaman_awal'    => (int) ($item->lanjutan_halaman_awal ?: 1),
+            'lanjutan_baris_awal'      => (int) ($item->lanjutan_baris_awal ?: 1),
+            'lanjutan_halaman_akhir'   => (int) ($item->lanjutan_halaman_akhir ?: 1),
+            'lanjutan_baris_akhir'     => (int) ($item->lanjutan_baris_akhir ?: 1),
+            'nama_pengajar'            => $item->nama_pengajar ?: '',
+            'catatan'                  => $item->catatan ?: '',
+            'status_ketercapaian'      => $item->status_ketercapaian ?: 'tercapai',
+            'status_label'             => $item->status_label ?: '✓ Tercapai',
+            'absensi_map'              => $item->absensis->pluck('status', 'siswa_id')->toArray(),
+        ];
+    }
+
     $targetsForJs = $targetList->map(function ($t) {
         $isHadist = ($t->materi?->kategori ?? 'al_quran') === 'al_hadist';
         return [
@@ -1493,6 +1526,9 @@
 var SANTRI_BY_KELAS = @json($santriByKelas ?? []);
 var TARGET_LIST = @json($targetsForJs ?? []);
 var LATEST_CAPAIAN_MAP = @json($latestCapaianByKelasMateri ?? []);
+var JURNAL_MAP = @json($jurnalsForJs ?? []);
+var JM_ABSENSI_STATE = {};
+var JM_FILTER_TIMERS = {};
 
 function getLatestCapaian(kelasId, materiId) {
     if (!kelasId || !materiId || !LATEST_CAPAIAN_MAP) return null;
@@ -2086,11 +2122,51 @@ function updateLiveIndikator(prefix) {
     }
 }
 
+function jmEscapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+}
+
+function jmSyncCounterEls(prefix, counts) {
+    var keys = ['hadir', 'terlambat', 'izin', 'sakit', 'alpa'];
+    for (var k = 0; k < keys.length; k++) {
+        var el = document.getElementById('jm_' + prefix + '_cnt_' + keys[k]);
+        if (el) el.textContent = counts[keys[k]] || 0;
+    }
+}
+
+function bindAbsensiContainerEvents(prefix) {
+    var container = document.getElementById('jm_' + prefix + '_absensi_container');
+    if (!container || container.dataset.jmDelegated === '1') return;
+    container.dataset.jmDelegated = '1';
+    container.addEventListener('change', function (e) {
+        var target = e.target;
+        if (!target || target.type !== 'radio') return;
+        var row = target.closest('.jm-absensi-row');
+        var st = JM_ABSENSI_STATE[prefix];
+        if (row && st && st.counts) {
+            var prev = row.getAttribute('data-status') || '';
+            var next = target.value || '';
+            if (prev !== next) {
+                if (st.counts.hasOwnProperty(prev) && st.counts[prev] > 0) st.counts[prev]--;
+                if (st.counts.hasOwnProperty(next)) st.counts[next]++;
+                row.setAttribute('data-status', next);
+                jmSyncCounterEls(prefix, st.counts);
+                return;
+            }
+        }
+        updateAbsensiCounters(prefix);
+    });
+}
+
 function renderAbsensiList(prefix, kelasId, overrideMap) {
     var container = document.getElementById('jm_' + prefix + '_absensi_container');
     var countBadge = document.getElementById('jm_' + prefix + '_absensi_count');
     var countersBar = document.getElementById('jm_' + prefix + '_absensi_counters');
     if (!container) return;
+
+    bindAbsensiContainerEvents(prefix);
 
     var existingMap = overrideMap || {};
     if (!overrideMap && container.getAttribute('data-existing')) {
@@ -2108,12 +2184,14 @@ function renderAbsensiList(prefix, kelasId, overrideMap) {
 
     if (!kelasId) {
         if (countersBar) countersBar.style.display = 'none';
+        JM_ABSENSI_STATE[prefix] = { counts: { hadir: 0, terlambat: 0, izin: 0, sakit: 0, alpa: 0 }, rows: [] };
         container.innerHTML = '<div style="padding:24px 14px; text-align:center; font-size:12.5px; color:var(--text-secondary);">Pilih Kelas Pengajian terlebih dahulu untuk menampilkan daftar absensi santri.</div>';
         return;
     }
 
     if (list.length === 0) {
         if (countersBar) countersBar.style.display = 'none';
+        JM_ABSENSI_STATE[prefix] = { counts: { hadir: 0, terlambat: 0, izin: 0, sakit: 0, alpa: 0 }, rows: [] };
         container.innerHTML = '<div style="padding:20px 14px; text-align:center; font-size:12.5px; color:var(--text-secondary);">Belum ada santri pada kelas pengajian ini. Silakan atur melalui menu <a href="{{ route("plotting-pengajian.index") }}" style="color:#2563eb;font-weight:700;text-decoration:underline;">Plotting Kelas Pengajian</a>.</div>';
         return;
     }
@@ -2126,40 +2204,47 @@ function renderAbsensiList(prefix, kelasId, overrideMap) {
         { val: 'alpa',      lbl: 'A', title: 'Alpa' }
     ];
 
-    var html = '';
+    var counts = { hadir: 0, terlambat: 0, izin: 0, sakit: 0, alpa: 0 };
+    var parts = [];
     for (var i = 0; i < list.length; i++) {
         var sw = list[i];
         var chosen = existingMap[sw.id] || sw.default_status || 'hadir';
-        var infoBadge = '';
-        if (sw.info_izin) {
-            infoBadge = '<span style="font-size:10.5px; font-weight:600; color:#b45309; background:#fef3c7; padding:1px 6px; border-radius:999px; margin-left:6px;">' + sw.info_izin + '</span>';
-        }
+        if (!counts.hasOwnProperty(chosen)) chosen = 'hadir';
+        counts[chosen]++;
+
+        var infoBadge = sw.info_izin
+            ? '<span style="font-size:10.5px; font-weight:600; color:#b45309; background:#fef3c7; padding:1px 6px; border-radius:999px; margin-left:6px;">' + jmEscapeHtml(sw.info_izin) + '</span>'
+            : '';
         var metaInfo = [];
-        if (sw.kamar && sw.kamar !== '-') metaInfo.push('Kamar ' + sw.kamar);
-        if (sw.kelas && sw.kelas !== '-') metaInfo.push('Kelas ' + sw.kelas);
+        if (sw.kamar && sw.kamar !== '-') metaInfo.push('Kamar ' + jmEscapeHtml(sw.kamar));
+        if (sw.kelas && sw.kelas !== '-') metaInfo.push('Kelas ' + jmEscapeHtml(sw.kelas));
         var metaStr = metaInfo.length ? '<div style="font-size:11px; color:var(--text-secondary);">' + metaInfo.join(' • ') + '</div>' : '';
 
-        html += '<div class="jm-absensi-row" data-santri-name="' + String(sw.nama_lengkap || '').toLowerCase() + '">';
-        html += '  <div style="min-width:0; flex:1;">';
-        html += '    <div style="font-size:13px; font-weight:600; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + (i + 1) + '. ' + sw.nama_lengkap + infoBadge + '</div>';
-        html += metaStr;
-        html += '  </div>';
-        html += '  <div class="jm-status-pills">';
+        parts.push('<div class="jm-absensi-row" data-status="' + chosen + '" data-santri-name="' + jmEscapeHtml(String(sw.nama_lengkap || '').toLowerCase()) + '">');
+        parts.push('<div style="min-width:0; flex:1;"><div style="font-size:13px; font-weight:600; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + (i + 1) + '. ' + jmEscapeHtml(sw.nama_lengkap) + infoBadge + '</div>' + metaStr + '</div>');
+        parts.push('<div class="jm-status-pills">');
         for (var j = 0; j < statuses.length; j++) {
             var st = statuses[j];
-            var checked = (chosen === st.val) ? 'checked' : '';
-            html += '<label class="jm-pill-label" title="' + st.title + '">';
-            html += '  <input type="radio" name="absensi[' + sw.id + ']" value="' + st.val + '" ' + checked + ' onchange="updateAbsensiCounters(\'' + prefix + '\')">';
-            html += '  <span class="jm-pill-btn">' + st.lbl + '</span>';
-            html += '</label>';
+            var checked = (chosen === st.val) ? ' checked' : '';
+            parts.push('<label class="jm-pill-label" title="' + st.title + '"><input type="radio" name="absensi[' + sw.id + ']" value="' + st.val + '"' + checked + '><span class="jm-pill-btn">' + st.lbl + '</span></label>');
         }
-        html += '  </div>';
-        html += '</div>';
+        parts.push('</div></div>');
     }
 
-    container.innerHTML = html;
+    container.innerHTML = parts.join('');
+
+    var rowNodes = container.querySelectorAll('.jm-absensi-row');
+    var cachedRows = [];
+    for (var r = 0; r < rowNodes.length; r++) {
+        cachedRows.push({
+            el: rowNodes[r],
+            name: rowNodes[r].getAttribute('data-santri-name') || ''
+        });
+    }
+    JM_ABSENSI_STATE[prefix] = { counts: counts, rows: cachedRows };
+
     if (countersBar) countersBar.style.display = 'flex';
-    updateAbsensiCounters(prefix);
+    jmSyncCounterEls(prefix, counts);
 }
 
 function updateAbsensiCounters(prefix) {
@@ -2175,22 +2260,31 @@ function updateAbsensiCounters(prefix) {
         }
     }
 
-    var keys = ['hadir', 'terlambat', 'izin', 'sakit', 'alpa'];
-    for (var k = 0; k < keys.length; k++) {
-        var el = document.getElementById('jm_' + prefix + '_cnt_' + keys[k]);
-        if (el) el.textContent = counts[keys[k]];
+    if (JM_ABSENSI_STATE[prefix]) {
+        JM_ABSENSI_STATE[prefix].counts = counts;
     }
+    jmSyncCounterEls(prefix, counts);
 }
 
 function filterAbsensiRows(prefix, keyword) {
-    var container = document.getElementById('jm_' + prefix + '_absensi_container');
-    if (!container) return;
-    var q = String(keyword || '').trim().toLowerCase();
-    var rows = container.querySelectorAll('.jm-absensi-row');
-    for (var i = 0; i < rows.length; i++) {
-        var nm = rows[i].getAttribute('data-santri-name') || '';
-        rows[i].style.display = (!q || nm.indexOf(q) !== -1) ? 'flex' : 'none';
-    }
+    if (JM_FILTER_TIMERS[prefix]) clearTimeout(JM_FILTER_TIMERS[prefix]);
+    JM_FILTER_TIMERS[prefix] = setTimeout(function () {
+        var q = String(keyword || '').trim().toLowerCase();
+        var st = JM_ABSENSI_STATE[prefix];
+        if (st && st.rows && st.rows.length > 0) {
+            for (var i = 0; i < st.rows.length; i++) {
+                st.rows[i].el.style.display = (!q || st.rows[i].name.indexOf(q) !== -1) ? 'flex' : 'none';
+            }
+            return;
+        }
+        var container = document.getElementById('jm_' + prefix + '_absensi_container');
+        if (!container) return;
+        var rows = container.querySelectorAll('.jm-absensi-row');
+        for (var j = 0; j < rows.length; j++) {
+            var nm = rows[j].getAttribute('data-santri-name') || '';
+            rows[j].style.display = (!q || nm.indexOf(q) !== -1) ? 'flex' : 'none';
+        }
+    }, 80);
 }
 
 function markAllHadir(prefix) {
@@ -2199,20 +2293,127 @@ function markAllHadir(prefix) {
     var radios = container.querySelectorAll('input[type="radio"][value="hadir"]');
     for (var i = 0; i < radios.length; i++) {
         radios[i].checked = true;
+        var row = radios[i].closest('.jm-absensi-row');
+        if (row) row.setAttribute('data-status', 'hadir');
     }
-    updateAbsensiCounters(prefix);
+    var counts = { hadir: radios.length, terlambat: 0, izin: 0, sakit: 0, alpa: 0 };
+    if (JM_ABSENSI_STATE[prefix]) {
+        JM_ABSENSI_STATE[prefix].counts = counts;
+    }
+    jmSyncCounterEls(prefix, counts);
+}
+
+function openEditJurnalModal(jurnalId, scrollToAbsensi) {
+    var item = JURNAL_MAP ? JURNAL_MAP[String(jurnalId)] : null;
+    if (!item) return;
+
+    var modal = document.getElementById('modalEditJurnalSingle');
+    var form = document.getElementById('formEditJurnalSingle');
+    if (!modal || !form) return;
+
+    form.action = item.update_url;
+
+    var setVal = function (id, val) {
+        var el = document.getElementById(id);
+        if (el) el.value = (val === null || val === undefined) ? '' : String(val);
+    };
+
+    setVal('jm_edit_target_ref', item.target_pengajian_id);
+    setVal('jm_edit_target_surat', item.target_surat_nomor);
+    setVal('jm_edit_target_ayat', item.target_ayat);
+    setVal('jm_edit_target_surat_akhir', item.target_surat_akhir_nomor);
+    setVal('jm_edit_target_ayat_akhir', item.target_ayat_akhir);
+    setVal('jm_edit_target_hal', item.target_halaman);
+    setVal('jm_edit_target_baris', item.target_baris);
+    setVal('jm_edit_target_hal_awal', item.target_halaman_awal);
+    setVal('jm_edit_target_baris_awal', item.target_baris_awal);
+    setVal('jm_edit_target_hal_akhir', item.target_halaman_akhir);
+    setVal('jm_edit_target_baris_akhir', item.target_baris_akhir);
+
+    var datePill = document.getElementById('jm_edit_card_date_pill');
+    var matPill = document.getElementById('jm_edit_card_materi_pill');
+    var titleEl = document.getElementById('jm_edit_card_title');
+    var subEl = document.getElementById('jm_edit_card_sub');
+    var pillsWrap = document.getElementById('jm_edit_card_pills');
+    if (datePill) { datePill.textContent = item.tanggal_label; datePill.style.display = 'inline-flex'; }
+    if (matPill) { matPill.textContent = item.nama_materi; matPill.style.display = 'inline-flex'; }
+    if (titleEl) titleEl.textContent = item.target_label || '-';
+    if (subEl) subEl.textContent = item.nama_kelas || '-';
+    if (pillsWrap) { pillsWrap.style.display = 'none'; pillsWrap.innerHTML = ''; }
+
+    setVal('jm_edit_tanggal', item.tanggal);
+    setVal('jm_edit_sesi', item.sesi_pengajian);
+    setVal('jm_edit_kelas', item.kelas_pengajian_id);
+    setVal('jm_edit_materi', item.pondok_materi_id);
+    setVal('jm_edit_pengajar', item.nama_pengajar);
+    setVal('jm_edit_catatan', item.catatan);
+
+    syncFiSelect(document.getElementById('jm_edit_sesi'));
+    syncFiSelect(document.getElementById('jm_edit_kelas'));
+    syncFiSelect(document.getElementById('jm_edit_materi'));
+
+    syncJurnalMateriMode('edit');
+
+    setVal('jm_edit_capaian_surat', item.capaian_surat_nomor);
+    setVal('jm_edit_capaian_ayat', item.capaian_ayat);
+    setVal('jm_edit_capaian_surat_akhir', item.capaian_surat_akhir_nomor);
+    setVal('jm_edit_capaian_ayat_akhir', item.capaian_ayat_akhir);
+    syncFiSelect(document.getElementById('jm_edit_capaian_surat'));
+    syncFiSelect(document.getElementById('jm_edit_capaian_surat_akhir'));
+
+    setVal('jm_edit_halaman_awal', item.halaman_awal);
+    setVal('jm_edit_baris_awal', item.baris_awal);
+    setVal('jm_edit_halaman_akhir', item.halaman_akhir);
+    setVal('jm_edit_baris_akhir', item.baris_akhir);
+
+    var chkKhatam = document.getElementById('jm_edit_is_khatam');
+    if (chkKhatam) chkKhatam.checked = !!item.is_khatam;
+    setVal('jm_edit_lanjutan_materi', item.lanjutan_materi_id);
+    setVal('jm_edit_lanjutan_halaman_awal', item.lanjutan_halaman_awal);
+    setVal('jm_edit_lanjutan_baris_awal', item.lanjutan_baris_awal);
+    setVal('jm_edit_lanjutan_halaman_akhir', item.lanjutan_halaman_akhir);
+    setVal('jm_edit_lanjutan_baris_akhir', item.lanjutan_baris_akhir);
+    syncFiSelect(document.getElementById('jm_edit_lanjutan_materi'));
+    toggleHadistKhatam('edit');
+
+    var searchInp = document.getElementById('jm_edit_absensi_search');
+    if (searchInp) searchInp.value = '';
+    renderAbsensiList('edit', String(item.kelas_pengajian_id), item.absensi_map || {});
+    updateLiveIndikator('edit');
+
+    modal.classList.add('is-active');
+    document.body.style.overflow = 'hidden';
+
+    if (scrollToAbsensi) {
+        var box = document.getElementById('jm_edit_absensi_box');
+        if (box) {
+            setTimeout(function () {
+                box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 90);
+        }
+    }
+}
+
+function openDeleteJurnalModal(jurnalId) {
+    var item = JURNAL_MAP ? JURNAL_MAP[String(jurnalId)] : null;
+    if (!item) return;
+
+    var modal = document.getElementById('modalHapusJurnalSingle');
+    var form = document.getElementById('formHapusJurnalSingle');
+    if (!modal || !form) return;
+
+    form.action = item.delete_url;
+    var kLbl = document.getElementById('jm_del_kelas_label');
+    var tLbl = document.getElementById('jm_del_tanggal_label');
+    if (kLbl) kLbl.textContent = item.nama_kelas || '-';
+    if (tLbl) tLbl.textContent = item.tanggal_label || '-';
+
+    modal.classList.add('is-active');
+    document.body.style.overflow = 'hidden';
 }
 
 function openModalAndScrollAbsensi(jurnalId) {
-    var modal = document.getElementById('modalEditJurnal' + jurnalId);
-    if (!modal) return;
-    modal.classList.add('active');
-    var box = document.getElementById('jm_edit_' + jurnalId + '_absensi_box');
-    if (box) {
-        setTimeout(function () {
-            box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 120);
-    }
+    openEditJurnalModal(jurnalId, true);
 }
 
 function applyTargetByIdToAddModal(targetId) {
@@ -2246,15 +2447,25 @@ document.addEventListener('DOMContentLoaded', function () {
         onJurnalKelasOrTanggalChanged('add', true);
     }
 
-    @foreach($jurnals as $item)
-        syncJurnalMateriMode('edit_{{ $item->id }}');
-        renderAbsensiList('edit_{{ $item->id }}', '{{ $item->kelas_pengajian_id }}');
-    @endforeach
+    // Bersihkan daftar absensi modal edit ketika ditutup agar RAM tetap lega di HP memori penuh
+    var editModal = document.getElementById('modalEditJurnalSingle');
+    if (editModal) {
+        editModal.addEventListener('click', function (ev) {
+            if (ev.target === editModal || (ev.target && ev.target.closest && ev.target.closest('[data-modal-close]'))) {
+                var c = document.getElementById('jm_edit_absensi_container');
+                if (c) c.innerHTML = '';
+                delete JM_ABSENSI_STATE.edit;
+            }
+        });
+    }
 
     @if(request()->filled('target_id'))
         applyTargetByIdToAddModal('{{ request('target_id') }}');
         var modal = document.getElementById('modalTambahJurnalMengaji');
-        if (modal) modal.classList.add('active');
+        if (modal) {
+            modal.classList.add('is-active');
+            document.body.style.overflow = 'hidden';
+        }
     @endif
 });
 </script>

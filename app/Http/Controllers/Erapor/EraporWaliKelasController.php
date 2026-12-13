@@ -127,8 +127,10 @@ class EraporWaliKelasController extends Controller
             $saved++;
         }
 
-        return redirect()->route('erapor.wali-kelas.index', ['classroom_id' => $classroom->id])
-            ->with('success', "Data kehadiran, catatan wali kelas & kenaikan untuk {$saved} siswa berhasil disimpan.");
+        return redirect()->route('erapor.wali-kelas.index', [
+            'lembaga_id'   => $lembaga->id,
+            'classroom_id' => $classroom->id,
+        ])->with('success', "Data kehadiran, catatan wali kelas & kenaikan untuk {$saved} siswa berhasil disimpan.");
     }
 
     /**
@@ -179,7 +181,9 @@ class EraporWaliKelasController extends Controller
             $existing->save();
         }
 
-        return redirect()->route('erapor.wali-kelas.index', ['classroom_id' => $classroom->id])
-            ->with('success', 'Rekap Sakit/Izin/Alpa semester berhasil ditarik otomatis dari Jurnal & Absensi Sekolah (masih bisa Anda sesuaikan manual).');
+        return redirect()->route('erapor.wali-kelas.index', [
+            'lembaga_id'   => $lembaga->id,
+            'classroom_id' => $classroom->id,
+        ])->with('success', 'Rekap Sakit/Izin/Alpa semester berhasil ditarik otomatis dari Jurnal & Absensi Sekolah (masih bisa Anda sesuaikan manual).');
     }
 }

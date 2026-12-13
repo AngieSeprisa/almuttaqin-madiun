@@ -228,5 +228,27 @@ class BannerHeaderTest extends TestCase
             $response->assertSee('images/ui/logo', false);
         }
     }
+
+    public function test_erapor_sia_columns_live_save_engine_and_lightweight_modals(): void
+    {
+        $css = file_get_contents(public_path('css/style.css'));
+        $js = file_get_contents(public_path('js/app.js'));
+
+        // Modal tidak lagi memakai backdrop-filter: blur(5px) & memakai content-visibility: hidden saat tertutup
+        $this->assertStringNotContainsString('backdrop-filter: blur(5px);', $css);
+        $this->assertStringContainsString('content-visibility: hidden;', $css);
+
+        // Engine live-save mendukung mode in-place, partial target swap, penguncian minHeight, dan hapus banner duplikat
+        $this->assertStringContainsString("opts.liveMode === 'in-place'", $js);
+        $this->assertStringContainsString('opts.liveTarget', $js);
+        $this->assertStringContainsString('stripDuplicateFlashBanners', $js);
+        $this->assertStringContainsString('currentMain.style.minHeight =', $js);
+
+        // Halaman Kelengkapan Wali Kelas memiliki CSS kolom angka .er-col-num / .er-num-input
+        $waliRes = $this->actingAs($this->admin)->get(route('erapor.wali-kelas.index'));
+        $waliRes->assertStatus(200);
+        $waliRes->assertSee('.er-col-num', false);
+        $waliRes->assertSee('.er-num-input', false);
+    }
 }
 

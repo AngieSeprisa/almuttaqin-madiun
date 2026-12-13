@@ -63,8 +63,8 @@
     </div>
 
     @if($selectedEkskul)
-    <div class="er-card">
-        <form action="{{ route('erapor.ekskul.save') }}" method="POST">
+    <div class="er-card" id="erEkskulCard">
+        <form action="{{ route('erapor.ekskul.save') }}" method="POST" data-live-target="#erEkskulCard">
             @csrf
             <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
             <input type="hidden" name="ekstrakurikuler_id" value="{{ $selectedEkskul->id }}">
@@ -139,7 +139,7 @@
         </form>
     </div>
 
-    <form id="deleteEkskulForm" method="POST" style="display:none;">
+    <form id="deleteEkskulForm" method="POST" data-live-target="#erEkskulCard" style="display:none;">
         @csrf
         @method('DELETE')
         <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
@@ -174,7 +174,11 @@
         if (!confirm('Hapus nilai ekstrakurikuler siswa ini?')) return;
         const f = document.getElementById('deleteEkskulForm');
         f.action = url;
-        f.submit();
+        if (typeof f.requestSubmit === 'function') {
+            f.requestSubmit();
+        } else {
+            f.submit();
+        }
     }
 </script>
 @endsection

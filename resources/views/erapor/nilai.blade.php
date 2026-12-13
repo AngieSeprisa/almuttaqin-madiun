@@ -92,8 +92,8 @@
         </div>
 
         {{-- Tabel Input Nilai Rapor --}}
-        <div class="er-card">
-            <form action="{{ route('erapor.nilai.save') }}" method="POST" id="formBulkNilai">
+        <div class="er-card" id="erNilaiCard">
+            <form action="{{ route('erapor.nilai.save') }}" method="POST" id="formBulkNilai" data-live-target="#erNilaiCard">
                 @csrf
                 <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
                 <input type="hidden" name="pembelajaran_id" value="{{ $selectedPb->id }}">
@@ -119,7 +119,7 @@
                             <tr>
                                 <th style="width:45px;">No</th>
                                 <th style="min-width:190px;">Nama Peserta Didik</th>
-                                <th style="width:110px;">Nilai Akhir</th>
+                                <th class="er-col-num" style="width:104px;">Nilai Akhir</th>
                                 @if($tps->isNotEmpty())
                                     <th style="min-width:190px;">TP Tercapai Optimal (T)</th>
                                     <th style="min-width:190px;">TP Perlu Peningkatan (R)</th>
@@ -149,10 +149,11 @@
                                             </div>
                                         @endif
                                     </td>
-                                    <td>
+                                    <td class="er-col-num">
                                         <input type="number"
+                                               inputmode="numeric"
                                                name="rows[{{ $sw->id }}][nilai_akhir]"
-                                               class="er-input js-nilai-input"
+                                               class="er-input er-num-input js-nilai-input"
                                                data-ujian-ref="{{ $ref['rata'] ?? '' }}"
                                                min="0" max="100"
                                                value="{{ $n?->nilai_akhir }}"
@@ -255,7 +256,7 @@
         </div>
 
         {{-- Form Delete Terpisah (menghindari nested form) --}}
-        <form id="deleteNilaiForm" method="POST" style="display:none;">
+        <form id="deleteNilaiForm" method="POST" data-live-target="#erNilaiCard" style="display:none;">
             @csrf
             @method('DELETE')
             <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
@@ -268,7 +269,7 @@
                     <h3 class="er-card-title" id="descModalTitle">Edit Deskripsi Manual</h3>
                     <button type="button" onclick="document.getElementById('descModal').classList.remove('open')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text-muted);">&times;</button>
                 </div>
-                <form id="descModalForm" method="POST" class="er-card-body" style="display:flex; flex-direction:column; gap:12px;">
+                <form id="descModalForm" method="POST" data-live-target="#erNilaiCard" class="er-card-body" style="display:flex; flex-direction:column; gap:12px;">
                     @csrf
                     @method('PUT')
                     <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
@@ -353,7 +354,11 @@
         if (!confirm('Hapus nilai rapor atas nama ' + nama + '?')) return;
         const f = document.getElementById('deleteNilaiForm');
         f.action = url;
-        f.submit();
+        if (typeof f.requestSubmit === 'function') {
+            f.requestSubmit();
+        } else {
+            f.submit();
+        }
     }
 </script>
 @endsection

@@ -269,7 +269,7 @@
                         <td style="text-align:center;">
                             <div class="action-btn-group" style="justify-content:center;">
                                 @if(!auth()->check() || auth()->user()->canDo('target_pengajian', 'edit'))
-                                <button type="button" class="action-btn action-btn-edit" data-modal-target="modalEditTarget{{ $item->id }}" title="Edit Target">
+                                <button type="button" class="action-btn action-btn-edit" onclick="openEditTargetModal({{ (int) $item->id }})" title="Edit Target">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                                         <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
@@ -277,7 +277,7 @@
                                 </button>
                                 @endif
                                 @if(!auth()->check() || auth()->user()->canDo('target_pengajian', 'delete'))
-                                <button type="button" class="action-btn action-btn-delete" data-modal-target="modalHapusTarget{{ $item->id }}" title="Hapus Target">
+                                <button type="button" class="action-btn action-btn-delete" onclick="openDeleteTargetModal({{ (int) $item->id }})" title="Hapus Target">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                         <polyline points="3 6 5 6 21 6"></polyline>
                                         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -442,11 +442,10 @@
     </div>
 </div>
 
-{{-- MODAL EDIT & HAPUS TARGET --}}
-@foreach($targets as $item)
-<div class="app-modal" id="modalEditTarget{{ $item->id }}" role="dialog" aria-modal="true">
+{{-- MODAL EDIT TARGET REUSABLE (1 MODAL UNTUK SEMUA BARIS — HEMAT DOM & RAM) --}}
+<div class="app-modal" id="modalEditTargetSingle" role="dialog" aria-modal="true">
     <div class="modal-dialog" style="max-width:540px;">
-        <form action="{{ route('pondok.target.update', $item->id) }}" method="POST">
+        <form id="formEditTargetSingle" action="" method="POST">
             @csrf
             @method('PUT')
             <div class="modal-header">
@@ -458,16 +457,14 @@
                 <div class="tp-grid-2">
                     <div class="form-group">
                         <label class="form-label">Tanggal Target <span class="required-mark">*</span></label>
-                        <input type="date" name="tanggal" value="{{ \Carbon\Carbon::parse($item->tanggal)->format('Y-m-d') }}" class="form-control" required>
+                        <input type="date" name="tanggal" id="target_edit_tanggal" value="" class="form-control" required>
                     </div>
 
                     <div class="form-group">
                         <label class="form-label">Kelas Pengajian <span class="required-mark">*</span></label>
-                        <select name="kelas_pengajian_id" class="form-select" required>
+                        <select name="kelas_pengajian_id" id="target_edit_kelas" class="form-select" required>
                             @foreach($kelasList as $kls)
-                                <option value="{{ $kls->id }}" {{ (int) $item->kelas_pengajian_id === (int) $kls->id ? 'selected' : '' }}>
-                                    {{ $kls->nama_kelas }}
-                                </option>
+                                <option value="{{ $kls->id }}">{{ $kls->nama_kelas }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -475,15 +472,14 @@
 
                 <div class="form-group">
                     <label class="form-label">Materi Pondok <span class="required-mark">*</span></label>
-                    <select name="pondok_materi_id" id="target_edit_{{ $item->id }}_materi" class="form-select" required onchange="syncTargetForm('edit_{{ $item->id }}')">
+                    <select name="pondok_materi_id" id="target_edit_materi" class="form-select" required onchange="syncTargetForm('edit')">
                         @foreach($materiList as $m)
                             <option value="{{ $m->id }}"
                                     data-kategori="{{ $m->kategori }}"
                                     data-hal-awal="{{ $m->effective_halaman_awal }}"
                                     data-hal-akhir="{{ $m->effective_halaman_akhir }}"
                                     data-halaman="{{ (int) $m->jumlah_halaman }}"
-                                    data-baris="{{ (int) $m->jumlah_baris }}"
-                                    {{ (int) $item->pondok_materi_id === (int) $m->id ? 'selected' : '' }}>
+                                    data-baris="{{ (int) $m->jumlah_baris }}">
                                 {{ $m->nama_materi }}
                             </option>
                         @endforeach
@@ -491,17 +487,16 @@
                 </div>
 
                 {{-- SEKSI AL-QUR'AN --}}
-                <div id="target_edit_{{ $item->id }}_quran_section" style="display:{{ $item->materi?->isAlHadist() ? 'none' : 'flex' }}; flex-direction:column; gap:12px;">
+                <div id="target_edit_quran_section" style="display:flex; flex-direction:column; gap:12px;">
                     <div class="tp-surat-pair">
                         <div class="form-group" style="margin:0;">
                             <label class="form-label">Awal Surat <span class="required-mark">*</span></label>
-                            <select name="surat_nomor" id="target_edit_{{ $item->id }}_surat" class="form-select" onchange="onAwalSuratChanged('edit_{{ $item->id }}')">
+                            <select name="surat_nomor" id="target_edit_surat" class="form-select" onchange="onAwalSuratChanged('edit')">
                                 @foreach($daftarSurat as $srt)
                                     <option value="{{ $srt['nomor'] }}"
                                             data-ayat="{{ $srt['jumlah_ayat'] }}"
                                             data-hal-awal="{{ $srt['halaman_awal'] }}"
-                                            data-hal-akhir="{{ $srt['halaman_akhir'] }}"
-                                            {{ (int) ($item->surat_nomor ?: 1) === (int) $srt['nomor'] ? 'selected' : '' }}>
+                                            data-hal-akhir="{{ $srt['halaman_akhir'] }}">
                                         {{ $srt['nomor'] }}. {{ $srt['nama'] }}
                                     </option>
                                 @endforeach
@@ -510,20 +505,19 @@
 
                         <div class="form-group" style="margin:0;">
                             <label class="form-label">Ayat <span class="required-mark">*</span></label>
-                            <input type="number" name="ayat" id="target_edit_{{ $item->id }}_ayat" min="1" value="{{ (int) ($item->ayat ?: 1) }}" class="form-control">
+                            <input type="number" name="ayat" id="target_edit_ayat" min="1" value="1" class="form-control">
                         </div>
                     </div>
 
                     <div class="tp-surat-pair">
                         <div class="form-group" style="margin:0;">
                             <label class="form-label">Akhir Surat <span class="required-mark">*</span></label>
-                            <select name="surat_akhir_nomor" id="target_edit_{{ $item->id }}_surat_akhir" class="form-select" onchange="updateAyatLimit('edit_{{ $item->id }}')">
+                            <select name="surat_akhir_nomor" id="target_edit_surat_akhir" class="form-select" onchange="updateAyatLimit('edit')">
                                 @foreach($daftarSurat as $srt)
                                     <option value="{{ $srt['nomor'] }}"
                                             data-ayat="{{ $srt['jumlah_ayat'] }}"
                                             data-hal-awal="{{ $srt['halaman_awal'] }}"
-                                            data-hal-akhir="{{ $srt['halaman_akhir'] }}"
-                                            {{ (int) ($item->surat_akhir_nomor ?: ($item->surat_nomor ?: 1)) === (int) $srt['nomor'] ? 'selected' : '' }}>
+                                            data-hal-akhir="{{ $srt['halaman_akhir'] }}">
                                         {{ $srt['nomor'] }}. {{ $srt['nama'] }}
                                     </option>
                                 @endforeach
@@ -532,38 +526,38 @@
 
                         <div class="form-group" style="margin:0;">
                             <label class="form-label">Ayat <span class="required-mark">*</span></label>
-                            <input type="number" name="ayat_akhir" id="target_edit_{{ $item->id }}_ayat_akhir" min="1" value="{{ (int) ($item->ayat_akhir ?: ($item->ayat ?: 1)) }}" class="form-control">
+                            <input type="number" name="ayat_akhir" id="target_edit_ayat_akhir" min="1" value="1" class="form-control">
                         </div>
                     </div>
                 </div>
 
                 {{-- SEKSI AL-HADIST --}}
-                <div id="target_edit_{{ $item->id }}_hadist_section" style="display:{{ $item->materi?->isAlHadist() ? 'flex' : 'none' }}; flex-direction:column; gap:12px;">
+                <div id="target_edit_hadist_section" style="display:none; flex-direction:column; gap:12px;">
                     <div class="tp-surat-pair">
                         <div class="form-group" style="margin:0;">
                             <label class="form-label">Halaman Awal <span class="required-mark">*</span></label>
-                            <input type="number" name="halaman_awal" id="target_edit_{{ $item->id }}_halaman_awal" min="1" max="{{ (int) ($item->materi?->jumlah_halaman ?: 999) }}" value="{{ (int) ($item->halaman_awal ?: $item->target_halaman ?: 1) }}" class="form-control" onchange="syncHadistRange('edit_{{ $item->id }}')">
+                            <input type="number" name="halaman_awal" id="target_edit_halaman_awal" min="1" value="1" class="form-control" onchange="syncHadistRange('edit')">
                         </div>
                         <div class="form-group" style="margin:0;">
                             <label class="form-label">Baris Awal <span class="required-mark">*</span></label>
-                            <input type="number" name="baris_awal" id="target_edit_{{ $item->id }}_baris_awal" min="1" max="{{ (int) ($item->materi?->jumlah_baris ?: 99) }}" value="{{ (int) ($item->baris_awal ?: $item->target_baris ?: 1) }}" class="form-control">
+                            <input type="number" name="baris_awal" id="target_edit_baris_awal" min="1" value="1" class="form-control">
                         </div>
                     </div>
                     <div class="tp-surat-pair">
                         <div class="form-group" style="margin:0;">
                             <label class="form-label">Halaman Akhir <span class="required-mark">*</span></label>
-                            <input type="number" name="halaman_akhir" id="target_edit_{{ $item->id }}_halaman_akhir" min="1" max="{{ (int) ($item->materi?->jumlah_halaman ?: 999) }}" value="{{ (int) ($item->halaman_akhir ?: $item->target_halaman ?: 1) }}" class="form-control">
+                            <input type="number" name="halaman_akhir" id="target_edit_halaman_akhir" min="1" value="1" class="form-control">
                         </div>
                         <div class="form-group" style="margin:0;">
                             <label class="form-label">Baris Akhir <span class="required-mark">*</span></label>
-                            <input type="number" name="baris_akhir" id="target_edit_{{ $item->id }}_baris_akhir" min="1" max="{{ (int) ($item->materi?->jumlah_baris ?: 99) }}" value="{{ (int) ($item->baris_akhir ?: $item->target_baris ?: 1) }}" class="form-control">
+                            <input type="number" name="baris_akhir" id="target_edit_baris_akhir" min="1" value="1" class="form-control">
                         </div>
                     </div>
                 </div>
 
                 <div class="form-group">
                     <label class="form-label">Keterangan</label>
-                    <textarea name="keterangan" rows="2" class="form-control">{{ $item->keterangan }}</textarea>
+                    <textarea name="keterangan" id="target_edit_keterangan" rows="2" class="form-control"></textarea>
                 </div>
             </div>
 
@@ -575,9 +569,10 @@
     </div>
 </div>
 
-<div class="app-modal" id="modalHapusTarget{{ $item->id }}" role="dialog" aria-modal="true">
+{{-- MODAL HAPUS TARGET REUSABLE --}}
+<div class="app-modal" id="modalHapusTargetSingle" role="dialog" aria-modal="true">
     <div class="modal-dialog" style="max-width:420px;">
-        <form action="{{ route('pondok.target.destroy', $item->id) }}" method="POST">
+        <form id="formHapusTargetSingle" action="" method="POST">
             @csrf
             @method('DELETE')
             <div class="modal-header">
@@ -586,7 +581,7 @@
             </div>
             <div class="modal-body" style="text-align:left;">
                 <p style="margin:0; font-size:13.5px;">
-                    Yakin ingin menghapus target pengajian kelas <strong>{{ $item->kelasPengajian?->nama_kelas }}</strong> tanggal <strong>{{ \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') }}</strong>?
+                    Yakin ingin menghapus target pengajian kelas <strong id="tp_del_kelas_label">-</strong> tanggal <strong id="tp_del_tanggal_label">-</strong>?
                 </p>
             </div>
             <div class="modal-footer">
@@ -596,9 +591,99 @@
         </form>
     </div>
 </div>
-@endforeach
+
+@php
+    $targetsMapForJs = [];
+    foreach ($targets as $item) {
+        $targetsMapForJs[(int) $item->id] = [
+            'id'                 => (int) $item->id,
+            'update_url'         => route('pondok.target.update', $item->id),
+            'delete_url'         => route('pondok.target.destroy', $item->id),
+            'tanggal'            => \Carbon\Carbon::parse($item->tanggal)->format('Y-m-d'),
+            'tanggal_label'      => \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y'),
+            'kelas_pengajian_id' => (int) $item->kelas_pengajian_id,
+            'nama_kelas'         => $item->kelasPengajian?->nama_kelas ?? '-',
+            'pondok_materi_id'   => (int) $item->pondok_materi_id,
+            'surat_nomor'        => (int) ($item->surat_nomor ?: 1),
+            'ayat'               => (int) ($item->ayat ?: 1),
+            'surat_akhir_nomor'  => (int) ($item->surat_akhir_nomor ?: ($item->surat_nomor ?: 1)),
+            'ayat_akhir'         => (int) ($item->ayat_akhir ?: ($item->ayat ?: 1)),
+            'halaman_awal'       => (int) ($item->halaman_awal ?: $item->target_halaman ?: 1),
+            'baris_awal'         => (int) ($item->baris_awal ?: $item->target_baris ?: 1),
+            'halaman_akhir'      => (int) ($item->halaman_akhir ?: $item->target_halaman ?: 1),
+            'baris_akhir'        => (int) ($item->baris_akhir ?: $item->target_baris ?: 1),
+            'keterangan'         => $item->keterangan ?: '',
+        ];
+    }
+@endphp
 
 <script>
+var TARGET_ITEM_MAP = @json($targetsMapForJs);
+
+function openEditTargetModal(targetId) {
+    var item = TARGET_ITEM_MAP ? TARGET_ITEM_MAP[String(targetId)] : null;
+    if (!item) return;
+
+    var modal = document.getElementById('modalEditTargetSingle');
+    var form = document.getElementById('formEditTargetSingle');
+    if (!modal || !form) return;
+
+    form.action = item.update_url;
+
+    var setVal = function (id, val) {
+        var el = document.getElementById(id);
+        if (el) el.value = (val === null || val === undefined) ? '' : String(val);
+    };
+
+    setVal('target_edit_tanggal', item.tanggal);
+    setVal('target_edit_kelas', item.kelas_pengajian_id);
+    setVal('target_edit_materi', item.pondok_materi_id);
+    setVal('target_edit_keterangan', item.keterangan);
+
+    var selKls = document.getElementById('target_edit_kelas');
+    var selMat = document.getElementById('target_edit_materi');
+    if (selKls) selKls.dispatchEvent(new Event('fi-select:sync'));
+    if (selMat) selMat.dispatchEvent(new Event('fi-select:sync'));
+
+    syncTargetForm('edit');
+
+    setVal('target_edit_surat', item.surat_nomor);
+    setVal('target_edit_ayat', item.ayat);
+    setVal('target_edit_surat_akhir', item.surat_akhir_nomor);
+    setVal('target_edit_ayat_akhir', item.ayat_akhir);
+    var selSrt = document.getElementById('target_edit_surat');
+    var selSrtAkhir = document.getElementById('target_edit_surat_akhir');
+    if (selSrt) selSrt.dispatchEvent(new Event('fi-select:sync'));
+    if (selSrtAkhir) selSrtAkhir.dispatchEvent(new Event('fi-select:sync'));
+
+    setVal('target_edit_halaman_awal', item.halaman_awal);
+    setVal('target_edit_baris_awal', item.baris_awal);
+    setVal('target_edit_halaman_akhir', item.halaman_akhir);
+    setVal('target_edit_baris_akhir', item.baris_akhir);
+
+    updateAyatLimit('edit');
+
+    modal.classList.add('is-active');
+    document.body.style.overflow = 'hidden';
+}
+
+function openDeleteTargetModal(targetId) {
+    var item = TARGET_ITEM_MAP ? TARGET_ITEM_MAP[String(targetId)] : null;
+    if (!item) return;
+
+    var modal = document.getElementById('modalHapusTargetSingle');
+    var form = document.getElementById('formHapusTargetSingle');
+    if (!modal || !form) return;
+
+    form.action = item.delete_url;
+    var kLbl = document.getElementById('tp_del_kelas_label');
+    var tLbl = document.getElementById('tp_del_tanggal_label');
+    if (kLbl) kLbl.textContent = item.nama_kelas || '-';
+    if (tLbl) tLbl.textContent = item.tanggal_label || '-';
+
+    modal.classList.add('is-active');
+    document.body.style.overflow = 'hidden';
+}
 function syncTargetForm(prefix) {
     var sel = document.getElementById('target_' + prefix + '_materi');
     var qSec = document.getElementById('target_' + prefix + '_quran_section');

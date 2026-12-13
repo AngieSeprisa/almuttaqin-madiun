@@ -19,7 +19,7 @@
                 <p class="er-card-subtitle">Kelola ketidakhadiran semester, catatan wali kelas, ringkasan kokurikuler, dan kenaikan kelas/kelulusan</p>
             </div>
             @if($selectedClassroom && $canEdit)
-                <form action="{{ route('erapor.wali-kelas.sync-absensi') }}" method="POST" style="margin:0;">
+                <form action="{{ route('erapor.wali-kelas.sync-absensi') }}" method="POST" data-live-target="#erWaliCard" style="margin:0;">
                     @csrf
                     <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
                     <input type="hidden" name="classroom_id" value="{{ $selectedClassroom->id }}">
@@ -64,8 +64,8 @@
     </div>
 
     @if($selectedClassroom)
-    <div class="er-card">
-        <form action="{{ route('erapor.wali-kelas.save') }}" method="POST">
+    <div class="er-card" id="erWaliCard">
+        <form action="{{ route('erapor.wali-kelas.save') }}" method="POST" data-live-mode="in-place">
             @csrf
             <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
             <input type="hidden" name="classroom_id" value="{{ $selectedClassroom->id }}">
@@ -83,9 +83,9 @@
                         <tr>
                             <th style="width:42px;">No</th>
                             <th style="min-width:170px;">Nama Siswa</th>
-                            <th style="width:72px;">Sakit</th>
-                            <th style="width:72px;">Izin</th>
-                            <th style="width:72px;">Alpa</th>
+                            <th class="er-col-num">Sakit</th>
+                            <th class="er-col-num">Izin</th>
+                            <th class="er-col-num">Alpa</th>
                             <th style="min-width:230px;">Catatan Wali Kelas</th>
                             <th style="min-width:210px;">Deskripsi Kokurikuler (Opsional)</th>
                             @if($periode->isGenap())
@@ -102,14 +102,14 @@
                                     <strong>{{ $sw->nama_lengkap }}</strong>
                                     <div style="font-size:11px; color:var(--text-muted);">NISN: {{ $sw->nisn ?: '-' }}</div>
                                 </td>
-                                <td>
-                                    <input type="number" name="rows[{{ $sw->id }}][sakit]" class="er-input" min="0" value="{{ $cat?->sakit ?? 0 }}" {{ $canEdit ? '' : 'disabled' }}>
+                                <td class="er-col-num">
+                                    <input type="number" inputmode="numeric" name="rows[{{ $sw->id }}][sakit]" class="er-input er-num-input" min="0" value="{{ $cat?->sakit ?? 0 }}" {{ $canEdit ? '' : 'disabled' }}>
                                 </td>
-                                <td>
-                                    <input type="number" name="rows[{{ $sw->id }}][izin]" class="er-input" min="0" value="{{ $cat?->izin ?? 0 }}" {{ $canEdit ? '' : 'disabled' }}>
+                                <td class="er-col-num">
+                                    <input type="number" inputmode="numeric" name="rows[{{ $sw->id }}][izin]" class="er-input er-num-input" min="0" value="{{ $cat?->izin ?? 0 }}" {{ $canEdit ? '' : 'disabled' }}>
                                 </td>
-                                <td>
-                                    <input type="number" name="rows[{{ $sw->id }}][tanpa_keterangan]" class="er-input" min="0" value="{{ $cat?->tanpa_keterangan ?? 0 }}" {{ $canEdit ? '' : 'disabled' }}>
+                                <td class="er-col-num">
+                                    <input type="number" inputmode="numeric" name="rows[{{ $sw->id }}][tanpa_keterangan]" class="er-input er-num-input" min="0" value="{{ $cat?->tanpa_keterangan ?? 0 }}" {{ $canEdit ? '' : 'disabled' }}>
                                 </td>
                                 <td>
                                     <textarea name="rows[{{ $sw->id }}][catatan_wali]" rows="2" class="er-textarea"

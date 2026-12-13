@@ -82,6 +82,30 @@
     .er-input:focus, .er-select:focus, .er-textarea:focus {
         outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
     }
+    .er-table th.er-col-num,
+    .er-table td.er-col-num {
+        width: 88px;
+        min-width: 82px;
+        padding-left: 8px !important;
+        padding-right: 8px !important;
+        text-align: center !important;
+    }
+    .er-num-input {
+        width: 72px;
+        min-width: 64px;
+        margin: 0 auto;
+        display: block;
+        padding: 7px 6px !important;
+        text-align: center;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        -moz-appearance: textfield;
+    }
+    .er-num-input::-webkit-outer-spin-button,
+    .er-num-input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
     .er-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary, #475569); margin-bottom: 5px; }
     .er-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
     .er-table-wrap { width: 100%; overflow-x: auto; }

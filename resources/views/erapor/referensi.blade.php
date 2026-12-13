@@ -44,7 +44,7 @@
                 </div>
             </div>
             <div class="er-card-body">
-                <form action="{{ route('erapor.referensi.periode.update', $periode) }}" method="POST" style="display:flex; flex-direction:column; gap:14px;">
+                <form action="{{ route('erapor.referensi.periode.update', $periode) }}" method="POST" data-live-mode="in-place" style="display:flex; flex-direction:column; gap:14px;">
                     @csrf
                     @method('PUT')
                     <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
@@ -563,7 +563,7 @@
             </form>
         </div>
         <div class="er-card-body" style="padding:0;">
-            <form action="{{ route('erapor.referensi.mapel.save') }}" method="POST">
+            <form action="{{ route('erapor.referensi.mapel.save') }}" method="POST" data-live-mode="in-place">
                 @csrf
                 <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
                 <input type="hidden" name="tingkat" value="{{ $selectedTingkat }}">
@@ -576,7 +576,7 @@
                                 <th>Nama Singkat (Maks 20)</th>
                                 <th>Nama Lokal di Rapor</th>
                                 <th>Kelompok Rapor</th>
-                                <th style="width:85px;">Urut</th>
+                                <th class="er-col-num">Urut</th>
                                 <th>Mulok</th>
                                 <th>Transkrip</th>
                             </tr>
@@ -604,8 +604,8 @@
                                             @endforeach
                                         </select>
                                     </td>
-                                    <td>
-                                        <input type="number" name="items[{{ $mp->id }}][urutan]" class="er-input" min="1" max="200" value="{{ $m?->urutan ?? ($idx + 1) }}">
+                                    <td class="er-col-num">
+                                        <input type="number" inputmode="numeric" name="items[{{ $mp->id }}][urutan]" class="er-input er-num-input" min="1" max="200" value="{{ $m?->urutan ?? ($idx + 1) }}">
                                     </td>
                                     <td style="text-align:center;">
                                         <input type="checkbox" name="items[{{ $mp->id }}][is_mapel_lokal]" value="1" {{ $mp->is_mapel_lokal ? 'checked' : '' }}>

@@ -624,4 +624,72 @@ class PondokPengajianMenuTest extends TestCase
         $this->assertSame(93, $latestMap[$keyQuran]['ayat']);
         $this->assertSame('QS. Maryam Ayat 93', $latestMap[$keyQuran]['label']);
     }
+
+    public function test_jurnal_dan_target_menggunakan_modal_reusable_tunggal_tanpa_duplikasi_dom(): void
+    {
+        MasterKelasPengajian::seedStandar();
+        $kelas = MasterKelasPengajian::where('kode_kelas', 'KLS_REGULER')->firstOrFail();
+
+        $materi = PondokMateri::create([
+            'nama_materi'    => 'Kitab Performa',
+            'kategori'       => 'al_hadist',
+            'jumlah_halaman' => 100,
+            'jumlah_baris'   => 15,
+            'urutan'         => 1,
+            'is_active'      => true,
+        ]);
+
+        $targetIds = [];
+        $jurnalIds = [];
+        for ($i = 1; $i <= 3; $i++) {
+            $t = PondokTargetPengajian::create([
+                'tanggal'            => "2026-12-0{$i}",
+                'kelas_pengajian_id' => $kelas->id,
+                'pondok_materi_id'   => $materi->id,
+                'halaman_awal'       => $i,
+                'baris_awal'         => 1,
+                'halaman_akhir'      => $i + 1,
+                'baris_akhir'        => 5,
+                'target_halaman'     => $i + 1,
+                'target_baris'       => 5,
+            ]);
+            $targetIds[] = $t->id;
+
+            $j = PondokJurnalMengaji::create([
+                'tanggal'             => "2026-12-0{$i}",
+                'sesi_pengajian'      => 'bada_subuh',
+                'kelas_pengajian_id'  => $kelas->id,
+                'pondok_materi_id'    => $materi->id,
+                'target_pengajian_id' => $t->id,
+                'halaman_awal'        => $i,
+                'baris_awal'          => 1,
+                'halaman_akhir'       => $i + 1,
+                'baris_akhir'         => 5,
+                'capaian_halaman'     => $i + 1,
+                'capaian_baris'       => 5,
+                'status_ketercapaian' => PondokJurnalMengaji::STATUS_TERCAPAI,
+            ]);
+            $jurnalIds[] = $j->id;
+        }
+
+        $jurnalRes = $this->actingAs($this->user)->get(route('pondok.jurnal.index'));
+        $jurnalRes->assertStatus(200);
+        $jurnalRes->assertSee('id="modalEditJurnalSingle"', false);
+        $jurnalRes->assertSee('id="modalHapusJurnalSingle"', false);
+        $jurnalRes->assertSee('JURNAL_MAP', false);
+        foreach ($jurnalIds as $jid) {
+            $jurnalRes->assertDontSee('id="modalEditJurnal' . $jid . '"', false);
+            $jurnalRes->assertDontSee('id="modalHapusJurnal' . $jid . '"', false);
+        }
+
+        $targetRes = $this->actingAs($this->user)->get(route('pondok.target.index'));
+        $targetRes->assertStatus(200);
+        $targetRes->assertSee('id="modalEditTargetSingle"', false);
+        $targetRes->assertSee('id="modalHapusTargetSingle"', false);
+        $targetRes->assertSee('TARGET_ITEM_MAP', false);
+        foreach ($targetIds as $tid) {
+            $targetRes->assertDontSee('id="modalEditTarget' . $tid . '"', false);
+            $targetRes->assertDontSee('id="modalHapusTarget' . $tid . '"', false);
+        }
+    }
 }

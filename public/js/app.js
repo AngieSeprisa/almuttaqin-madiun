@@ -531,32 +531,118 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }
 
+    function stripDuplicateFlashBanners(root) {
+      if (!root) return;
+      root.querySelectorAll('.alert-banner.alert-success, .alert-banner.alert-error, .alert-banner.alert-danger, .er-alert-success, .er-alert-danger, .pk-alert-success, .pk-alert-danger').forEach(function (el) {
+        if (!el.closest('.app-modal, .er-modal-backdrop, .pk-modal-backdrop')) {
+          el.remove();
+        }
+      });
+    }
+
     function applyLiveHtmlUpdate(html, finalUrlStr, opts) {
       opts = opts || {};
       var currentMain = document.querySelector('main.app-content');
       if (!currentMain) return false;
 
       // Jangan swap halaman berbasis Alpine.js atau Chart.js agar state reaktif/grafik tetap utuh
-      if (currentMain.querySelector('[x-data], canvas')) return false;
+      if (opts.liveMode !== 'in-place' && currentMain.querySelector('[x-data], canvas')) return false;
 
       var parser = new DOMParser();
       var doc = parser.parseFromString(html, 'text/html');
-      var newMain = doc.querySelector('main.app-content');
-      if (!newMain || newMain.querySelector('[x-data], canvas')) return false;
+      var toastData = opts.toast || extractFlashFromDoc(doc);
+
+      // Perbarui meta CSRF jika berubah
+      var newCsrf = doc.querySelector('meta[name="csrf-token"]');
+      var curCsrf = document.querySelector('meta[name="csrf-token"]');
+      if (newCsrf && curCsrf && newCsrf.getAttribute('content')) {
+        curCsrf.setAttribute('content', newCsrf.getAttribute('content'));
+      }
 
       var finalUrl = new URL(finalUrlStr || window.location.href, window.location.origin);
       var curUrl = new URL(window.location.href);
+
+      // Mode IN-PLACE: data sudah tampil di input pengguna -> nol DOM swap, nol kedipan, scroll 100% diam!
+      if (opts.liveMode === 'in-place') {
+        if (typeof window.closeAllFiSelects === 'function') {
+          window.closeAllFiSelects();
+        }
+        if (finalUrl.href !== window.location.href && finalUrl.pathname === curUrl.pathname) {
+          try {
+            history.replaceState(null, '', finalUrl.pathname + finalUrl.search + finalUrl.hash);
+          } catch (e) {}
+        }
+        if (toastData) {
+          showAppToast(toastData.icon, toastData.title, toastData.text);
+        }
+        return true;
+      }
+
+      var newMain = doc.querySelector('main.app-content');
+      if (!newMain || newMain.querySelector('[x-data], canvas')) return false;
+
       var curTab = curUrl.searchParams.get('tab') || '';
       var newTab = finalUrl.searchParams.get('tab') || '';
       var sameTab = (finalUrl.pathname === curUrl.pathname) && (curTab === newTab);
 
-      // 1. Rekam posisi scroll, anchor baris, dan state seluruh tabel sebelum swap
+      // 1. Rekam posisi scroll & anchor sebelum swap
       var savedY = Math.round(window.scrollY || document.documentElement.scrollTop || 0);
       var anchorId = null;
       var anchorTop = null;
       if (opts.anchorEl && opts.anchorEl.id) {
         anchorId = opts.anchorEl.id;
         anchorTop = Math.round(opts.anchorEl.getBoundingClientRect().top);
+      }
+
+      // Kunci tinggi <main> sementara dan matikan transisi selama 1 frame agar scroll tidak pernah meloncat ke atas
+      var prevMinHeight = currentMain.style.minHeight;
+      var lockedHeight = Math.max(currentMain.offsetHeight || 0, window.innerHeight || 0);
+      currentMain.style.minHeight = lockedHeight + 'px';
+      document.documentElement.classList.add('no-sidebar-transition');
+
+      var releaseLayoutLock = function () {
+        currentMain.style.minHeight = prevMinHeight || '';
+        document.documentElement.classList.remove('no-sidebar-transition');
+      };
+
+      // Mode PARTIAL TARGET SWAP: hanya perbarui satu kartu/tabel tanpa menyentuh header/tab/filter atas
+      if (opts.liveTarget) {
+        var curTarget = document.querySelector(opts.liveTarget);
+        var newTarget = doc.querySelector(opts.liveTarget);
+        if (curTarget && newTarget) {
+          if (typeof window.closeAllFiSelects === 'function') {
+            window.closeAllFiSelects();
+          }
+          document.querySelectorAll('.app-modal.is-active, .app-modal.active').forEach(function (m) {
+            m.classList.remove('is-active', 'active');
+          });
+          document.querySelectorAll('.er-modal-backdrop.open, .pk-modal-backdrop.open').forEach(function (m) {
+            m.classList.remove('open');
+          });
+          document.body.style.overflow = '';
+
+          curTarget.innerHTML = newTarget.innerHTML;
+          if (typeof window.initFilamentTables === 'function') {
+            window.initFilamentTables();
+          }
+          if (typeof window.initFilamentSelects === 'function') {
+            window.initFilamentSelects();
+          }
+          if (finalUrl.href !== window.location.href && finalUrl.pathname === curUrl.pathname) {
+            try {
+              history.replaceState(null, '', finalUrl.pathname + finalUrl.search + finalUrl.hash);
+            } catch (e) {}
+          }
+          window.scrollTo({ top: savedY, behavior: 'auto' });
+          requestAnimationFrame(function () {
+            window.scrollTo({ top: savedY, behavior: 'auto' });
+            releaseLayoutLock();
+          });
+          if (toastData) {
+            showAppToast(toastData.icon, toastData.title, toastData.text);
+          }
+          return true;
+        }
       }
 
       var tableStates = [];
@@ -587,15 +673,27 @@ document.addEventListener('DOMContentLoaded', function () {
         p.remove();
       });
 
-      // 3. Perbarui meta CSRF jika berubah
-      var newCsrf = doc.querySelector('meta[name="csrf-token"]');
-      var curCsrf = document.querySelector('meta[name="csrf-token"]');
-      if (newCsrf && curCsrf && newCsrf.getAttribute('content')) {
-        curCsrf.setAttribute('content', newCsrf.getAttribute('content'));
+      // 3. Jika Toast akan ditampilkan, hapus banner flash duplikat di dalam newMain agar posisi konten tidak bergeser turun
+      if (toastData) {
+        stripDuplicateFlashBanners(newMain);
       }
 
-      // 4. Swap konten <main class="app-content"> secara instan tanpa reload halaman
-      currentMain.innerHTML = newMain.innerHTML;
+      // 4. Swap konten <main class="app-content"> sambil mempertahankan .page-header jika identik
+      var existingHeader = currentMain.querySelector(':scope > .page-header');
+      var incomingHeader = newMain.querySelector(':scope > .page-header');
+      if (existingHeader && incomingHeader && existingHeader.outerHTML === incomingHeader.outerHTML) {
+        incomingHeader.remove();
+        while (existingHeader.nextSibling) {
+          currentMain.removeChild(existingHeader.nextSibling);
+        }
+        var frag = document.createDocumentFragment();
+        while (newMain.firstChild) {
+          frag.appendChild(newMain.firstChild);
+        }
+        currentMain.appendChild(frag);
+      } else {
+        currentMain.innerHTML = newMain.innerHTML;
+      }
 
       // 5. Jalankan ulang script inline di dalam <main> secara aman
       executeSwappedScripts(currentMain);
@@ -628,7 +726,7 @@ document.addEventListener('DOMContentLoaded', function () {
         } catch (e) {}
       }
 
-      // 9. Pulihkan posisi scroll secara presisi (tanpa loncat ke atas)
+      // 9. Pulihkan posisi scroll secara presisi SEBELUM melepaskan kunci tinggi halaman
       var preserveScroll = opts.preserveScroll !== undefined ? !!opts.preserveScroll : sameTab;
       if (preserveScroll) {
         var restoreNow = function () {
@@ -643,13 +741,16 @@ document.addEventListener('DOMContentLoaded', function () {
           window.scrollTo({ top: targetY, behavior: 'auto' });
         };
         restoreNow();
-        requestAnimationFrame(restoreNow);
+        requestAnimationFrame(function () {
+          restoreNow();
+          releaseLayoutLock();
+        });
       } else {
         window.scrollTo({ top: 0, behavior: 'auto' });
+        requestAnimationFrame(releaseLayoutLock);
       }
 
       // 10. Tampilkan notifikasi toast (dari server flash atau opsi pemanggil)
-      var toastData = opts.toast || extractFlashFromDoc(doc);
       if (toastData) {
         showAppToast(toastData.icon, toastData.title, toastData.text);
       }
@@ -745,15 +846,19 @@ document.addEventListener('DOMContentLoaded', function () {
         busyBtn.style.opacity = '0.7';
       }
 
-      // Cari anchor baris agar posisi scroll terkunci akurat
+      // Baca mode pembaruan form (in-place / partial target / default smart swap)
+      var liveMode = (form.getAttribute('data-live-mode') || '').trim().toLowerCase();
+      var liveTarget = (form.getAttribute('data-live-target') || '').trim();
+
+      // Cari anchor baris/kartu agar posisi scroll terkunci akurat
       var anchorEl = null;
       var explicitAnchor = form.getAttribute('data-scroll-anchor');
       if (explicitAnchor) {
         anchorEl = document.getElementById(explicitAnchor);
       }
       if (!anchorEl) {
-        var closestRow = form.closest('tr[id]');
-        if (closestRow) anchorEl = closestRow;
+        var closestAnchored = form.closest('tr[id], .er-card[id], .table-card[id], .form-section-card[id]');
+        if (closestAnchored) anchorEl = closestAnchored;
       }
 
       fetch(actionUrl.toString(), {
@@ -831,7 +936,11 @@ document.addEventListener('DOMContentLoaded', function () {
           }
 
           // Tetap di halaman yang sama: perbarui DOM langsung di tempat tanpa reload halaman!
-          var swapped = applyLiveHtmlUpdate(html, finalUrl.href, { anchorEl: anchorEl });
+          var swapped = applyLiveHtmlUpdate(html, finalUrl.href, {
+            anchorEl: anchorEl,
+            liveMode: liveMode,
+            liveTarget: liveTarget
+          });
           if (!swapped) {
             if (typeof window.saveCurrentScrollPosition === 'function') {
               window.saveCurrentScrollPosition(form);
