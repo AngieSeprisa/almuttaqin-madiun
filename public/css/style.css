@@ -8832,7 +8832,7 @@ html.dark-mode .fi-select-group-label {
   display: none;
   position: fixed;
   inset: 0;
-  z-index: 9990;
+  z-index: 10000050 !important;
   background: transparent;
 }
 .fl-dd-backdrop.is-open {
@@ -8844,7 +8844,7 @@ html.dark-mode .fi-select-group-label {
 
 .fi-select-popover.is-portal {
   position: fixed !important;
-  z-index: 9999 !important;
+  z-index: 10000060 !important;
   margin: 0 !important;
 }
 .fi-select-popover.is-portal.is-open {
