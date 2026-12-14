@@ -750,4 +750,175 @@ class EraporPhase1Test extends TestCase
 
         $this->assertSame($guru->id, (int) $this->kelas7a->fresh()->wali_kelas_id);
     }
+
+    public function test_import_excel_nilai_mendukung_deskripsi_manual_dan_fallback_tp(): void
+    {
+        $periode = EraporPeriode::create([
+            'lembaga_id'    => $this->smp->id,
+            'tahun_ajaran'  => '2026/2027',
+            'semester'      => 'Ganjil',
+            'semester_ke'   => 1,
+            'is_active'     => true,
+            'is_input_open' => true,
+        ]);
+
+        $pb = EraporPembelajaran::create([
+            'periode_id'        => $periode->id,
+            'classroom_id'      => $this->kelas7a->id,
+            'mata_pelajaran_id' => $this->mapelMtk->id,
+            'guru_id'           => $this->guruSmp->id,
+            'tampil_di_rapor'   => true,
+        ]);
+
+        $tp1 = EraporTujuanPembelajaran::create([
+            'lembaga_id'        => $this->smp->id,
+            'mata_pelajaran_id' => $this->mapelMtk->id,
+            'tingkat'           => 7,
+            'semester'          => 'Ganjil',
+            'deskripsi'         => 'memahami bilangan bulat',
+            'is_active'         => true,
+        ]);
+
+        $tp2 = EraporTujuanPembelajaran::create([
+            'lembaga_id'        => $this->smp->id,
+            'mata_pelajaran_id' => $this->mapelMtk->id,
+            'tingkat'           => 7,
+            'semester'          => 'Ganjil',
+            'deskripsi'         => 'menyelesaikan persamaan linear',
+            'is_active'         => true,
+        ]);
+
+        // 1. Download template Excel dan pastikan memuat 2 kolom deskripsi manual opsional
+        $templateResp = $this->actingAs($this->guruSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->get(route('erapor.nilai.template', ['pembelajaran_id' => $pb->id]));
+        $templateResp->assertStatus(200);
+
+        $tmpTemplate = tempnam(sys_get_temp_dir(), 'tpl_erapor_') . '.xlsx';
+        file_put_contents($tmpTemplate, $templateResp->streamedContent());
+        $tplSheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($tmpTemplate)->getSheet(0);
+        $this->assertSame('Deskripsi Tercapai Optimal (Opsional)', $tplSheet->getCell('H4')->getValue());
+        $this->assertSame('Deskripsi Perlu Peningkatan (Opsional)', $tplSheet->getCell('I4')->getValue());
+        @unlink($tmpTemplate);
+
+        // 2. Buat file Excel import:
+        //    - Siswa 1: isi Nilai + Deskripsi teks manual langsung di Excel (tanpa kode TP)
+        //    - Siswa 2: isi Nilai + kode TP (T/R) dengan kolom deskripsi kosong -> otomatis generate dari TP
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray([
+            'No', 'ID Siswa', 'NISN', 'Nama Siswa', 'Nilai Akhir (0-100)',
+            "TP 1 [#{$tp1->id}]", "TP 2 [#{$tp2->id}]",
+            'Deskripsi Tercapai Optimal (Opsional)',
+            'Deskripsi Perlu Peningkatan (Opsional)',
+        ], null, 'A4');
+
+        $sheet->fromArray([
+            1, $this->siswa1->id, '0123456789', $this->siswa1->nama_lengkap, 92,
+            '', '',
+            'Sangat unggul dalam pemecahan soal cerita dan bernalar logis.',
+            'Perlu lebih teliti saat menuliskan langkah perhitungan akhir.',
+        ], null, 'A5');
+
+        $sheet->fromArray([
+            2, $this->siswa2->id, '', $this->siswa2->nama_lengkap, 84,
+            'T', 'R',
+            '',
+            '',
+        ], null, 'A6');
+
+        $tmpUpload = tempnam(sys_get_temp_dir(), 'imp_erapor_') . '.xlsx';
+        (new Xlsx($spreadsheet))->save($tmpUpload);
+
+        $uploadFile = new UploadedFile(
+            $tmpUpload,
+            'import-nilai-deskripsi.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true
+        );
+
+        $importResp = $this->actingAs($this->guruSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->post(route('erapor.nilai.import'), [
+                'lembaga_id'      => $this->smp->id,
+                'pembelajaran_id' => $pb->id,
+                'file'            => $uploadFile,
+            ]);
+
+        $importResp->assertRedirect();
+        $importResp->assertSessionHas('success');
+        @unlink($tmpUpload);
+
+        // Verifikasi Siswa 1 memakai deskripsi manual dari Excel
+        $nilai1 = EraporNilai::where('pembelajaran_id', $pb->id)->where('siswa_id', $this->siswa1->id)->firstOrFail();
+        $this->assertSame(92, $nilai1->nilai_akhir);
+        $this->assertTrue((bool) $nilai1->is_deskripsi_manual);
+        $this->assertSame('Sangat unggul dalam pemecahan soal cerita dan bernalar logis.', $nilai1->deskripsi_optimal);
+        $this->assertSame('Perlu lebih teliti saat menuliskan langkah perhitungan akhir.', $nilai1->deskripsi_perlu_peningkatan);
+
+        // Verifikasi Siswa 2 memakai deskripsi otomatis dari TP (T/R)
+        $nilai2 = EraporNilai::where('pembelajaran_id', $pb->id)->where('siswa_id', $this->siswa2->id)->firstOrFail();
+        $this->assertSame(84, $nilai2->nilai_akhir);
+        $this->assertFalse((bool) $nilai2->is_deskripsi_manual);
+        $this->assertStringContainsString('memahami bilangan bulat', (string) $nilai2->deskripsi_optimal);
+        $this->assertStringContainsString('menyelesaikan persamaan linear', (string) $nilai2->deskripsi_perlu_peningkatan);
+
+        // 3. Re-import: Siswa 1 hanya update deskripsi (Nilai dikosongkan -> nilai 92 tetap terjaga),
+        //    Siswa 2 ubah TP1 dari T ke R tanpa menghapus teks auto lama -> regenerasi otomatis
+        $spreadsheet2 = new Spreadsheet();
+        $sheet2 = $spreadsheet2->getActiveSheet();
+        $sheet2->fromArray([
+            'No', 'ID Siswa', 'NISN', 'Nama Siswa', 'Nilai Akhir (0-100)',
+            "TP 1 [#{$tp1->id}]", "TP 2 [#{$tp2->id}]",
+            'Deskripsi Tercapai Optimal (Opsional)',
+            'Deskripsi Perlu Peningkatan (Opsional)',
+        ], null, 'A4');
+
+        $sheet2->fromArray([
+            1, $this->siswa1->id, '0123456789', $this->siswa1->nama_lengkap, '',
+            '', '',
+            'Menunjukkan pemahaman sangat mantap pada seluruh materi semester ganjil.',
+            '',
+        ], null, 'A5');
+
+        $sheet2->fromArray([
+            2, $this->siswa2->id, '', $this->siswa2->nama_lengkap, 85,
+            'R', 'T',
+            $nilai2->deskripsi_optimal,
+            $nilai2->deskripsi_perlu_peningkatan,
+        ], null, 'A6');
+
+        $tmpUpload2 = tempnam(sys_get_temp_dir(), 'imp_erapor2_') . '.xlsx';
+        (new Xlsx($spreadsheet2))->save($tmpUpload2);
+
+        $uploadFile2 = new UploadedFile(
+            $tmpUpload2,
+            'reimport-nilai-deskripsi.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true
+        );
+
+        $this->actingAs($this->guruSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->post(route('erapor.nilai.import'), [
+                'lembaga_id'      => $this->smp->id,
+                'pembelajaran_id' => $pb->id,
+                'file'            => $uploadFile2,
+            ])
+            ->assertRedirect();
+        @unlink($tmpUpload2);
+
+        $nilai1->refresh();
+        $this->assertSame(92, $nilai1->nilai_akhir);
+        $this->assertTrue((bool) $nilai1->is_deskripsi_manual);
+        $this->assertSame('Menunjukkan pemahaman sangat mantap pada seluruh materi semester ganjil.', $nilai1->deskripsi_optimal);
+
+        $nilai2->refresh();
+        $this->assertSame(85, $nilai2->nilai_akhir);
+        $this->assertFalse((bool) $nilai2->is_deskripsi_manual);
+        $this->assertStringContainsString('menyelesaikan persamaan linear', (string) $nilai2->deskripsi_optimal);
+        $this->assertStringContainsString('memahami bilangan bulat', (string) $nilai2->deskripsi_perlu_peningkatan);
+    }
 }

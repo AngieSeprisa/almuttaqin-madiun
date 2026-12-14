@@ -301,13 +301,17 @@ class EraporNilaiController extends Controller
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Import Nilai Rapor');
 
-        $sheet->setCellValue('A1', 'FORMAT INPUT / IMPORT NILAI RAPOR — ' . strtoupper((string) $pb->mataPelajaran?->mata_pelajaran));
-        $sheet->setCellValue('A2', "Kelas: {$pb->classroom->nama_kelas} | Semester: {$periode->label} | Petunjuk: Isi Nilai (0-100), dan pada kolom TP isi huruf T (Tercapai Optimal) atau R (Perlu Peningkatan) atau kosong.");
+        $sheet->setCellValue('A1', 'FORMAT INPUT / IMPORT NILAI & DESKRIPSI RAPOR — ' . strtoupper((string) $pb->mataPelajaran?->mata_pelajaran));
+        $sheet->setCellValue('A2', "Kelas: {$pb->classroom->nama_kelas} | Semester: {$periode->label} | Petunjuk: Isi Nilai (0-100), kode TP (T = Optimal, R = Perlu Peningkatan), atau langsung isi kolom Deskripsi Tercapai Optimal & Deskripsi Perlu Peningkatan (opsional).");
 
         $headers = ['No', 'ID Siswa', 'NISN', 'Nama Siswa', 'Nilai Akhir (0-100)'];
         foreach ($tps as $idx => $tp) {
             $headers[] = 'TP ' . ($idx + 1) . ' [#' . $tp->id . ']';
         }
+        $descOptColIndex = count($headers) + 1;
+        $headers[] = 'Deskripsi Tercapai Optimal (Opsional)';
+        $descPerluColIndex = count($headers) + 1;
+        $headers[] = 'Deskripsi Perlu Peningkatan (Opsional)';
 
         foreach ($headers as $cIdx => $h) {
             $col = Coordinate::stringFromColumnIndex($cIdx + 1);
@@ -322,8 +326,12 @@ class EraporNilaiController extends Controller
         $sheet->getStyle("A4:{$lastCol}4")->applyFromArray([
             'font'      => ['bold' => true, 'color' => ['argb' => 'FFFFFFFF']],
             'fill'      => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FF1E3A8A']],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
         ]);
+        $sheet->getRowDimension(4)->setRowHeight(28);
+
+        $descOptColLetter = Coordinate::stringFromColumnIndex($descOptColIndex);
+        $descPerluColLetter = Coordinate::stringFromColumnIndex($descPerluColIndex);
 
         $rowNum = 5;
         foreach ($students as $i => $siswa) {
@@ -347,7 +355,23 @@ class EraporNilaiController extends Controller
                     $sheet->setCellValue("{$col}{$rowNum}", 'R');
                 }
             }
+
+            if ($ex && filled($ex->deskripsi_optimal)) {
+                $sheet->setCellValue("{$descOptColLetter}{$rowNum}", (string) $ex->deskripsi_optimal);
+            }
+            if ($ex && filled($ex->deskripsi_perlu_peningkatan)) {
+                $sheet->setCellValue("{$descPerluColLetter}{$rowNum}", (string) $ex->deskripsi_perlu_peningkatan);
+            }
+
             $rowNum++;
+        }
+
+        if ($rowNum > 5) {
+            $lastDataRow = $rowNum - 1;
+            $sheet->getStyle("{$descOptColLetter}5:{$descPerluColLetter}{$lastDataRow}")
+                ->getAlignment()
+                ->setWrapText(true)
+                ->setVertical(Alignment::VERTICAL_TOP);
         }
 
         // Sheet 2: Daftar Referensi TP agar guru tahu isi TP 1, TP 2, dst.
@@ -366,7 +390,12 @@ class EraporNilaiController extends Controller
         $refSheet->getColumnDimension('C')->setWidth(90);
 
         foreach (range(1, count($headers)) as $cIdx) {
-            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($cIdx))->setAutoSize(true);
+            $colLetter = Coordinate::stringFromColumnIndex($cIdx);
+            if ($cIdx === $descOptColIndex || $cIdx === $descPerluColIndex) {
+                $sheet->getColumnDimension($colLetter)->setWidth(44);
+            } else {
+                $sheet->getColumnDimension($colLetter)->setAutoSize(true);
+            }
         }
 
         $safeMapel = preg_replace('/[^a-z0-9]+/i', '-', strtolower((string) $pb->mataPelajaran?->mata_pelajaran));
@@ -415,6 +444,10 @@ class EraporNilaiController extends Controller
 
         $headerRow = $rows[3] ?? [];
         $tpColMap = []; // colIdx => tpId
+        $nilaiColIdx = 4;
+        $descOptColIdx = null;
+        $descPerluColIdx = null;
+
         $tpTexts = EraporTujuanPembelajaran::where('lembaga_id', $context['lembaga']->id)
             ->where('mata_pelajaran_id', $pb->mata_pelajaran_id)
             ->where('tingkat', (int) $pb->classroom->tingkat)
@@ -423,10 +456,26 @@ class EraporNilaiController extends Controller
             ->all();
 
         foreach ($headerRow as $colIdx => $label) {
-            if ($colIdx >= 5 && preg_match('/\[#(\d+)\]/', (string) $label, $m)) {
+            $labelStr = trim((string) $label);
+            if ($labelStr === '') {
+                continue;
+            }
+            if ($colIdx >= 5 && preg_match('/\[#(\d+)\]/', $labelStr, $m)) {
                 $tpId = (int) $m[1];
                 if (isset($tpTexts[$tpId])) {
                     $tpColMap[$colIdx] = $tpId;
+                }
+                continue;
+            }
+            if ($colIdx >= 3 && preg_match('/^nilai\b/i', $labelStr)) {
+                $nilaiColIdx = $colIdx;
+                continue;
+            }
+            if ($colIdx >= 5 && preg_match('/deskripsi/i', $labelStr)) {
+                if (preg_match('/perlu|peningkatan|bimbingan|kurang/i', $labelStr)) {
+                    $descPerluColIdx = $colIdx;
+                } elseif (preg_match('/optimal|tercapai|kelebihan|baik|kompetensi/i', $labelStr) || $descOptColIdx === null) {
+                    $descOptColIdx = $colIdx;
                 }
             }
         }
@@ -434,28 +483,42 @@ class EraporNilaiController extends Controller
         $students = $this->ctx->studentsForClassroom($periode, $pb->classroom);
         $byId = $students->keyBy('id');
         $byNisn = [];
+        $byNama = [];
         foreach ($students as $sw) {
             $nisn = trim((string) ($sw->nisn ?? ''));
             if ($nisn !== '') {
                 $byNisn[$nisn] = $sw;
             }
+            $namaKey = mb_strtolower(trim((string) ($sw->nama_lengkap ?? '')));
+            if ($namaKey !== '') {
+                $byNama[$namaKey] = $sw;
+            }
         }
 
+        $existingNilais = EraporNilai::where('pembelajaran_id', $pb->id)->get()->keyBy('siswa_id');
+
         $imported = 0;
+        $manualDescCount = 0;
         for ($i = 4; $i < count($rows); $i++) {
             $row = $rows[$i];
             $idCell = (int) ($row[1] ?? 0);
             $nisnCell = trim((string) ($row[2] ?? ''));
-            $student = $byId->get($idCell) ?? ($nisnCell !== '' ? ($byNisn[$nisnCell] ?? null) : null);
+            $namaCell = mb_strtolower(trim((string) ($row[3] ?? '')));
+            $student = $byId->get($idCell)
+                ?? ($nisnCell !== '' ? ($byNisn[$nisnCell] ?? null) : null)
+                ?? ($namaCell !== '' ? ($byNama[$namaCell] ?? null) : null);
             if (!$student) {
                 continue;
             }
 
-            $rawNilai = $row[4] ?? null;
-            if ($rawNilai === null || trim((string) $rawNilai) === '') {
-                continue;
-            }
-            $nilaiAkhir = max(0, min(100, (int) round((float) $rawNilai)));
+            $existing = $existingNilais->get($student->id);
+
+            $rawNilai = $row[$nilaiColIdx] ?? null;
+            $hasNilaiInput = $rawNilai !== null && trim((string) $rawNilai) !== '';
+
+            $excelDescOpt = $descOptColIdx !== null ? mb_substr(trim((string) ($row[$descOptColIdx] ?? '')), 0, 1500) : '';
+            $excelDescPerlu = $descPerluColIdx !== null ? mb_substr(trim((string) ($row[$descPerluColIdx] ?? '')), 0, 1500) : '';
+            $hasExcelDesc = ($excelDescOpt !== '' || $excelDescPerlu !== '');
 
             $optIds = [];
             $perluIds = [];
@@ -467,11 +530,41 @@ class EraporNilaiController extends Controller
                     $perluIds[] = $tpId;
                 }
             }
+            $optIds = array_values(array_unique($optIds));
+            $perluIds = array_values(array_diff(array_unique($perluIds), $optIds));
+
+            if (!$hasNilaiInput && !$hasExcelDesc && empty($optIds) && empty($perluIds)) {
+                continue;
+            }
+
+            $nilaiAkhir = $hasNilaiInput
+                ? max(0, min(100, (int) round((float) $rawNilai)))
+                : $existing?->nilai_akhir;
 
             $generated = $this->deskripsiService->generate(
                 array_map(fn ($id) => $tpTexts[$id], $optIds),
                 array_map(fn ($id) => $tpTexts[$id], $perluIds)
             );
+
+            $oldOptIds = array_values((array) ($existing?->tp_optimal_ids ?? []));
+            $oldPerluIds = array_values((array) ($existing?->tp_perlu_peningkatan_ids ?? []));
+            $tpChanged = ($oldOptIds !== $optIds) || ($oldPerluIds !== $perluIds);
+
+            $excelMatchesOldAuto = $existing
+                && !$existing->is_deskripsi_manual
+                && trim((string) ($existing->deskripsi_optimal ?? '')) === $excelDescOpt
+                && trim((string) ($existing->deskripsi_perlu_peningkatan ?? '')) === $excelDescPerlu;
+
+            if ($hasExcelDesc && !($excelMatchesOldAuto && $tpChanged)) {
+                $descOpt = $excelDescOpt !== '' ? $excelDescOpt : ($generated['deskripsi_optimal'] ?? null);
+                $descPerlu = $excelDescPerlu !== '' ? $excelDescPerlu : ($generated['deskripsi_perlu_peningkatan'] ?? null);
+                $isManual = true;
+                $manualDescCount++;
+            } else {
+                $descOpt = $generated['deskripsi_optimal'];
+                $descPerlu = $generated['deskripsi_perlu_peningkatan'];
+                $isManual = false;
+            }
 
             EraporNilai::updateOrCreate(
                 [
@@ -483,17 +576,23 @@ class EraporNilaiController extends Controller
                     'nilai_akhir'                 => $nilaiAkhir,
                     'tp_optimal_ids'              => $optIds,
                     'tp_perlu_peningkatan_ids'    => $perluIds,
-                    'deskripsi_optimal'           => $generated['deskripsi_optimal'],
-                    'deskripsi_perlu_peningkatan' => $generated['deskripsi_perlu_peningkatan'],
-                    'is_deskripsi_manual'         => false,
+                    'deskripsi_optimal'           => $descOpt,
+                    'deskripsi_perlu_peningkatan' => $descPerlu,
+                    'is_deskripsi_manual'         => $isManual,
                     'updated_by'                  => $authUser->id,
                 ]
             );
             $imported++;
         }
 
-        return redirect()->route('erapor.nilai.index', ['pembelajaran_id' => $pb->id])
-            ->with('success', "{$imported} nilai siswa berhasil diimpor dari Excel beserta deskripsi otomatisnya.");
+        $msg = $manualDescCount > 0
+            ? "{$imported} nilai siswa berhasil diimpor dari Excel ({$manualDescCount} menggunakan deskripsi teks dari Excel)."
+            : "{$imported} nilai siswa berhasil diimpor dari Excel beserta deskripsi otomatisnya.";
+
+        return redirect()->route('erapor.nilai.index', [
+            'lembaga_id'      => $context['lembaga']->id,
+            'pembelajaran_id' => $pb->id,
+        ])->with('success', $msg);
     }
 
     /**

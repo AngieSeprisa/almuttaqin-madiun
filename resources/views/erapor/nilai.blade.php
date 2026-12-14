@@ -300,8 +300,8 @@
                     @csrf
                     <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
                     <input type="hidden" name="pembelajaran_id" value="{{ $selectedPb->id }}">
-                    <p style="font-size:13px; color:var(--text-secondary); margin:0;">
-                        Unduh dulu <strong>Format Excel</strong> agar kolom ID Siswa, NISN, Nilai Akhir, dan kolom kode TP (<code>T</code>/<code>R</code>) sudah sesuai.
+                    <p style="font-size:13px; color:var(--text-secondary); margin:0; line-height:1.5;">
+                        Unduh dulu <strong>Format Excel</strong> agar susunan kolom sudah sesuai. Anda dapat mengisi <strong>Nilai Akhir</strong> disertai kode TP (<code>T</code>/<code>R</code>) untuk deskripsi otomatis, <strong>atau langsung mengisi teks</strong> pada kolom <strong>Deskripsi Tercapai Optimal</strong> &amp; <strong>Deskripsi Perlu Peningkatan</strong> (opsional).
                     </p>
                     <div>
                         <label class="er-label">Pilih File Excel (.xlsx / .xls)</label>
