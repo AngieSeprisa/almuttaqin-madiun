@@ -921,4 +921,156 @@ class EraporPhase1Test extends TestCase
         $this->assertStringContainsString('menyelesaikan persamaan linear', (string) $nilai2->deskripsi_optimal);
         $this->assertStringContainsString('memahami bilangan bulat', (string) $nilai2->deskripsi_perlu_peningkatan);
     }
+
+    public function test_wali_kelas_dan_ekskul_import_excel_lengkap_dengan_fallback_nisn_nama(): void
+    {
+        $periode = EraporPeriode::create([
+            'lembaga_id'    => $this->smp->id,
+            'tahun_ajaran'  => '2026/2027',
+            'semester'      => 'Genap',
+            'semester_ke'   => 2,
+            'is_active'     => true,
+            'is_input_open' => true,
+        ]);
+
+        // Seed absensi lama untuk siswa2 agar teruji bahwa kolom kosong tidak menghapus S/I/A lama
+        EraporCatatanWali::create([
+            'periode_id'       => $periode->id,
+            'classroom_id'     => $this->kelas7a->id,
+            'siswa_id'         => $this->siswa2->id,
+            'sakit'            => 2,
+            'izin'             => 1,
+            'tanpa_keterangan' => 0,
+        ]);
+
+        // 1. Download template Kelengkapan Wali Kelas (Semester Genap -> memuat Status Kenaikan & Tujuan Kelas)
+        $tplResp = $this->actingAs($this->guruSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->get(route('erapor.wali-kelas.template', [
+                'lembaga_id'   => $this->smp->id,
+                'classroom_id' => $this->kelas7a->id,
+            ]));
+        $tplResp->assertStatus(200);
+
+        $tmpTpl = tempnam(sys_get_temp_dir(), 'tpl_wali_') . '.xlsx';
+        file_put_contents($tmpTpl, $tplResp->streamedContent());
+        $sheetTpl = \PhpOffice\PhpSpreadsheet\IOFactory::load($tmpTpl)->getSheet(0);
+        $this->assertSame('Catatan Wali Kelas', $sheetTpl->getCell('H4')->getValue());
+        $this->assertSame('Deskripsi Kokurikuler (Opsional)', $sheetTpl->getCell('I4')->getValue());
+        $this->assertSame('Status Kenaikan', $sheetTpl->getCell('J4')->getValue());
+        $this->assertSame('Tujuan Kelas', $sheetTpl->getCell('K4')->getValue());
+        @unlink($tmpTpl);
+
+        // 2. Import Excel Kelengkapan Wali Kelas (Siswa 1 via ID, Siswa 2 via Nama + S/I/A kosong agar data lama terjaga)
+        $wb = new Spreadsheet();
+        $ws = $wb->getActiveSheet();
+        $ws->fromArray([
+            'No', 'ID Siswa', 'NISN', 'Nama Siswa', 'Sakit', 'Izin', 'Alpa',
+            'Catatan Wali Kelas', 'Deskripsi Kokurikuler (Opsional)', 'Status Kenaikan', 'Tujuan Kelas',
+        ], null, 'A4');
+        $ws->fromArray([
+            1, $this->siswa1->id, '0123456789', $this->siswa1->nama_lengkap, 1, 2, 0,
+            'Pertahankan semangat belajar dan akhlak mulia.',
+            'Aktif dalam proyek penghijauan madrasah.',
+            'Naik Kelas',
+            'VIII (Delapan)',
+        ], null, 'A5');
+        $ws->fromArray([
+            2, '', '', $this->siswa2->nama_lengkap, '', '', '',
+            'Tingkatkan keaktifan berdiskusi di kelas.',
+            '',
+            'naik',
+            'VIII (Delapan)',
+        ], null, 'A6');
+
+        $tmpWali = tempnam(sys_get_temp_dir(), 'imp_wali_') . '.xlsx';
+        (new Xlsx($wb))->save($tmpWali);
+
+        $waliFile = new UploadedFile(
+            $tmpWali,
+            'import-wali-kelas.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true
+        );
+
+        $this->actingAs($this->guruSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->post(route('erapor.wali-kelas.import'), [
+                'lembaga_id'   => $this->smp->id,
+                'classroom_id' => $this->kelas7a->id,
+                'file'         => $waliFile,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+        @unlink($tmpWali);
+
+        $cat1 = EraporCatatanWali::where('periode_id', $periode->id)->where('siswa_id', $this->siswa1->id)->firstOrFail();
+        $this->assertSame(1, $cat1->sakit);
+        $this->assertSame(2, $cat1->izin);
+        $this->assertSame(0, $cat1->tanpa_keterangan);
+        $this->assertSame('Pertahankan semangat belajar dan akhlak mulia.', $cat1->catatan_wali);
+        $this->assertSame('Aktif dalam proyek penghijauan madrasah.', $cat1->kokurikuler_deskripsi);
+        $this->assertSame('naik', $cat1->status_kenaikan);
+        $this->assertSame('VIII (Delapan)', $cat1->tujuan_kelas);
+
+        $cat2 = EraporCatatanWali::where('periode_id', $periode->id)->where('siswa_id', $this->siswa2->id)->firstOrFail();
+        $this->assertSame(2, $cat2->sakit);
+        $this->assertSame(1, $cat2->izin);
+        $this->assertSame('Tingkatkan keaktifan berdiskusi di kelas.', $cat2->catatan_wali);
+        $this->assertSame('naik', $cat2->status_kenaikan);
+
+        // 3. Import Excel Nilai Ekstrakurikuler dengan fallback NISN/Nama & normalisasi predikat (sb -> Sangat Baik, cukup -> Cukup)
+        $ekskul = Ekstrakurikuler::create([
+            'lembaga_id'  => $this->smp->id,
+            'jenjang'     => 'SMP',
+            'nama_ekskul' => 'Pramuka Wajib',
+            'pembina_id'  => $this->guruSmp->id,
+            'is_wajib'    => true,
+            'is_active'   => true,
+        ]);
+
+        $wbEk = new Spreadsheet();
+        $wsEk = $wbEk->getActiveSheet();
+        $wsEk->fromArray(['No', 'ID Siswa', 'NISN', 'Nama Siswa', 'Kelas', 'Predikat', 'Keterangan / Deskripsi'], null, 'A4');
+        $wsEk->fromArray([1, '', '0123456789', '', 'VII A', 'sb', 'Sangat disiplin dan aktif memimpin regu.'], null, 'A5');
+        $wsEk->fromArray([2, '', '', 'aisyah rahma', 'VII A', 'cukup', 'Perlu lebih rutin menghadiri latihan.'], null, 'A6');
+
+        $tmpEk = tempnam(sys_get_temp_dir(), 'imp_ekskul_') . '.xlsx';
+        (new Xlsx($wbEk))->save($tmpEk);
+
+        $ekFile = new UploadedFile(
+            $tmpEk,
+            'import-ekskul.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true
+        );
+
+        $this->actingAs($this->guruSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->post(route('erapor.ekskul.import'), [
+                'lembaga_id'         => $this->smp->id,
+                'ekstrakurikuler_id' => $ekskul->id,
+                'file'               => $ekFile,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+        @unlink($tmpEk);
+
+        $this->assertDatabaseHas('erapor_nilai_ekskuls', [
+            'periode_id'         => $periode->id,
+            'ekstrakurikuler_id' => $ekskul->id,
+            'siswa_id'           => $this->siswa1->id,
+            'predikat'           => 'Sangat Baik',
+            'deskripsi'          => 'Sangat disiplin dan aktif memimpin regu.',
+        ]);
+        $this->assertDatabaseHas('erapor_nilai_ekskuls', [
+            'periode_id'         => $periode->id,
+            'ekstrakurikuler_id' => $ekskul->id,
+            'siswa_id'           => $this->siswa2->id,
+            'predikat'           => 'Cukup',
+            'deskripsi'          => 'Perlu lebih rutin menghadiri latihan.',
+        ]);
+    }
 }

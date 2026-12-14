@@ -269,29 +269,51 @@ class EraporEkskulController extends Controller
 
         $members = $ekskul->resolvedSiswaQuery($context['lembaga'])->with('pendaftaran')->get();
         $byId = $members->keyBy('id');
+        $byNisn = [];
+        $byNama = [];
+        foreach ($members as $m) {
+            $nisn = trim((string) ($m->nisn ?? ''));
+            if ($nisn !== '') {
+                $byNisn[$nisn] = $m;
+            }
+            $namaKey = mb_strtolower(trim((string) ($m->nama_lengkap ?? '')));
+            if ($namaKey !== '') {
+                $byNama[$namaKey] = $m;
+            }
+        }
         $imported = 0;
 
         for ($i = 4; $i < count($rows); $i++) {
             $row = $rows[$i];
-            $siswaId = (int) ($row[1] ?? 0);
-            if (!$byId->has($siswaId)) {
+            $idCell = (int) ($row[1] ?? 0);
+            $nisnCell = trim((string) ($row[2] ?? ''));
+            $namaCell = mb_strtolower(trim((string) ($row[3] ?? '')));
+
+            $member = $byId->get($idCell)
+                ?? ($nisnCell !== '' ? ($byNisn[$nisnCell] ?? null) : null)
+                ?? ($namaCell !== '' ? ($byNama[$namaCell] ?? null) : null);
+
+            if (!$member) {
                 continue;
             }
-            $predikat = trim((string) ($row[5] ?? ''));
+
+            $predikatRaw = trim((string) ($row[5] ?? ''));
             $deskripsi = trim((string) ($row[6] ?? ''));
-            if ($predikat === '' && $deskripsi === '') {
+            if ($predikatRaw === '' && $deskripsi === '') {
                 continue;
             }
+
+            $predikatNorm = $this->normalizePredikat($predikatRaw);
 
             EraporNilaiEkskul::updateOrCreate(
                 [
                     'periode_id'         => $periode->id,
                     'ekstrakurikuler_id' => $ekskul->id,
-                    'siswa_id'           => $siswaId,
+                    'siswa_id'           => $member->id,
                 ],
                 [
-                    'predikat'   => in_array($predikat, EraporNilaiEkskul::PREDIKAT_OPTIONS, true) ? $predikat : 'Baik',
-                    'deskripsi'  => $deskripsi ?: null,
+                    'predikat'   => $predikatNorm,
+                    'deskripsi'  => $deskripsi !== '' ? mb_substr($deskripsi, 0, 1500) : null,
                     'updated_by' => $context['authUser']->id,
                 ]
             );
@@ -308,5 +330,27 @@ class EraporEkskulController extends Controller
 
         return redirect()->route('erapor.ekskul.index', $redirectParams)
             ->with('success', "{$imported} nilai ekstrakurikuler berhasil diimpor dari Excel.");
+    }
+
+    protected function normalizePredikat(string $raw): ?string
+    {
+        $val = mb_strtolower(trim($raw));
+        if ($val === '') {
+            return null;
+        }
+        if ($val === 'sb' || $val === 'a' || str_contains($val, 'sangat baik') || str_contains($val, 'sangat')) {
+            return 'Sangat Baik';
+        }
+        if ($val === 'c' || str_contains($val, 'cukup')) {
+            return 'Cukup';
+        }
+        if ($val === 'k' || $val === 'd' || str_contains($val, 'kurang')) {
+            return 'Kurang';
+        }
+        if ($val === 'b' || str_contains($val, 'baik')) {
+            return 'Baik';
+        }
+
+        return 'Baik';
     }
 }

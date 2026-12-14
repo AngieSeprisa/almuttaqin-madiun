@@ -863,6 +863,12 @@ Route::get('/siswa/{id}/cetak-identitas', [SiswaController::class, 'cetakIdentit
             Route::post('/sync-absensi', [EraporWaliKelasController::class, 'syncAbsensi'])
                 ->middleware('permission:erapor_wali_kelas|erapor,create|edit')
                 ->name('sync-absensi');
+            Route::get('/template', [EraporWaliKelasController::class, 'downloadTemplate'])
+                ->middleware('permission:erapor_wali_kelas|erapor,view')
+                ->name('template');
+            Route::post('/import', [EraporWaliKelasController::class, 'import'])
+                ->middleware('permission:erapor_wali_kelas|erapor,create|edit')
+                ->name('import');
         });
 
         // Leger Nilai & Cetak Rapor PPA 2025

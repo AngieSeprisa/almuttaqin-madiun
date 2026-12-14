@@ -18,15 +18,24 @@
                 <h2 class="er-card-title">Pilih Kelas Binaan</h2>
                 <p class="er-card-subtitle">Kelola ketidakhadiran semester, catatan wali kelas, ringkasan kokurikuler, dan kenaikan kelas/kelulusan</p>
             </div>
-            @if($selectedClassroom && $canEdit)
-                <form action="{{ route('erapor.wali-kelas.sync-absensi') }}" method="POST" data-live-target="#erWaliCard" style="margin:0;">
-                    @csrf
-                    <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
-                    <input type="hidden" name="classroom_id" value="{{ $selectedClassroom->id }}">
-                    <button type="submit" class="er-btn er-btn-sm er-btn-success" title="Hitung otomatis jumlah hari Sakit, Izin, dan Alpa dari Jurnal Sekolah">
-                        Tarik Otomatis Absensi Sekolah
-                    </button>
-                </form>
+            @if($selectedClassroom)
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <a href="{{ route('erapor.wali-kelas.template', ['lembaga_id' => $lembaga->id, 'classroom_id' => $selectedClassroom->id]) }}"
+                       class="er-btn er-btn-sm er-btn-outline">Download Format Excel</a>
+                    @if($canEdit)
+                        <button type="button" class="er-btn er-btn-sm er-btn-amber" onclick="document.getElementById('importWaliModal').classList.add('open')">
+                            Import Excel
+                        </button>
+                        <form action="{{ route('erapor.wali-kelas.sync-absensi') }}" method="POST" data-live-target="#erWaliCard" style="margin:0;">
+                            @csrf
+                            <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
+                            <input type="hidden" name="classroom_id" value="{{ $selectedClassroom->id }}">
+                            <button type="submit" class="er-btn er-btn-sm er-btn-success" title="Hitung otomatis jumlah hari Sakit, Izin, dan Alpa dari Jurnal Sekolah">
+                                Tarik Otomatis Absensi Sekolah
+                            </button>
+                        </form>
+                    @endif
+                </div>
             @endif
         </div>
         <div class="er-card-body">
@@ -150,6 +159,31 @@
                 </div>
             @endif
         </form>
+    </div>
+
+    <div class="er-modal-backdrop" id="importWaliModal" onclick="if(event.target===this)this.classList.remove('open')">
+        <div class="er-modal">
+            <div class="er-card-header">
+                <h3 class="er-card-title">Import Kelengkapan Wali Kelas dari Excel</h3>
+                <button type="button" onclick="document.getElementById('importWaliModal').classList.remove('open')" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text-muted);">&times;</button>
+            </div>
+            <form action="{{ route('erapor.wali-kelas.import') }}" method="POST" enctype="multipart/form-data" class="er-card-body" style="display:flex; flex-direction:column; gap:12px;">
+                @csrf
+                <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
+                <input type="hidden" name="classroom_id" value="{{ $selectedClassroom->id }}">
+                <p style="font-size:13px; color:var(--text-secondary); margin:0; line-height:1.5;">
+                    Unduh dulu <strong>Format Excel</strong> agar kolom <strong>Sakit, Izin, Alpa, Catatan Wali Kelas, Deskripsi Kokurikuler</strong>{{ $periode->isGenap() ? ', Status Kenaikan & Tujuan Kelas' : '' }} sudah sesuai. Kolom yang dibiarkan kosong tidak menghapus data lama yang sudah tersimpan.
+                </p>
+                <div>
+                    <label class="er-label">Pilih File Excel (.xlsx / .xls / .csv)</label>
+                    <input type="file" name="file" class="er-input" accept=".xlsx,.xls,.csv" required>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="er-btn er-btn-outline" onclick="document.getElementById('importWaliModal').classList.remove('open')">Batal</button>
+                    <button type="submit" class="er-btn er-btn-success">Upload &amp; Import</button>
+                </div>
+            </form>
+        </div>
     </div>
     @endif
 </div>
