@@ -214,9 +214,11 @@ class EraporContextService
             ->forLembaga($lembaga->kode)
             ->get();
 
+        $migrationService = app(EraporRombelMigrationService::class);
         $count = 0;
         foreach ($classrooms as $classroom) {
             $matched = $allSiswas->filter(fn (Siswa $s) => PlottingKelasController::isSameClass($s->kelas, $classroom->nama_kelas));
+            $matchedIds = [];
             foreach ($matched as $siswa) {
                 EraporRombelAnggota::updateOrCreate(
                     [
@@ -231,7 +233,12 @@ class EraporContextService
                         'fase_snapshot'       => $classroom->resolved_fase,
                     ]
                 );
+                $matchedIds[] = $siswa->id;
                 $count++;
+            }
+
+            if (!empty($matchedIds)) {
+                $migrationService->migrateStudentsToClassroom($periode, $classroom, $matchedIds, false);
             }
         }
 

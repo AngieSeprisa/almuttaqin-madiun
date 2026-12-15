@@ -508,6 +508,7 @@ class ImportSiswaController extends Controller
         $skippedCount = 0;
         $notFoundCount = 0;
         $rowNumber = 1;
+        $kelasChangedBuckets = [];
 
         DB::beginTransaction();
         try {
@@ -697,6 +698,9 @@ class ImportSiswaController extends Controller
                     if (! empty($siswaUpdate)) {
                         $siswa->update($siswaUpdate);
                         $hasChanges = true;
+                        if (isset($siswaUpdate['kelas']) && trim((string) $siswaUpdate['kelas']) !== '') {
+                            $kelasChangedBuckets[trim((string) $siswaUpdate['kelas'])][] = $siswa;
+                        }
                     }
 
                     // Perbarui cache lookup untuk baris berikutnya di file yang sama
@@ -763,6 +767,13 @@ class ImportSiswaController extends Controller
             DB::rollBack();
 
             return back()->with('error', 'Terjadi kesalahan saat memproses data import baris '.$rowNumber.': '.$e->getMessage());
+        }
+
+        if (! empty($kelasChangedBuckets)) {
+            $migService = app(\App\Services\EraporRombelMigrationService::class);
+            foreach ($kelasChangedBuckets as $targetKelasName => $movedList) {
+                $migService->migrateStudentsCollectionToKelas(collect($movedList), (string) $targetKelasName, $scopedFormal);
+            }
         }
 
         if ($importMode === 'update_only') {

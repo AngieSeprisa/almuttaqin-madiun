@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Erapor;
 use App\Http\Controllers\Controller;
 use App\Models\Classroom;
 use App\Models\EraporMapelMapping;
+use App\Models\EraporNilai;
 use App\Models\EraporPembelajaran;
 use App\Models\EraporPeriode;
 use App\Models\EraporRombelAnggota;
@@ -557,10 +558,20 @@ class EraporReferensiController extends Controller
             abort(403);
         }
 
+        $nilaiCount = EraporNilai::where('pembelajaran_id', $pembelajaran->id)->count();
+        if ($nilaiCount > 0) {
+            return redirect()->route('erapor.referensi.index', [
+                'lembaga_id'   => $context['lembaga']->id,
+                'tab'          => 'pembelajaran',
+                'classroom_id' => $pembelajaran->classroom_id,
+            ])->with('error', "Data pembelajaran tidak dapat dihapus karena masih memiliki {$nilaiCount} nilai siswa tersimpan. Hapus nilai siswa terlebih dahulu atau nonaktifkan tampilan di rapor.");
+        }
+
         $clsId = $pembelajaran->classroom_id;
         $pembelajaran->delete();
 
         return redirect()->route('erapor.referensi.index', [
+            'lembaga_id'   => $context['lembaga']->id,
             'tab'          => 'pembelajaran',
             'classroom_id' => $clsId,
         ])->with('success', 'Data pembelajaran berhasil dihapus.');

@@ -7,6 +7,7 @@ use App\Models\Lembaga;
 use App\Models\Schedule;
 use App\Models\Siswa;
 use App\Models\User;
+use App\Services\EraporRombelMigrationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -463,6 +464,8 @@ class PlottingKelasController extends Controller
             Siswa::forLembaga($scopeKey)->where('kelas', $oldName)->update(['kelas' => $validated['nama_kelas']]);
         }
 
+        app(EraporRombelMigrationService::class)->syncRenamedClassroomSnapshots($classroom);
+
         return redirect()->back()->with('success', "Ruang kelas {$classroom->nama_kelas} berhasil diperbarui.");
     }
 
@@ -497,6 +500,15 @@ class PlottingKelasController extends Controller
         $schedCount = Schedule::where('classroom_id', $classroom->id)->count();
         if ($schedCount > 0) {
             return redirect()->back()->with('error', "Ruang kelas {$classroom->nama_kelas} tidak dapat dihapus karena masih digunakan dalam {$schedCount} jadwal pelajaran. Silakan hapus atau pindahkan jadwal terlebih dahulu.");
+        }
+
+        // Proteksi nilai & catatan wali e-Rapor agar tidak terhapus cascade delete
+        $eraporUsage = app(EraporRombelMigrationService::class)->classroomEraporUsage($classroom);
+        if ($eraporUsage['nilai_count'] > 0 || $eraporUsage['catatan_count'] > 0) {
+            return redirect()->back()->with(
+                'error',
+                "Ruang kelas {$classroom->nama_kelas} tidak dapat dihapus karena masih memiliki {$eraporUsage['nilai_count']} nilai mapel dan {$eraporUsage['catatan_count']} catatan wali e-Rapor. Pindahkan siswa ke rombel baru terlebih dahulu agar nilainya otomatis ikut berpindah."
+            );
         }
 
         $nama = $classroom->nama_kelas;
@@ -567,9 +579,13 @@ class PlottingKelasController extends Controller
             })->get();
             $siswaCount = $siswaList->filter(fn ($s) => self::isSameClass($s->kelas, $classroom->nama_kelas))->count();
             $schedCount = Schedule::where('classroom_id', $classroom->id)->count();
+            $eraporUsage = app(EraporRombelMigrationService::class)->classroomEraporUsage($classroom);
+            $eraporCount = $eraporUsage['nilai_count'] + $eraporUsage['catatan_count'];
 
-            if ($siswaCount > 0 || $schedCount > 0) {
-                $reason = $siswaCount > 0 ? "{$siswaCount} siswa" : "{$schedCount} jadwal";
+            if ($siswaCount > 0 || $schedCount > 0 || $eraporCount > 0) {
+                $reason = $siswaCount > 0
+                    ? "{$siswaCount} siswa"
+                    : ($schedCount > 0 ? "{$schedCount} jadwal" : "{$eraporCount} data nilai e-Rapor");
                 $blockedNames[] = "{$classroom->nama_kelas} ({$reason})";
                 continue;
             }
@@ -653,17 +669,41 @@ class PlottingKelasController extends Controller
         if ($scopedFormal) {
             $mutasiQuery->forLembaga($scopedFormal->kode);
         }
+
+        $mutatedSiswas = (clone $mutasiQuery)->with('pendaftaran')->get();
         $updatedCount = $mutasiQuery->update(['kelas' => $targetKelas]);
+
+        // Otomatis ikutkan nilai mapel, catatan wali, & snapshot e-Rapor periode aktif ke rombel tujuan
+        $mig = app(EraporRombelMigrationService::class)->migrateStudentsCollectionToKelas(
+            $mutatedSiswas,
+            $targetKelas,
+            $scopedFormal
+        );
+
+        $eraporNote = '';
+        if ($mig['migrated_nilai'] > 0 || $mig['migrated_catatan'] > 0) {
+            $parts = [];
+            if ($mig['migrated_nilai'] > 0) {
+                $parts[] = "{$mig['migrated_nilai']} nilai mapel";
+            }
+            if ($mig['migrated_catatan'] > 0) {
+                $parts[] = "{$mig['migrated_catatan']} kelengkapan wali kelas";
+            }
+            $eraporNote = ' (' . implode(' & ', $parts) . ' e-Rapor otomatis ikut berpindah)';
+        }
+
+        $msg = "{$updatedCount} siswa berhasil dimutasi ke kelas {$targetKelas}{$eraporNote}.";
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
-                'success' => true,
-                'message' => "{$updatedCount} siswa berhasil dimutasi ke kelas {$targetKelas}.",
-                'kelas'   => $targetKelas,
+                'success'        => true,
+                'message'        => $msg,
+                'kelas'          => $targetKelas,
+                'erapor_migrasi' => $mig,
             ]);
         }
 
-        return back()->with('success', "Siswa berhasil dimutasi ke kelas {$targetKelas}.");
+        return back()->with('success', $msg);
     }
 
     /**

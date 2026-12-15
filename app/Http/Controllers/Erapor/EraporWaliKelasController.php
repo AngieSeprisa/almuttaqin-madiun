@@ -47,10 +47,13 @@ class EraporWaliKelasController extends Controller
 
         if ($selectedClassroom) {
             $students = $this->ctx->studentsForClassroom($periode, $selectedClassroom);
-            $catatanMap = EraporCatatanWali::where('periode_id', $periode->id)
-                ->where('classroom_id', $selectedClassroom->id)
-                ->get()
-                ->keyBy('siswa_id');
+            $studentIds = $students->pluck('id')->all();
+            $catatanMap = !empty($studentIds)
+                ? EraporCatatanWali::where('periode_id', $periode->id)
+                    ->whereIn('siswa_id', $studentIds)
+                    ->get()
+                    ->keyBy('siswa_id')
+                : collect();
 
             $tingkat = (int) $selectedClassroom->tingkat;
             $suggestedNextClass = match ($tingkat) {
@@ -214,10 +217,13 @@ class EraporWaliKelasController extends Controller
         }
 
         $students = $this->ctx->studentsForClassroom($periode, $classroom);
-        $catatanMap = EraporCatatanWali::where('periode_id', $periode->id)
-            ->where('classroom_id', $classroom->id)
-            ->get()
-            ->keyBy('siswa_id');
+        $studentIds = $students->pluck('id')->all();
+        $catatanMap = !empty($studentIds)
+            ? EraporCatatanWali::where('periode_id', $periode->id)
+                ->whereIn('siswa_id', $studentIds)
+                ->get()
+                ->keyBy('siswa_id')
+            : collect();
 
         $isGenap = $periode->isGenap();
         $headers = [
@@ -402,10 +408,12 @@ class EraporWaliKelasController extends Controller
             }
         }
 
-        $existingMap = EraporCatatanWali::where('periode_id', $periode->id)
-            ->where('classroom_id', $classroom->id)
-            ->get()
-            ->keyBy('siswa_id');
+        $existingMap = $students->isNotEmpty()
+            ? EraporCatatanWali::where('periode_id', $periode->id)
+                ->whereIn('siswa_id', $students->pluck('id')->all())
+                ->get()
+                ->keyBy('siswa_id')
+            : collect();
 
         $isGenap = $periode->isGenap();
         $imported = 0;

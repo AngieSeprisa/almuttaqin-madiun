@@ -7,6 +7,7 @@ use App\Models\Lembaga;
 use App\Models\Schedule;
 use App\Models\Siswa;
 use App\Models\User;
+use App\Services\EraporRombelMigrationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -214,9 +215,17 @@ class ClassroomController extends Controller
             abort(403, 'Anda tidak dapat memindahkan ruang kelas ke lembaga lain.');
         }
 
+        $oldName = $kela->nama_kelas;
         $validated['jenjang'] = $lembaga->jenjang_key;
         $validated['is_active'] = $request->has('is_active');
         $kela->update($validated);
+
+        if ($oldName !== $kela->nama_kelas) {
+            $scopeKey = $kela->lembaga?->kode ?? $kela->jenjang;
+            Siswa::forLembaga($scopeKey)->where('kelas', $oldName)->update(['kelas' => $kela->nama_kelas]);
+        }
+
+        app(EraporRombelMigrationService::class)->syncRenamedClassroomSnapshots($kela);
 
         return redirect()->route('master.kelas.index')->with('success', 'Ruang kelas ' . $kela->nama_kelas . ' berhasil diperbarui.');
     }
@@ -269,6 +278,15 @@ class ClassroomController extends Controller
         })->count();
         if ($siswaCount > 0) {
             return redirect()->back()->with('error', "Ruang kelas {$kela->nama_kelas} masih memiliki {$siswaCount} siswa terdaftar. Silakan mutasikan siswa terlebih dahulu pada menu Plotting Kelas.");
+        }
+
+        // Proteksi data e-Rapor agar nilai / catatan wali kelas tidak ikut terhapus (cascade)
+        $eraporUsage = app(EraporRombelMigrationService::class)->classroomEraporUsage($kela);
+        if ($eraporUsage['nilai_count'] > 0 || $eraporUsage['catatan_count'] > 0) {
+            return redirect()->back()->with(
+                'error',
+                "Ruang kelas {$kela->nama_kelas} tidak dapat dihapus karena masih menyimpan {$eraporUsage['nilai_count']} nilai mapel dan {$eraporUsage['catatan_count']} catatan wali e-Rapor. Pindahkan seluruh siswa ke rombel tujuan terlebih dahulu (atau nonaktifkan kelas bila hanya untuk arsip semester lalu)."
+            );
         }
 
         $nama = $kela->nama_kelas;

@@ -1150,4 +1150,179 @@ class EraporPhase1Test extends TestCase
         $resp2->assertSee('Kelas VII B');
         $resp2->assertSee('Matematika');
     }
+
+    public function test_rombak_dan_pindah_rombel_otomatis_memindahkan_nilai_catatan_snapshot_dan_proteksi_hapus(): void
+    {
+        // 0. Periode arsip lama (is_active = false) -> TIDAK boleh ikut berubah saat mutasi periode aktif
+        $periodeLama = EraporPeriode::create([
+            'lembaga_id'    => $this->smp->id,
+            'tahun_ajaran'  => '2025/2026',
+            'semester'      => 'Genap',
+            'semester_ke'   => 2,
+            'is_active'     => false,
+            'is_input_open' => false,
+        ]);
+        $pbLama = EraporPembelajaran::create([
+            'periode_id'        => $periodeLama->id,
+            'classroom_id'      => $this->kelas7a->id,
+            'mata_pelajaran_id' => $this->mapelMtk->id,
+            'guru_id'           => $this->guruSmp->id,
+            'tampil_di_rapor'   => true,
+        ]);
+        $nilaiArsip = EraporNilai::create([
+            'periode_id'        => $periodeLama->id,
+            'pembelajaran_id'   => $pbLama->id,
+            'siswa_id'          => $this->siswa1->id,
+            'nilai_akhir'       => 79,
+            'deskripsi_optimal' => 'Arsip semester lalu.',
+        ]);
+
+        // 1. Periode aktif saat ini + data nilai, catatan wali, & snapshot di VII A
+        $periodeAktif = EraporPeriode::create([
+            'lembaga_id'    => $this->smp->id,
+            'tahun_ajaran'  => '2026/2027',
+            'semester'      => 'Ganjil',
+            'semester_ke'   => 1,
+            'is_active'     => true,
+            'is_input_open' => true,
+        ]);
+        $pb7a = EraporPembelajaran::create([
+            'periode_id'        => $periodeAktif->id,
+            'classroom_id'      => $this->kelas7a->id,
+            'mata_pelajaran_id' => $this->mapelMtk->id,
+            'guru_id'           => $this->guruSmp->id,
+            'tampil_di_rapor'   => true,
+            'urutan'            => 1,
+        ]);
+        $nilai1 = EraporNilai::create([
+            'periode_id'                  => $periodeAktif->id,
+            'pembelajaran_id'             => $pb7a->id,
+            'siswa_id'                    => $this->siswa1->id,
+            'nilai_akhir'                 => 91,
+            'deskripsi_optimal'           => 'Sangat baik dalam operasi aljabar.',
+            'deskripsi_perlu_peningkatan' => 'Perlu ketelitian soal cerita.',
+            'is_deskripsi_manual'         => true,
+        ]);
+        $nilai2 = EraporNilai::create([
+            'periode_id'        => $periodeAktif->id,
+            'pembelajaran_id'   => $pb7a->id,
+            'siswa_id'          => $this->siswa2->id,
+            'nilai_akhir'       => 85,
+            'deskripsi_optimal' => 'Baik dalam geometri dasar.',
+        ]);
+        $cat1 = EraporCatatanWali::create([
+            'periode_id'       => $periodeAktif->id,
+            'classroom_id'     => $this->kelas7a->id,
+            'siswa_id'         => $this->siswa1->id,
+            'sakit'            => 1,
+            'izin'             => 2,
+            'tanpa_keterangan' => 0,
+            'catatan_wali'     => 'Pertahankan disiplin belajar.',
+        ]);
+
+        // Sinkron snapshot awal di VII A
+        app(\App\Services\EraporContextService::class)->syncRombelSnapshot($periodeAktif, $this->kelas7a);
+
+        // 2. Buat rombel baru "VII Putra" yang BELUM memiliki EraporPembelajaran sama sekali
+        $kelasBaru = Classroom::create([
+            'lembaga_id'    => $this->smp->id,
+            'jenjang'       => 'SMP',
+            'nama_kelas'    => 'VII Putra',
+            'tingkat'       => 7,
+            'wali_kelas_id' => $this->guruSmp->id,
+            'fase'          => 'D',
+            'kurikulum'     => 'Kurikulum Merdeka',
+            'jenis_rombel'  => 'Reguler',
+            'urutan'        => 10,
+            'is_active'     => true,
+        ]);
+
+        // 3. Mutasi Siswa 1 dari VII A -> VII Putra lewat Plotting Kelas
+        $this->actingAs($this->adminSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->post(route('plotting-kelas.mutasi'), [
+                'siswa_id' => [$this->siswa1->id],
+                'kelas'    => 'VII Putra',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        // Pembelajaran Matematika di VII Putra otomatis terbuat mewarisi guru pengampu
+        $pbBaru = EraporPembelajaran::where('periode_id', $periodeAktif->id)
+            ->where('classroom_id', $kelasBaru->id)
+            ->where('mata_pelajaran_id', $this->mapelMtk->id)
+            ->first();
+        $this->assertNotNull($pbBaru);
+        $this->assertSame($this->guruSmp->id, (int) $pbBaru->guru_id);
+
+        // Nilai & deskripsi Siswa 1 ikut pindah ke VII Putra (tidak hilang!)
+        $nilai1->refresh();
+        $this->assertSame($pbBaru->id, (int) $nilai1->pembelajaran_id);
+        $this->assertSame(91, $nilai1->nilai_akhir);
+        $this->assertSame('Sangat baik dalam operasi aljabar.', $nilai1->deskripsi_optimal);
+
+        // Catatan wali & snapshot Siswa 1 ikut pindah ke VII Putra
+        $cat1->refresh();
+        $this->assertSame($kelasBaru->id, (int) $cat1->classroom_id);
+        $this->assertDatabaseHas('erapor_rombel_anggotas', [
+            'periode_id'          => $periodeAktif->id,
+            'siswa_id'            => $this->siswa1->id,
+            'classroom_id'        => $kelasBaru->id,
+            'nama_kelas_snapshot' => 'VII Putra',
+        ]);
+
+        // Arsip periode lama TIDAK ikut berubah
+        $this->assertSame($pbLama->id, (int) $nilaiArsip->fresh()->pembelajaran_id);
+
+        // Cetak Rapor VII Putra langsung memuat nilai 91 & catatan wali Siswa 1
+        $cetakResp = $this->actingAs($this->adminSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->get(route('erapor.cetak.rapor', [
+                'lembaga_id'   => $this->smp->id,
+                'classroom_id' => $kelasBaru->id,
+            ]));
+        $cetakResp->assertStatus(200);
+        $cetakResp->assertSee('BUDI SANTOSO');
+        $cetakResp->assertSee('Kelas VII Putra');
+        $cetakResp->assertSee('91');
+        $cetakResp->assertSee('Sangat baik dalam operasi aljabar.');
+        $cetakResp->assertSee('Pertahankan disiplin belajar.');
+
+        // 4. Proteksi hapus pembelajaran & hapus ruang kelas saat Siswa 2 di-unassign (nilai 85 masih di VII A)
+        $this->actingAs($this->adminSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->post(route('plotting-kelas.unassign'), [
+                'siswa_id' => [$this->siswa2->id],
+            ])
+            ->assertRedirect();
+
+        // Hapus pembelajaran VII A ditolak karena masih menyimpan nilai Siswa 2
+        $this->actingAs($this->adminSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->delete(route('erapor.referensi.pembelajaran.destroy', $pb7a))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('erapor_pembelajarans', ['id' => $pb7a->id]);
+
+        // Hapus ruang kelas VII A ditolak walau siswanya sudah kosong karena masih ada nilai e-Rapor
+        $this->actingAs($this->adminSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->delete(route('plotting-kelas.destroy-kelas', $this->kelas7a))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('classrooms', ['id' => $this->kelas7a->id]);
+
+        // 5. Setelah Siswa 2 dimutasi ke VII Putra, nilai 85 ikut pindah meski sebelumnya sempat di-unassign!
+        $this->actingAs($this->adminSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->post(route('plotting-kelas.mutasi'), [
+                'siswa_id' => [$this->siswa2->id],
+                'kelas'    => 'VII Putra',
+            ])
+            ->assertRedirect();
+
+        $nilai2->refresh();
+        $this->assertSame($pbBaru->id, (int) $nilai2->pembelajaran_id);
+        $this->assertSame(85, $nilai2->nilai_akhir);
+    }
 }
