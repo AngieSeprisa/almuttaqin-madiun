@@ -12,28 +12,40 @@
         </div>
     @endif
 
-    {{-- Selector Pembelajaran + Aksi Excel --}}
+    {{-- Panel Filter Kelas & Mata Pelajaran yang Ringkas & Terstruktur --}}
+    @php
+        $dinilaiCount = $selectedPb ? $students->filter(fn ($sw) => $nilais->get($sw->id)?->nilai_akhir !== null)->count() : 0;
+        $totalSiswaCount = $students->count();
+    @endphp
     <div class="er-card">
-        <div class="er-card-header">
+        <div class="er-card-header" style="gap:12px;">
             <div>
-                <h2 class="er-card-title">Pilih Kelas &amp; Mata Pelajaran</h2>
-                <p class="er-card-subtitle">Input Nilai Akhir (0–100) beserta checklist TP Tercapai Optimal (T) &amp; Perlu Peningkatan (R) untuk membentuk deskripsi otomatis</p>
+                <h2 class="er-card-title">Filter Kelas &amp; Mata Pelajaran</h2>
+                <p class="er-card-subtitle">Pilih kelas terlebih dahulu, lalu pilih mata pelajaran yang akan dinilai</p>
             </div>
             @if($selectedPb)
-                <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
                     <a href="{{ route('erapor.nilai.template', ['lembaga_id' => $lembaga->id, 'pembelajaran_id' => $selectedPb->id]) }}"
-                       class="er-btn er-btn-sm er-btn-outline">Download Format Excel</a>
-                    <a href="{{ route('erapor.nilai.export-kemendikdasmen', ['lembaga_id' => $lembaga->id, 'pembelajaran_id' => $selectedPb->id]) }}"
-                       class="er-btn er-btn-sm er-btn-success" title="File Excel siap bantu upload ke e-Rapor Kemendikdasmen / Dapodik">Export Kemendikdasmen</a>
+                       class="er-btn er-btn-sm er-btn-outline" title="Unduh template Excel untuk diisi nilai &amp; deskripsi">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <span>Format Excel</span>
+                    </a>
                     @if($canEdit)
                         <button type="button" class="er-btn er-btn-sm er-btn-amber" onclick="document.getElementById('importNilaiModal').classList.add('open')">
-                            Import Excel Nilai
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                            <span>Import Excel</span>
                         </button>
                     @endif
+                    <a href="{{ route('erapor.nilai.export-kemendikdasmen', ['lembaga_id' => $lembaga->id, 'pembelajaran_id' => $selectedPb->id]) }}"
+                       class="er-btn er-btn-sm er-btn-success" title="File Excel siap bantu upload ke e-Rapor Kemendikdasmen / Dapodik">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                        <span>Export Kemendikdasmen</span>
+                    </a>
                 </div>
             @endif
         </div>
-        <div class="er-card-body">
+
+        <div class="er-card-body" style="padding:16px 20px;">
             @if($pembelajarans->isEmpty())
                 <div style="text-align:center; padding:18px; color:var(--text-muted);">
                     Belum ada Data Pembelajaran yang ditugaskan untuk Anda pada semester <strong>{{ $periode->label }}</strong>.
@@ -42,55 +54,159 @@
                     @endif
                 </div>
             @else
-                <form method="GET" action="{{ route('erapor.nilai.index') }}" style="display:flex; flex-wrap:wrap; gap:12px; align-items:end;">
-                    <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
-                    <div style="flex:1; min-width:260px;">
-                        <label class="er-label">Pembelajaran (Kelas — Mata Pelajaran)</label>
-                        <select name="pembelajaran_id" class="er-select" onchange="this.form.submit()">
-                            @foreach($pembelajarans as $pb)
-                                <option value="{{ $pb->id }}" {{ $selectedPb && $selectedPb->id === $pb->id ? 'selected' : '' }}>
-                                    Kelas {{ $pb->classroom?->nama_kelas }} — {{ $pb->mataPelajaran?->mata_pelajaran }}
-                                    {{ $pb->guru ? '(' . $pb->guru->name . ')' : '(Belum ada guru)' }}
+                <div class="er-nilai-filter-grid">
+                    {{-- 1. Filter Kelas --}}
+                    <form method="GET" action="{{ route('erapor.nilai.index') }}" style="margin:0;">
+                        <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
+                        @if($selectedPb)
+                            <input type="hidden" name="mata_pelajaran_id" value="{{ $selectedPb->mata_pelajaran_id }}">
+                        @endif
+                        <label class="er-label" for="erFilterKelas">1. Pilih Kelas</label>
+                        <select id="erFilterKelas" name="classroom_id" class="er-select" onchange="this.form.submit()">
+                            @foreach($availableClassrooms as $cls)
+                                @php
+                                    $clsName = (string) $cls->nama_kelas;
+                                    $clsLabel = stripos($clsName, 'kelas') !== false ? $clsName : 'Kelas ' . $clsName;
+                                @endphp
+                                <option value="{{ $cls->id }}" {{ (int) $selectedClassroomId === (int) $cls->id ? 'selected' : '' }}>
+                                    {{ $clsLabel }}
                                 </option>
                             @endforeach
                         </select>
-                    </div>
+                    </form>
+
+                    {{-- 2. Filter Mata Pelajaran di Kelas Terpilih --}}
+                    <form method="GET" action="{{ route('erapor.nilai.index') }}" style="margin:0;">
+                        <input type="hidden" name="lembaga_id" value="{{ $lembaga->id }}">
+                        <label class="er-label" for="erFilterMapel">2. Pilih Mata Pelajaran</label>
+                        <select id="erFilterMapel" name="pembelajaran_id" class="er-select" onchange="this.form.submit()">
+                            @foreach($classPembelajarans as $pb)
+                                <option value="{{ $pb->id }}" {{ $selectedPb && $selectedPb->id === $pb->id ? 'selected' : '' }}>
+                                    {{ $pb->mataPelajaran?->mata_pelajaran }} — {{ $pb->guru?->name ?: 'Belum ada guru' }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </form>
+
                     @if($selectedPb && !empty($ujianRefs) && $canEdit)
-                        <button type="button" class="er-btn er-btn-outline" onclick="applyUjianRefs()">
-                            Isi Kosong dari Referensi Nilai Ujian ({{ count($ujianRefs) }} siswa)
-                        </button>
+                        <div style="display:flex; align-items:flex-end;">
+                            <button type="button" class="er-btn er-btn-outline" style="width:100%; white-space:nowrap;" onclick="applyUjianRefs()">
+                                Isi dari Nilai Ujian ({{ count($ujianRefs) }})
+                            </button>
+                        </div>
                     @endif
-                </form>
+                </div>
+
+                @if($selectedPb)
+                    {{-- Strip Info Ringkas + TP Aktif (terintegrasi agar hemat ruang & mudah dipahami) --}}
+                    <div class="er-nilai-meta-strip">
+                        <div class="er-nilai-meta-pills">
+                            <span class="er-badge er-badge-neutral">
+                                Pengampu: <strong style="color:var(--text-primary);">{{ $selectedPb->guru?->name ?: 'Belum diatur' }}</strong>
+                            </span>
+                            <span class="er-badge {{ $dinilaiCount === $totalSiswaCount && $totalSiswaCount > 0 ? 'er-badge-success' : 'er-badge-info' }}">
+                                Progres: {{ $dinilaiCount }} / {{ $totalSiswaCount }} Siswa Dinilai
+                            </span>
+                            <span class="er-badge {{ $tps->isNotEmpty() ? 'er-badge-info' : 'er-badge-warning' }}">
+                                Tujuan Pembelajaran: {{ $tps->count() }} TP
+                            </span>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            @if($tps->isNotEmpty())
+                                <button type="button" class="er-btn er-btn-sm er-btn-outline" id="btnToggleTpList" onclick="toggleTpRefPanel()">
+                                    Sembunyikan Daftar TP
+                                </button>
+                            @endif
+                            @if(auth()->user()->canDo('erapor_tp', 'view'))
+                                <a href="{{ route('erapor.tp.index', ['mata_pelajaran_id' => $selectedPb->mata_pelajaran_id, 'tingkat' => $selectedPb->classroom?->tingkat, 'semester' => $periode->semester]) }}"
+                                   class="er-btn er-btn-sm er-btn-outline">Kelola TP</a>
+                            @endif
+                        </div>
+                    </div>
+
+                    @if($tps->isEmpty())
+                        <div class="er-nilai-tp-note">
+                            Belum ada TP aktif untuk <strong>{{ $selectedPb->mataPelajaran?->mata_pelajaran }} Tingkat {{ $selectedPb->classroom?->tingkat }}</strong>. Anda tetap bisa mengisi <strong>Nilai Akhir</strong> dan <strong>Deskripsi</strong> secara manual / via <strong>Import Excel</strong>, atau klik <strong>Kelola TP</strong> bila ingin deskripsi terbentuk otomatis.
+                        </div>
+                    @else
+                        <div class="er-nilai-tp-list" id="erTpRefPanel">
+                            @foreach($tps as $tIdx => $tp)
+                                <div class="er-nilai-tp-item">
+                                    <span class="er-badge er-badge-info" style="padding:2px 8px; font-size:11px; flex-shrink:0;">TP {{ $tIdx + 1 }}</span>
+                                    <span>{{ $tp->deskripsi }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                @endif
             @endif
         </div>
     </div>
 
-    @if($selectedPb)
-        {{-- Daftar Referensi TP --}}
-        <div class="er-card">
-            <div class="er-card-header">
-                <div>
-                    <h2 class="er-card-title">Daftar Tujuan Pembelajaran Aktif ({{ $tps->count() }} TP)</h2>
-                    <p class="er-card-subtitle">{{ $selectedPb->mataPelajaran?->mata_pelajaran }} — Tingkat {{ $selectedPb->classroom?->tingkat }} (Semester {{ $periode->semester }})</p>
-                </div>
-                @if(auth()->user()->canDo('erapor_tp', 'view'))
-                    <a href="{{ route('erapor.tp.index', ['mata_pelajaran_id' => $selectedPb->mata_pelajaran_id, 'tingkat' => $selectedPb->classroom?->tingkat, 'semester' => $periode->semester]) }}"
-                       class="er-btn er-btn-sm er-btn-outline">Kelola TP</a>
-                @endif
-            </div>
-            <div class="er-card-body" style="padding:12px 18px;">
-                @if($tps->isEmpty())
-                    <span style="font-size:13px; color:#b45309;">Belum ada TP untuk mapel &amp; tingkat ini. Anda tetap bisa mengisi angka Nilai Akhir, namun tambahkan TP agar deskripsi capaian kompetensi terbentuk otomatis.</span>
-                @else
-                    <div style="display:flex; flex-direction:column; gap:5px; font-size:12.5px;">
-                        @foreach($tps as $tIdx => $tp)
-                            <div><span class="er-badge er-badge-info" style="padding:2px 8px;">TP {{ $tIdx + 1 }}</span> {{ $tp->deskripsi }}</div>
-                        @endforeach
-                    </div>
-                @endif
-            </div>
-        </div>
+    <style>
+        .er-nilai-filter-grid {
+            display: grid;
+            grid-template-columns: minmax(190px, 260px) minmax(240px, 1fr) auto;
+            gap: 14px;
+            align-items: end;
+        }
+        .er-nilai-meta-strip {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border-light, #e2e8f0);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .er-nilai-meta-pills {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        .er-nilai-tp-note {
+            margin-top: 10px;
+            padding: 9px 12px;
+            border-radius: 10px;
+            background: rgba(245, 158, 11, 0.09);
+            border: 1px solid rgba(245, 158, 11, 0.25);
+            color: #92400e;
+            font-size: 12.5px;
+            line-height: 1.45;
+        }
+        html.dark-mode .er-nilai-tp-note {
+            background: rgba(245, 158, 11, 0.14);
+            color: #fcd34d;
+        }
+        .er-nilai-tp-list {
+            margin-top: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: var(--bg-page, #f8fafc);
+            border: 1px solid var(--border-light, #e2e8f0);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .er-nilai-tp-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            font-size: 12.5px;
+            line-height: 1.4;
+            color: var(--text-primary, #0f172a);
+        }
+        @media (max-width: 768px) {
+            .er-nilai-filter-grid {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+        }
+    </style>
 
+    @if($selectedPb)
         {{-- Tabel Input Nilai Rapor --}}
         <div class="er-card" id="erNilaiCard">
             <form action="{{ route('erapor.nilai.save') }}" method="POST" id="formBulkNilai" data-live-target="#erNilaiCard">
@@ -100,14 +216,22 @@
 
                 <div class="er-card-header">
                     <div>
-                        <h2 class="er-card-title">Input Nilai — Kelas {{ $selectedPb->classroom?->nama_kelas }} ({{ $students->count() }} Siswa)</h2>
-                        <p class="er-card-subtitle">Centang <strong>T</strong> untuk TP yang dicapai sangat baik, dan <strong>R</strong> untuk TP yang perlu peningkatan</p>
+                        <h2 class="er-card-title">Input Nilai — Kelas {{ $selectedPb->classroom?->nama_kelas }} &bull; {{ $selectedPb->mataPelajaran?->mata_pelajaran }} ({{ $students->count() }} Siswa)</h2>
+                        <p class="er-card-subtitle">
+                            @if($tps->isNotEmpty())
+                                Centang <strong>T</strong> untuk TP yang dicapai sangat baik, dan <strong>R</strong> untuk TP yang perlu peningkatan
+                            @else
+                                Isi <strong>Nilai Akhir (0–100)</strong>, lalu klik <strong>Edit Deskripsi</strong> atau gunakan <strong>Import Excel</strong> untuk mengisi deskripsi capaian
+                            @endif
+                        </p>
                     </div>
                     @if($canEdit)
                         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                            <label style="font-size:12px; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
-                                <input type="checkbox" name="regenerate_deskripsi" value="1"> Generate ulang semua deskripsi
-                            </label>
+                            @if($tps->isNotEmpty())
+                                <label style="font-size:12px; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                                    <input type="checkbox" name="regenerate_deskripsi" value="1"> Generate ulang semua deskripsi
+                                </label>
+                            @endif
                             <button type="submit" class="er-btn er-btn-primary">Simpan Semua Nilai</button>
                         </div>
                     @endif
@@ -340,6 +464,15 @@
             }
         });
         alert(filled > 0 ? filled + ' nilai kosong diisi dari referensi rata-rata ujian. Klik Simpan Semua Nilai untuk menyimpan.' : 'Semua siswa yang memiliki nilai ujian sudah terisi.');
+    }
+
+    function toggleTpRefPanel() {
+        const panel = document.getElementById('erTpRefPanel');
+        const btn = document.getElementById('btnToggleTpList');
+        if (!panel || !btn) return;
+        const hidden = panel.style.display === 'none';
+        panel.style.display = hidden ? 'flex' : 'none';
+        btn.textContent = hidden ? 'Sembunyikan Daftar TP' : 'Lihat Daftar TP';
     }
 
     function openDescModal(data) {

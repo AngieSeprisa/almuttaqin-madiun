@@ -46,13 +46,34 @@ class EraporNilaiController extends Controller
 
         $pembelajarans = $pbQuery->orderBy('classroom_id')->orderBy('urutan')->orderBy('id')->get();
 
+        $availableClassrooms = $pembelajarans
+            ->pluck('classroom')
+            ->filter()
+            ->unique('id')
+            ->sortBy(fn ($c) => sprintf('%05d-%s', (int) ($c->urutan ?? 9999), (string) ($c->nama_kelas ?? '')))
+            ->values();
+
         $selectedPb = null;
         if ($request->filled('pembelajaran_id')) {
             $selectedPb = $pembelajarans->firstWhere('id', (int) $request->input('pembelajaran_id'));
+        } elseif ($request->filled('classroom_id')) {
+            $reqClassId = (int) $request->input('classroom_id');
+            $inClass = $pembelajarans->where('classroom_id', $reqClassId)->values();
+            if ($request->filled('mata_pelajaran_id')) {
+                $selectedPb = $inClass->firstWhere('mata_pelajaran_id', (int) $request->input('mata_pelajaran_id'));
+            }
+            if (!$selectedPb) {
+                $selectedPb = $inClass->first();
+            }
         }
         if (!$selectedPb) {
             $selectedPb = $pembelajarans->first();
         }
+
+        $selectedClassroomId = $selectedPb?->classroom_id;
+        $classPembelajarans = $selectedClassroomId
+            ? $pembelajarans->where('classroom_id', $selectedClassroomId)->values()
+            : collect();
 
         $students = collect();
         $tps = collect();
@@ -104,13 +125,16 @@ class EraporNilaiController extends Controller
         $canEdit = $isAdmin || $periode->is_input_open;
 
         return view('erapor.nilai', array_merge($context, [
-            'pembelajarans' => $pembelajarans,
-            'selectedPb'    => $selectedPb,
-            'students'      => $students,
-            'tps'           => $tps,
-            'nilais'        => $nilais,
-            'ujianRefs'     => $ujianRefs,
-            'canEdit'       => $canEdit,
+            'pembelajarans'       => $pembelajarans,
+            'availableClassrooms' => $availableClassrooms,
+            'selectedClassroomId' => $selectedClassroomId,
+            'classPembelajarans'  => $classPembelajarans,
+            'selectedPb'          => $selectedPb,
+            'students'            => $students,
+            'tps'                 => $tps,
+            'nilais'              => $nilais,
+            'ujianRefs'           => $ujianRefs,
+            'canEdit'             => $canEdit,
         ]));
     }
 

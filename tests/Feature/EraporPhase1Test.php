@@ -1073,4 +1073,81 @@ class EraporPhase1Test extends TestCase
             'deskripsi'          => 'Perlu lebih rutin menghadiri latihan.',
         ]);
     }
+
+    public function test_filter_kelas_dan_mapel_terpisah_di_halaman_input_nilai(): void
+    {
+        $periode = EraporPeriode::create([
+            'lembaga_id'    => $this->smp->id,
+            'tahun_ajaran'  => '2026/2027',
+            'semester'      => 'Ganjil',
+            'semester_ke'   => 1,
+            'is_active'     => true,
+            'is_input_open' => true,
+        ]);
+
+        $kelas7b = Classroom::create([
+            'lembaga_id'    => $this->smp->id,
+            'jenjang'       => 'SMP',
+            'nama_kelas'    => 'VII B',
+            'tingkat'       => 7,
+            'wali_kelas_id' => $this->guruSmp->id,
+            'fase'          => 'D',
+            'kurikulum'     => 'Kurikulum Merdeka',
+            'jenis_rombel'  => 'Reguler',
+            'urutan'        => 2,
+            'is_active'     => true,
+        ]);
+
+        $mapelIpa = MataPelajaran::create([
+            'lembaga_id'     => $this->smp->id,
+            'kode'           => 'IPA-7',
+            'mata_pelajaran' => 'Ilmu Pengetahuan Alam',
+            'nama_singkat'   => 'IPA',
+        ]);
+
+        $pb7aMtk = EraporPembelajaran::create([
+            'periode_id'        => $periode->id,
+            'classroom_id'      => $this->kelas7a->id,
+            'mata_pelajaran_id' => $this->mapelMtk->id,
+            'guru_id'           => $this->guruSmp->id,
+            'tampil_di_rapor'   => true,
+        ]);
+        EraporPembelajaran::create([
+            'periode_id'        => $periode->id,
+            'classroom_id'      => $kelas7b->id,
+            'mata_pelajaran_id' => $mapelIpa->id,
+            'guru_id'           => $this->guruSmp->id,
+            'tampil_di_rapor'   => true,
+        ]);
+        $pb7bMtk = EraporPembelajaran::create([
+            'periode_id'        => $periode->id,
+            'classroom_id'      => $kelas7b->id,
+            'mata_pelajaran_id' => $this->mapelMtk->id,
+            'guru_id'           => $this->guruSmp->id,
+            'tampil_di_rapor'   => true,
+        ]);
+
+        // 1. Buka halaman dengan pembelajaran VII A Matematika -> filter terpisah tampil & checkbox generate tidak muncul saat 0 TP
+        $resp1 = $this->actingAs($this->guruSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->get(route('erapor.nilai.index', ['pembelajaran_id' => $pb7aMtk->id]));
+        $resp1->assertStatus(200);
+        $resp1->assertSee('id="erFilterKelas"', false);
+        $resp1->assertSee('id="erFilterMapel"', false);
+        $resp1->assertSee('1. Pilih Kelas');
+        $resp1->assertSee('2. Pilih Mata Pelajaran');
+        $resp1->assertDontSee('Generate ulang semua deskripsi');
+
+        // 2. Pindah ke Kelas VII B sambil membawa mata_pelajaran_id Matematika -> otomatis memilih Matematika VII B (bukan IPA)
+        $resp2 = $this->actingAs($this->guruSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->get(route('erapor.nilai.index', [
+                'classroom_id'      => $kelas7b->id,
+                'mata_pelajaran_id' => $this->mapelMtk->id,
+            ]));
+        $resp2->assertStatus(200);
+        $resp2->assertSee('name="pembelajaran_id" value="' . $pb7bMtk->id . '"', false);
+        $resp2->assertSee('Kelas VII B');
+        $resp2->assertSee('Matematika');
+    }
 }
