@@ -367,7 +367,7 @@ class User extends Authenticatable
             'sekolah'            => ['sekolah_jurnal', 'sekolah_rekap_jurnal', 'ekskul', 'jadwal_pelajaran', 'jadwal_saya'],
             'ujian'              => ['ujian_soal', 'ujian_ljk', 'ujian_sesi', 'ujian_berita_acara', 'ujian_koreksi', 'ujian_nilai'],
             'erapor'             => ['erapor_pengaturan', 'erapor_tp', 'erapor_nilai', 'erapor_ekskul', 'erapor_wali_kelas', 'erapor_cetak'],
-            'pondok'             => ['materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi'],
+            'pondok'             => ['materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi', 'rapor_pondok'],
             'perpustakaan'       => ['daftar_buku', 'pinjam_buku'],
             'perizinan'          => ['perizinan_sambang', 'perizinan_sakit', 'perizinan_haid'],
             'pelanggaran'        => ['pelanggaran_input', 'pelanggaran_rekap'],
@@ -377,7 +377,7 @@ class User extends Authenticatable
             'data_master'        => ['master_jam', 'master_lembaga', 'master_import_siswa'],
             'pengaturan_absensi' => ['pengaturan_sesi', 'monitor_rfid'],
             'pengaturan_sekolah' => ['pengaturan_sesi', 'monitor_rfid', 'guru_sekolah', 'plotting_mapel', 'plotting_kelas', 'plotting_ekskul'],
-            'pengaturan_pondok'  => ['plotting_kamar', 'plotting_pengajian', 'guru_pondok'],
+            'pengaturan_pondok'  => ['plotting_kamar', 'plotting_wali_kamar', 'plotting_pengajian', 'kurikulum_pengajian', 'guru_pondok'],
             'master_kelas'       => ['plotting_kelas'],
         ];
     }
@@ -416,6 +416,7 @@ class User extends Authenticatable
             'target_pengajian'         => 'pondok',
             'jurnal_mengaji'           => 'pondok',
             'capaian_materi'           => 'pondok',
+            'rapor_pondok'             => 'pondok',
             'pelanggaran_input'        => 'pelanggaran',
             'pelanggaran_rekap'        => 'pelanggaran',
             'daftar_buku'              => 'perpustakaan',
@@ -433,6 +434,8 @@ class User extends Authenticatable
             'pengaturan_sesi'          => 'pengaturan_absensi',
             'monitor_rfid'             => 'pengaturan_absensi',
             'plotting_kelas_pengajian' => 'plotting_pengajian',
+            'plotting_wali_kamar'      => 'plotting_kamar',
+            'kurikulum_pengajian'      => 'plotting_pengajian',
         ];
     }
 
@@ -496,12 +499,12 @@ class User extends Authenticatable
             'sekolah_jurnal', 'sekolah_rekap_jurnal', 'jadwal_saya', 'ujian',
             'ujian_soal', 'ujian_ljk', 'ujian_sesi', 'ujian_berita_acara', 'ujian_koreksi', 'ujian_nilai',
             'erapor', 'erapor_pengaturan', 'erapor_tp', 'erapor_nilai', 'erapor_ekskul', 'erapor_wali_kelas', 'erapor_cetak',
-            'materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi',
+            'materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi', 'rapor_pondok',
             'daftar_buku', 'pinjam_buku',
             'pelanggaran_input', 'pelanggaran_rekap',
             'guru_warga', 'lulus_warga', 'mutasi_warga', 'nfc',
             'rekap_sholat', 'rekap_pengajian', 'rekap_sekolah', 'rekap_guru', 'analisis_ketertiban',
-            'pengaturan_sesi', 'monitor_rfid', 'plotting_pengajian', 'guru_pondok',
+            'pengaturan_sesi', 'monitor_rfid', 'plotting_pengajian', 'plotting_wali_kamar', 'kurikulum_pengajian', 'guru_pondok',
             'guru_sekolah', 'plotting_mapel', 'plotting_kelas', 'plotting_ekskul',
             'master_jam', 'master_lembaga', 'master_import_siswa', 'perizinan_haid',
         ];
@@ -526,8 +529,8 @@ class User extends Authenticatable
         }
 
         if ($this->role === 'admin_lembaga' && $this->hasAccessToLembaga('pondok') && in_array($menuCode, [
-            'pondok', 'materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi',
-            'pengaturan_pondok', 'plotting_kamar', 'plotting_pengajian', 'plotting_kelas_pengajian', 'guru_pondok',
+            'pondok', 'materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi', 'rapor_pondok',
+            'pengaturan_pondok', 'plotting_kamar', 'plotting_wali_kamar', 'plotting_pengajian', 'plotting_kelas_pengajian', 'kurikulum_pengajian', 'guru_pondok',
             'rekap_pondok', 'rekap_sholat', 'rekap_pengajian', 'rekap_absensi', 'rekap_guru',
             'perizinan', 'perizinan_haid', 'perizinan_sambang', 'perizinan_sakit',
             'pelanggaran', 'pelanggaran_input', 'pelanggaran_rekap',
@@ -537,7 +540,7 @@ class User extends Authenticatable
         }
 
         if (in_array($this->role, ['guru', 'musyrif']) && in_array($menuCode, [
-            'pondok', 'materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi',
+            'pondok', 'materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi', 'rapor_pondok',
             'perpustakaan', 'daftar_buku', 'pinjam_buku',
             'rekap_pondok', 'rekap_sholat', 'rekap_pengajian', 'rekap_absensi', 'rekap_guru',
             'perizinan', 'perizinan_haid', 'perizinan_sambang', 'perizinan_sakit',

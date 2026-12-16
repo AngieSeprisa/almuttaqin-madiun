@@ -165,13 +165,21 @@ class PlottingKelasPengajianController extends Controller
             }
         }
 
-        $count = Siswa::whereIn('id', $targetSiswas->pluck('id')->all())->update(['kelas_pengajian_id' => $kelas->id]);
+        $tanggalMasuk = $request->filled('tanggal_masuk_pengajian')
+            ? \Carbon\Carbon::parse($request->input('tanggal_masuk_pengajian'))->toDateString()
+            : now()->toDateString();
+
+        $count = Siswa::whereIn('id', $targetSiswas->pluck('id')->all())->update([
+            'kelas_pengajian_id'      => $kelas->id,
+            'tanggal_masuk_pengajian' => $tanggalMasuk,
+        ]);
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
-                'success' => true,
-                'message' => "{$count} santri berhasil ditempatkan ke {$kelas->nama_kelas}.",
-                'kelas'   => $kelas->nama_kelas,
+                'success'                 => true,
+                'message'                 => "{$count} santri berhasil ditempatkan ke {$kelas->nama_kelas}.",
+                'kelas'                   => $kelas->nama_kelas,
+                'tanggal_masuk_pengajian' => $tanggalMasuk,
             ]);
         }
 
@@ -218,6 +226,59 @@ class PlottingKelasPengajianController extends Controller
 
         return redirect()->back()
             ->with('success', "{$count} santri berhasil dikeluarkan dari kelas pengajian.");
+    }
+
+    /**
+     * Perbarui tanggal masuk kelas pengajian secara satuan maupun massal.
+     */
+    public function updateTanggalMasuk(Request $request)
+    {
+        /** @var User $authUser */
+        $authUser = Auth::user();
+
+        if (!$authUser->isYayasan()
+            && !$authUser->canDo('plotting_pengajian', 'edit')
+            && !$authUser->canDo('plotting_kamar', 'edit')) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mengubah tanggal masuk kelas pengajian.');
+        }
+
+        $validated = $request->validate([
+            'siswa_id'                => 'required',
+            'tanggal_masuk_pengajian' => 'required|date',
+        ], [
+            'tanggal_masuk_pengajian.required' => 'Tanggal masuk kelas pengajian wajib diisi.',
+            'tanggal_masuk_pengajian.date'     => 'Format tanggal masuk tidak valid.',
+        ]);
+
+        $siswaIds = $this->parseIds($validated['siswa_id']);
+        if (empty($siswaIds)) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => 'Tidak ada santri yang dipilih.'], 422);
+            }
+            return back()->with('error', 'Tidak ada santri yang dipilih.');
+        }
+
+        $targetSiswas = Siswa::with('pendaftaran')->whereIn('id', $siswaIds)->get();
+        foreach ($targetSiswas as $sw) {
+            PondokLokasi::ensureSiswaAllowed($sw, $authUser, 'Anda tidak memiliki akses mengubah data santri lokasi lain.');
+        }
+
+        $tgl = \Carbon\Carbon::parse($validated['tanggal_masuk_pengajian'])->toDateString();
+        $count = Siswa::whereIn('id', $targetSiswas->pluck('id')->all())
+            ->update(['tanggal_masuk_pengajian' => $tgl]);
+
+        $msg = "Tanggal masuk kelas pengajian untuk {$count} santri berhasil diubah menjadi " . \Carbon\Carbon::parse($tgl)->translatedFormat('d F Y') . '.';
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success'                 => true,
+                'message'                 => $msg,
+                'count'                   => $count,
+                'tanggal_masuk_pengajian' => $tgl,
+            ]);
+        }
+
+        return redirect()->back()->with('success', $msg);
     }
 
     /**
@@ -450,9 +511,10 @@ class PlottingKelasPengajianController extends Controller
                     'nama_lengkap'  => $s->nama_lengkap,
                     'nisn'          => $s->pendaftaran?->nisn ?: ($s->pendaftaran?->no_induk ?: '-'),
                     'jenis_kelamin' => $genderLabel,
-                    'kamar'         => $s->kamar ?: '-',
-                    'kelas'         => $s->kelas ?: '-',
-                    'jenjang'       => strtoupper($s->jenjang ?: 'Reguler'),
+                    'kamar'                   => $s->kamar ?: '-',
+                    'kelas'                   => $s->kelas ?: '-',
+                    'jenjang'                 => strtoupper($s->jenjang ?: 'Reguler'),
+                    'tanggal_masuk_pengajian' => $s->tanggal_masuk_pengajian?->toDateString() ?? '',
                 ];
             });
 

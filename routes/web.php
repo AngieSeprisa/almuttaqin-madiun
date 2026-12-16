@@ -22,6 +22,7 @@ use App\Http\Controllers\PengaturanAbsensiController;
 use App\Http\Controllers\PengaturanSesiController;
 use App\Http\Controllers\PermissionTemplateController;
 use App\Http\Controllers\PlottingKamarController;
+use App\Http\Controllers\PlottingWaliKamarController;
 use App\Http\Controllers\PlottingKelasController;
 use App\Http\Controllers\PlottingKelasPengajianController;
 use App\Http\Controllers\PlottingMapelController;
@@ -30,7 +31,9 @@ use App\Http\Controllers\PerizinanHaidController;
 use App\Http\Controllers\PerpustakaanController;
 use App\Http\Controllers\PlottingEkskulController;
 use App\Http\Controllers\PondokCapaianMateriController;
+use App\Http\Controllers\PondokKurikulumController;
 use App\Http\Controllers\PondokPengajianController;
+use App\Http\Controllers\PondokRaporController;
 use App\Http\Controllers\PresensiController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QuickSearchController;
@@ -489,6 +492,43 @@ Route::get('/siswa/{id}/cetak-identitas', [SiswaController::class, 'cetakIdentit
             ->whereNumber('siswa')
             ->middleware('permission:capaian_materi,create|edit')
             ->name('capaian.toggle');
+
+        // 5. Rapor Pondok ("Laporan Hasil Belajar Santri")
+        Route::prefix('rapor')->name('rapor.')->group(function () {
+            Route::get('/', [PondokRaporController::class, 'index'])
+                ->middleware('permission:rapor_pondok,view')
+                ->name('index');
+            Route::get('/santri/{siswa}', [PondokRaporController::class, 'showSantri'])
+                ->whereNumber('siswa')
+                ->middleware('permission:rapor_pondok,view')
+                ->name('santri.show');
+            Route::post('/santri/{siswa}', [PondokRaporController::class, 'saveSantri'])
+                ->whereNumber('siswa')
+                ->middleware('permission:rapor_pondok,create|edit')
+                ->name('santri.save');
+            Route::post('/santri/{siswa}/tarik-capaian', [PondokRaporController::class, 'tarikCapaian'])
+                ->whereNumber('siswa')
+                ->middleware('permission:rapor_pondok,view|edit')
+                ->name('santri.tarik-capaian');
+            Route::get('/cetak/{siswa}', [PondokRaporController::class, 'cetak'])
+                ->whereNumber('siswa')
+                ->middleware('permission:rapor_pondok,view')
+                ->name('cetak');
+            Route::get('/cetak-massal', [PondokRaporController::class, 'cetakMassal'])
+                ->middleware('permission:rapor_pondok,view')
+                ->name('cetak-massal');
+            Route::post('/periode', [PondokRaporController::class, 'storePeriode'])
+                ->middleware('permission:rapor_pondok,create|edit')
+                ->name('periode.store');
+            Route::put('/periode/{periode}', [PondokRaporController::class, 'updatePeriode'])
+                ->whereNumber('periode')
+                ->middleware('permission:rapor_pondok,edit')
+                ->name('periode.update');
+            Route::post('/periode/{periode}/activate', [PondokRaporController::class, 'activatePeriode'])
+                ->whereNumber('periode')
+                ->middleware('permission:rapor_pondok,edit')
+                ->name('periode.activate');
+        });
     });
 
     // Menu Pelanggaran (Input Pelanggaran & Rekap Pelanggaran)
@@ -1042,6 +1082,17 @@ Route::get('/siswa/{id}/cetak-identitas', [SiswaController::class, 'cetakIdentit
             ->name('anggota');
     });
 
+    // Menu Pengaturan Pondok: Plotting Wali Kamar / Pamong
+    Route::prefix('plotting-wali-kamar')->name('plotting-wali-kamar.')->group(function () {
+        Route::get('/', [PlottingWaliKamarController::class, 'index'])
+            ->middleware('permission:plotting_wali_kamar,view')
+            ->name('index');
+        Route::post('/{kamar}', [PlottingWaliKamarController::class, 'update'])
+            ->whereNumber('kamar')
+            ->middleware('permission:plotting_wali_kamar,edit|create')
+            ->name('update');
+    });
+
     // Menu Pengaturan Pondok: Plotting Kelas Pengajian
     Route::prefix('plotting-pengajian')->name('plotting-pengajian.')->group(function () {
         Route::get('/', [PlottingKelasPengajianController::class, 'index'])
@@ -1065,12 +1116,39 @@ Route::get('/siswa/{id}/cetak-identitas', [SiswaController::class, 'cetakIdentit
         Route::post('/mutasi', [PlottingKelasPengajianController::class, 'mutasi'])
             ->middleware('permission:plotting_pengajian,edit')
             ->name('mutasi');
+        Route::post('/tanggal-masuk', [PlottingKelasPengajianController::class, 'updateTanggalMasuk'])
+            ->middleware('permission:plotting_pengajian,edit')
+            ->name('update-tanggal-masuk');
         Route::post('/unassign', [PlottingKelasPengajianController::class, 'unassign'])
             ->middleware('permission:plotting_pengajian,edit')
             ->name('unassign');
         Route::get('/anggota/{kelas}', [PlottingKelasPengajianController::class, 'anggota'])
             ->middleware('permission:plotting_pengajian,view')
             ->name('anggota');
+    });
+
+    // Menu Pengaturan Pondok: Kurikulum Materi per Kelas Pengajian
+    Route::prefix('kurikulum-pengajian')->name('kurikulum-pengajian.')->group(function () {
+        Route::get('/', [PondokKurikulumController::class, 'index'])
+            ->middleware('permission:kurikulum_pengajian,view')
+            ->name('index');
+        Route::post('/item', [PondokKurikulumController::class, 'store'])
+            ->middleware('permission:kurikulum_pengajian,create|edit')
+            ->name('store');
+        Route::put('/item/{kurikulum}', [PondokKurikulumController::class, 'update'])
+            ->whereNumber('kurikulum')
+            ->middleware('permission:kurikulum_pengajian,edit')
+            ->name('update');
+        Route::delete('/item/{kurikulum}', [PondokKurikulumController::class, 'destroy'])
+            ->whereNumber('kurikulum')
+            ->middleware('permission:kurikulum_pengajian,delete|edit')
+            ->name('destroy');
+        Route::post('/copy', [PondokKurikulumController::class, 'copyFromKelas'])
+            ->middleware('permission:kurikulum_pengajian,create|edit')
+            ->name('copy');
+        Route::post('/seed-lambatan', [PondokKurikulumController::class, 'seedLambatan'])
+            ->middleware('permission:kurikulum_pengajian,create|edit')
+            ->name('seed-lambatan');
     });
 
     // Menu Pengaturan Pondok: Plotting Guru Pondok

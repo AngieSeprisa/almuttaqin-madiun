@@ -28,6 +28,7 @@ class Siswa extends Model
         'nomor_ijazah_nasional',
         'nomor_transkrip',
         'kelas_pengajian_id',
+        'tanggal_masuk_pengajian',
         'status',
         'kategori_lulus',
         'tahun_lulus',
@@ -39,9 +40,10 @@ class Siswa extends Model
     ];
 
     protected $casts = [
-        'tanggal_lulus'    => 'date',
-        'tanggal_mutasi'   => 'date',
-        'tanggal_diterima' => 'date',
+        'tanggal_lulus'           => 'date',
+        'tanggal_mutasi'          => 'date',
+        'tanggal_diterima'        => 'date',
+        'tanggal_masuk_pengajian' => 'date',
     ];
 
     /**

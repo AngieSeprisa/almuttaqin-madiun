@@ -20,6 +20,8 @@ class Kamar extends Model
         'kategori_asrama',
         'kapasitas',
         'wali_kamar',
+        'wali_kamar_user_id',
+        'jabatan_wali_kamar',
         'urutan',
         'is_active',
     ];
@@ -36,6 +38,39 @@ class Kamar extends Model
     public function lembaga()
     {
         return $this->belongsTo(Lembaga::class, 'lembaga_id');
+    }
+
+    /**
+     * Relasi ke akun User Wali Kamar / Pamong.
+     */
+    public function waliKamarUser()
+    {
+        return $this->belongsTo(User::class, 'wali_kamar_user_id');
+    }
+
+    /**
+     * Nama pamong/wali kamar efektif (prioritas: akun user tertaut -> teks wali_kamar).
+     */
+    public function getResolvedWaliNamaAttribute(): string
+    {
+        if ($this->relationLoaded('waliKamarUser') && $this->waliKamarUser) {
+            return trim((string) $this->waliKamarUser->name);
+        }
+        if ($this->wali_kamar_user_id && ($u = $this->waliKamarUser()->first())) {
+            return trim((string) $u->name);
+        }
+
+        return trim((string) ($this->wali_kamar ?? ''));
+    }
+
+    /**
+     * Label jabatan tanda tangan pamong (contoh: "Pamong Kelas 7", default: "Pamong").
+     */
+    public function getResolvedWaliJabatanAttribute(): string
+    {
+        $jabatan = trim((string) ($this->jabatan_wali_kamar ?? ''));
+
+        return $jabatan !== '' ? $jabatan : 'Pamong';
     }
 
     /**

@@ -57,6 +57,7 @@ class UserController extends Controller
                 'target_pengajian' => 'Target Pengajian',
                 'jurnal_mengaji'   => 'Jurnal Mengaji',
                 'capaian_materi'   => 'Capaian Materi',
+                'rapor_pondok'     => 'Rapor Pondok',
             ],
             'Perpustakaan' => [
                 'daftar_buku' => 'Daftar Buku',
@@ -98,9 +99,11 @@ class UserController extends Controller
                 'plotting_ekskul' => 'Ekstrakurikuler',
             ],
             'Pengaturan Pondok' => [
-                'plotting_kamar'     => 'Plotting Kamar',
-                'plotting_pengajian' => 'Plotting Pengajian',
-                'guru_pondok'        => 'Plotting Guru Pondok',
+                'plotting_kamar'      => 'Plotting Kamar',
+                'plotting_wali_kamar' => 'Plotting Wali Kamar',
+                'plotting_pengajian'  => 'Plotting Pengajian',
+                'kurikulum_pengajian' => 'Kurikulum Pengajian',
+                'guru_pondok'         => 'Plotting Guru Pondok',
             ],
             'Pengguna & Akses' => [
                 'pengguna' => 'Pengguna & Akses',

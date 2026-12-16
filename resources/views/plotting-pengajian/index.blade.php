@@ -724,6 +724,20 @@
                         </div>
                     </div>
 
+                    @if(!auth()->check() || auth()->user()->canDo('plotting_pengajian', 'edit'))
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 14px; background:#f8fafc; border-bottom:1px solid #e5e7eb;">
+                        <div style="font-size:12px; font-weight:700; color:#334155;">
+                            Ubah Tanggal Masuk Kelas (Terpilih / Semua di Kelas):
+                        </div>
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <input type="date" id="modalMassTanggalMasuk" class="pk-form-input" style="width:auto; padding:5px 10px; font-size:12.5px;" value="{{ now()->toDateString() }}">
+                            <button type="button" class="pk-btn-primary" style="padding:6px 12px; font-size:12px;" onclick="applyMassTanggalMasukModal()">
+                                Terapkan Tanggal
+                            </button>
+                        </div>
+                    </div>
+                    @endif
+
                     <div class="pk-modal-table-wrap" style="border:none; border-radius: 0 0 12px 12px; max-height: 48vh; overflow-y:auto;">
                         <table class="fi-ta-table">
                             <thead>
@@ -735,11 +749,12 @@
                                     <th>NISN</th>
                                     <th>Gender</th>
                                     <th>Kamar</th>
+                                    <th>Tgl Masuk Kelas</th>
                                     <th style="text-align: right; padding-right:16px;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="modalAnggotaBody">
-                                <tr><td colspan="6" style="text-align:center; padding:24px; color:#64748B;">Memuat data...</td></tr>
+                                <tr><td colspan="7" style="text-align:center; padding:24px; color:#64748B;">Memuat data...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -786,6 +801,11 @@
                             <option value="unassign">-- Keluarkan / Kosongkan Kelas --</option>
                         </select>
                         <span class="pk-form-hint">Jika kelas pengajian belum ada, silakan tambahkan terlebih dahulu melalui tombol <strong>+ Tambah Kelas</strong>.</span>
+                    </div>
+                    <div class="pk-form-group">
+                        <label for="mutasiTanggalMasuk" class="pk-form-label">Tanggal Masuk Kelas Pengajian</label>
+                        <input type="date" name="tanggal_masuk_pengajian" id="mutasiTanggalMasuk" class="pk-form-input" value="{{ now()->toDateString() }}">
+                        <span class="pk-form-hint">Tanggal ini otomatis tampil di kolom <strong>Tanggal Masuk</strong> pada Rapor Pondok dan dapat diubah kembali kapan saja.</span>
                     </div>
                 </div>
 
@@ -1706,7 +1726,7 @@ function openAnggotaModal(kelasId, namaKelas) {
     if (searchInput) searchInput.value = '';
     if (checkAll) checkAll.checked = false;
     updateModalSelectionState();
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748B;">Memuat data...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:#64748B;">Memuat data...</td></tr>`;
 
     modal.style.display = 'flex';
 
@@ -1717,13 +1737,18 @@ function openAnggotaModal(kelasId, namaKelas) {
     .then(data => {
         subtitle.textContent = `${data.anggota.length} santri terdaftar`;
         if (data.anggota.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:28px; color:#64748B;">Belum ada santri yang ditempatkan di kelas ini.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:28px; color:#64748B;">Belum ada santri yang ditempatkan di kelas ini.</td></tr>`;
             return;
         }
 
         const canEditPengajian = {{ (!auth()->check() || auth()->user()->canDo('plotting_pengajian', 'edit')) ? 'true' : 'false' }};
         let html = '';
         data.anggota.forEach(s => {
+            const tglVal = s.tanggal_masuk_pengajian || '';
+            const tglCell = canEditPengajian
+                ? `<input type="date" class="pk-form-input js-tgl-masuk-row" data-siswa-id="${s.id}" value="${escapeHtml(tglVal)}" style="padding:4px 8px; font-size:12px; min-width:132px;" onchange="saveSingleTanggalMasuk(${s.id}, this.value)">`
+                : `<span style="font-size:12px; color:#4B5563;">${escapeHtml(tglVal || '-')}</span>`;
+
             const actionsHtml = canEditPengajian ? `
                 <div style="display:inline-flex; align-items:center; gap:6px;">
                     <button type="button" class="fi-ta-act-link fi-ta-act-edit" onclick="openMutasiSingleModal(${s.id}, '${escapeHtml(s.nama_lengkap)}')">
@@ -1746,6 +1771,7 @@ function openAnggotaModal(kelasId, namaKelas) {
                     <td><span class="pk-nisn-text">${escapeHtml(s.nisn)}</span></td>
                     <td><span style="font-size:12px; color:#4B5563;">${escapeHtml(s.jenis_kelamin)}</span></td>
                     <td><span style="font-size:12px; color:#4B5563;">${escapeHtml(s.kamar)}</span></td>
+                    <td>${tglCell}</td>
                     <td style="text-align: right; padding-right:16px;">
                         ${actionsHtml}
                     </td>
@@ -1756,8 +1782,72 @@ function openAnggotaModal(kelasId, namaKelas) {
         updateModalSelectionState();
     })
     .catch(() => {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:#DC2626;">Gagal memuat data santri. Silakan coba lagi.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:#DC2626;">Gagal memuat data santri. Silakan coba lagi.</td></tr>`;
     });
+}
+
+async function saveSingleTanggalMasuk(siswaId, tgl) {
+    if (!tgl) return;
+    try {
+        const res = await fetch(@json(route('plotting-pengajian.update-tanggal-masuk')), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ siswa_id: [siswaId], tanggal_masuk_pengajian: tgl })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Gagal memperbarui tanggal masuk.');
+        if (window.Swal) {
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: data.message, showConfirmButton: false, timer: 2000 });
+        }
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+async function applyMassTanggalMasukModal() {
+    const tgl = document.getElementById('modalMassTanggalMasuk')?.value || '';
+    if (!tgl) {
+        alert('Pilih tanggal masuk terlebih dahulu.');
+        return;
+    }
+    const checkedIds = Array.from(document.querySelectorAll('#modalAnggotaBody .js-cb-modal:checked')).map(cb => parseInt(cb.value, 10));
+    const allIds = Array.from(document.querySelectorAll('#modalAnggotaBody .js-cb-modal')).map(cb => parseInt(cb.value, 10));
+    const targetIds = checkedIds.length > 0 ? checkedIds : allIds;
+    if (targetIds.length === 0) {
+        alert('Belum ada santri di kelas ini.');
+        return;
+    }
+    const scopeLabel = checkedIds.length > 0 ? `${checkedIds.length} santri terpilih` : `seluruh ${allIds.length} santri di kelas ini`;
+    if (!confirm(`Ubah Tanggal Masuk Kelas Pengajian untuk ${scopeLabel} menjadi ${tgl}?`)) return;
+
+    try {
+        const res = await fetch(@json(route('plotting-pengajian.update-tanggal-masuk')), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ siswa_id: targetIds, tanggal_masuk_pengajian: tgl })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Gagal memperbarui tanggal masuk.');
+        targetIds.forEach(id => {
+            const inp = document.querySelector(`#modalAnggotaBody .js-tgl-masuk-row[data-siswa-id="${id}"]`);
+            if (inp) inp.value = tgl;
+        });
+        if (window.Swal) {
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: data.message, showConfirmButton: false, timer: 2400 });
+        }
+    } catch (err) {
+        alert(err.message);
+    }
 }
 
 function closeAnggotaModal() {
