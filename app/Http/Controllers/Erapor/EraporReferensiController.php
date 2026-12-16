@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Erapor;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\PlottingKelasController;
 use App\Models\Classroom;
 use App\Models\EraporMapelMapping;
 use App\Models\EraporNilai;
@@ -73,14 +74,35 @@ class EraporReferensiController extends Controller
                 ->masihTerdaftar();
 
             if ($siswaKelasFilter !== '') {
-                $sq->where('kelas', $siswaKelasFilter);
+                $matchedClassroom = $classrooms->first(
+                    fn (Classroom $c) => PlottingKelasController::isSameClass($c->nama_kelas, $siswaKelasFilter)
+                );
+
+                $matchedIds = collect();
+                if ($matchedClassroom) {
+                    $matchedIds = $matchedIds->merge(
+                        $this->ctx->studentsForClassroom($periode, $matchedClassroom)->pluck('id')
+                    );
+                }
+
+                $kelasLiveIds = Siswa::forLembaga($lembaga->kode)
+                    ->masihTerdaftar()
+                    ->get(['id', 'kelas'])
+                    ->filter(fn (Siswa $s) => PlottingKelasController::isSameClass($s->kelas, $siswaKelasFilter))
+                    ->pluck('id');
+
+                $matchedIds = $matchedIds->merge($kelasLiveIds)->unique()->values()->all();
+
+                $sq->whereIn('id', !empty($matchedIds) ? $matchedIds : [0]);
             }
             if ($siswaSearch !== '') {
                 $sq->where(function ($q) use ($siswaSearch) {
                     $q->where('nama_lengkap', 'like', "%{$siswaSearch}%")
+                      ->orWhere('nis', 'like', "%{$siswaSearch}%")
                       ->orWhereHas('pendaftaran', function ($p) use ($siswaSearch) {
                           $p->where('nisn', 'like', "%{$siswaSearch}%")
-                            ->orWhere('no_induk', 'like', "%{$siswaSearch}%");
+                            ->orWhere('no_induk', 'like', "%{$siswaSearch}%")
+                            ->orWhere('nis', 'like', "%{$siswaSearch}%");
                       });
                 });
             }

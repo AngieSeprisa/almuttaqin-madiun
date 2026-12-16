@@ -1325,4 +1325,37 @@ class EraporPhase1Test extends TestCase
         $this->assertSame($pbBaru->id, (int) $nilai2->pembelajaran_id);
         $this->assertSame(85, $nilai2->nilai_akhir);
     }
+
+    public function test_tab_pelengkap_siswa_filter_kelas_mendukung_format_setara_dan_snapshot_rombel(): void
+    {
+        $siswaFormatLain = Siswa::create([
+            'nama_lengkap'  => 'Siswa Format Kelas 7A',
+            'jenjang'       => 'SMP',
+            'kelas'         => 'Kelas 7A',
+            'jenis_kelamin' => 'Laki-laki',
+            'status'        => 'aktif',
+        ]);
+
+        $siswaKelasLain = Siswa::create([
+            'nama_lengkap'  => 'Siswa Kelas 7B Lain',
+            'jenjang'       => 'SMP',
+            'kelas'         => '7B',
+            'jenis_kelamin' => 'Perempuan',
+            'status'        => 'aktif',
+        ]);
+
+        // Filter dengan "7A" harus tetap menemukan siswa dengan kelas "VII A" (siswa1) maupun "Kelas 7A"
+        $resp = $this->actingAs($this->adminSmp)
+            ->withSession(['active_lembaga' => 'smp'])
+            ->get(route('erapor.referensi.index', [
+                'tab'         => 'siswa',
+                'lembaga_id'  => $this->smp->id,
+                'kelas_siswa' => '7A',
+            ]));
+
+        $resp->assertStatus(200);
+        $resp->assertSee($this->siswa1->nama_lengkap);
+        $resp->assertSee($siswaFormatLain->nama_lengkap);
+        $resp->assertDontSee($siswaKelasLain->nama_lengkap);
+    }
 }
