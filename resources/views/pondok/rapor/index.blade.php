@@ -158,48 +158,70 @@
             </div>
         @endif
 
-        <div class="pr-card">
+        <div class="pr-card pr-card-visible">
             <div class="pr-filter-bar">
-                <form method="GET" action="{{ route('pondok.rapor.index') }}" class="pr-filter-form">
-                    <select name="periode_id" class="pr-input pr-input-auto" onchange="this.form.submit()">
-                        @foreach($periodes as $p)
-                            <option value="{{ $p->id }}" {{ (int) $periode->id === (int) $p->id ? 'selected' : '' }}>
-                                {{ $p->label }} {{ $p->is_active ? '(Aktif)' : '' }}
-                            </option>
-                        @endforeach
-                    </select>
+                <form method="GET" action="{{ route('pondok.rapor.index') }}" class="pr-filter-grid">
+                    <div class="pr-filter-col">
+                        <label class="pr-filter-label">Periode</label>
+                        <select name="periode_id" class="pr-input" onchange="this.form.submit()">
+                            @foreach($periodes as $p)
+                                <option value="{{ $p->id }}" {{ (int) $periode->id === (int) $p->id ? 'selected' : '' }}>
+                                    {{ $p->label }} {{ $p->is_active ? '(Aktif)' : '' }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                    <select name="kelas_pengajian_id" class="pr-input pr-input-auto" onchange="this.form.submit()">
-                        <option value="">Semua Kelas Pengajian</option>
-                        @foreach($kelasList as $kls)
-                            <option value="{{ $kls->id }}" {{ (int) $filterKelasId === (int) $kls->id ? 'selected' : '' }}>
-                                {{ $kls->nama_kelas }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <div class="pr-filter-col">
+                        <label class="pr-filter-label">Kelas Pengajian</label>
+                        <select name="kelas_pengajian_id" class="pr-input" onchange="this.form.submit()">
+                            <option value="">Semua Kelas Pengajian</option>
+                            @foreach($kelasList as $kls)
+                                <option value="{{ $kls->id }}" {{ (int) $filterKelasId === (int) $kls->id ? 'selected' : '' }}>
+                                    {{ $kls->nama_kelas }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                    <select name="kamar" class="pr-input pr-input-auto" onchange="this.form.submit()">
-                        <option value="">{{ $isAdmin ? 'Semua Kamar' : 'Semua Kamar Binaan Saya' }}</option>
-                        @foreach($allowedKamars as $km)
-                            <option value="{{ $km->nama_kamar }}" {{ $filterKamar === $km->nama_kamar ? 'selected' : '' }}>
-                                {{ $km->display_name }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <div class="pr-filter-col">
+                        <label class="pr-filter-label">Kamar Asrama</label>
+                        <select name="kamar" class="pr-input" onchange="this.form.submit()">
+                            <option value="">{{ $isAdmin ? 'Semua Kamar' : 'Semua Kamar Binaan Saya' }}</option>
+                            @foreach($allowedKamars as $km)
+                                <option value="{{ $km->nama_kamar }}" {{ $filterKamar === $km->nama_kamar ? 'selected' : '' }}>
+                                    {{ $km->display_name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                    <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama santri / NIS..." class="pr-input pr-input-search">
-                    <button type="submit" class="btn btn-primary btn-sm">Cari</button>
+                    <div class="pr-filter-col">
+                        <label class="pr-filter-label">Cari Santri / NIS</label>
+                        <div class="pr-search-row">
+                            <input type="text" name="search" value="{{ $search }}" placeholder="Nama santri atau NIS..." class="pr-input">
+                            <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">Cari</button>
+                        </div>
+                    </div>
                 </form>
 
-                @if($rows->isNotEmpty())
-                    <a href="{{ route('pondok.rapor.cetak-massal', array_filter([
-                        'periode_id' => $periode->id,
-                        'kelas_pengajian_id' => $filterKelasId,
-                        'kamar' => $filterKamar ?: null,
-                    ])) }}" target="_blank" class="btn btn-success btn-sm">
-                        Cetak Massal ({{ $rows->count() }} Santri)
-                    </a>
-                @endif
+                <div class="pr-toolbar-meta">
+                    <div class="pr-toolbar-count">
+                        Menampilkan <strong>{{ $rows->count() }}</strong> santri
+                        @if($filterKelasId || $filterKamar !== '' || $search !== '')
+                            &bull; <a href="{{ route('pondok.rapor.index', ['periode_id' => $periode->id]) }}" style="color:#2563eb; font-weight:700; text-decoration:none;">Reset Filter</a>
+                        @endif
+                    </div>
+                    @if($rows->isNotEmpty())
+                        <a href="{{ route('pondok.rapor.cetak-massal', array_filter([
+                            'periode_id' => $periode->id,
+                            'kelas_pengajian_id' => $filterKelasId,
+                            'kamar' => $filterKamar ?: null,
+                        ])) }}" target="_blank" class="btn btn-success btn-sm" style="white-space:nowrap;">
+                            Cetak Massal ({{ $rows->count() }} Santri)
+                        </a>
+                    @endif
+                </div>
             </div>
 
             <div class="pr-table-wrap">
@@ -211,7 +233,7 @@
                             <th>Kamar &amp; Pamong</th>
                             <th style="text-align:center;">Tgl Masuk Kelas</th>
                             <th style="text-align:center;">Status Rapor</th>
-                            <th style="width:175px; text-align:center;">Aksi</th>
+                            <th style="width:195px; text-align:center;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -250,15 +272,17 @@
                                     @endif
                                 </td>
                                 <td style="text-align:center;">
-                                    <div style="display:inline-flex; gap:6px;">
+                                    <div style="display:inline-flex; gap:6px; align-items:center; flex-wrap:nowrap;">
                                         <button type="button"
                                                 class="btn btn-primary btn-sm"
+                                                style="white-space:nowrap;"
                                                 onclick="openRaporModal({{ $sw->id }})">
                                             Input Rapor
                                         </button>
                                         <a href="{{ route('pondok.rapor.cetak', ['siswa' => $sw->id, 'periode_id' => $periode->id]) }}"
                                            target="_blank"
-                                           class="btn btn-secondary btn-sm">
+                                           class="btn btn-secondary btn-sm"
+                                           style="white-space:nowrap;">
                                             Cetak
                                         </a>
                                     </div>
@@ -417,15 +441,26 @@
     .pr-alert-warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 14px 16px; border-radius: 12px; font-size: 13.5px; margin-bottom: 14px; line-height: 1.5; }
     .pr-alert-info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 12px 16px; border-radius: 12px; font-size: 13px; margin-bottom: 14px; }
     .pr-card { background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(15,23,42,0.04); }
+    .pr-card-visible { overflow: visible; }
     .pr-card-head { padding: 14px 18px; border-bottom: 1px solid var(--border-light); }
     .pr-card-head h3 { margin: 0; font-size: 15px; font-weight: 800; }
     .pr-card-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
-    .pr-filter-bar { padding: 14px 18px; border-bottom: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .pr-filter-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; flex: 1; }
+    .pr-filter-bar { padding: 16px 18px 14px; border-bottom: 1px solid var(--border-light); display: flex; flex-direction: column; gap: 12px; }
+    .pr-filter-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(230px, 1.25fr); gap: 12px; align-items: end; }
+    .pr-filter-col { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .pr-filter-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 0; }
+    .pr-search-row { display: flex; gap: 6px; align-items: stretch; }
+    .pr-search-row .pr-input { flex: 1; min-width: 0; }
+    .pr-toolbar-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 10px; border-top: 1px dashed var(--border-light); }
+    .pr-toolbar-count { font-size: 12.5px; color: var(--text-secondary); }
     .pr-input { width: 100%; padding: 8px 11px; border: 1px solid var(--border-light); border-radius: 9px; font-size: 14px; background: var(--bg-surface); color: var(--text-primary); }
-    .pr-input-auto { width: auto; min-width: 155px; }
-    .pr-input-search { width: 200px; }
-    .pr-table-wrap { overflow-x: auto; }
+    .pr-table-wrap { overflow-x: auto; border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
+    @media (max-width: 1100px) {
+        .pr-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+        .pr-filter-grid { grid-template-columns: 1fr; }
+    }
     .pr-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
     .pr-table thead th { background: #102a56; color: #fff; padding: 11px 14px; text-align: left; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
     .pr-table tbody td { padding: 11px 14px; border-bottom: 1px solid var(--border-subtle, #eef2f7); vertical-align: middle; }
