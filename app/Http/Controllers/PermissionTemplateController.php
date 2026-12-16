@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Lembaga;
 use App\Models\PermissionTemplate;
+use App\Support\PondokLokasi;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -44,11 +45,12 @@ class PermissionTemplateController extends Controller
         $validated = $this->validateTemplate($request);
 
         $template = PermissionTemplate::create([
-            'nama'         => $validated['nama'],
-            'default_role' => $validated['default_role'] ?? null,
-            'lembaga_ids'  => $this->normalizeLembagaIds($validated['lembagas'] ?? []),
-            'permissions'  => $this->normalizePermissions($request->input('permissions', [])),
-            'created_by'   => auth()->id(),
+            'nama'          => $validated['nama'],
+            'default_role'  => $validated['default_role'] ?? null,
+            'lembaga_ids'   => $this->normalizeLembagaIds($validated['lembagas'] ?? []),
+            'lokasi_pondok' => PondokLokasi::normalize($validated['lokasi_pondok'] ?? null, false),
+            'permissions'   => $this->normalizePermissions($request->input('permissions', [])),
+            'created_by'    => auth()->id(),
         ]);
 
         return redirect()->route('template-akses.index')
@@ -70,10 +72,11 @@ class PermissionTemplateController extends Controller
         $validated = $this->validateTemplate($request, $templateAkses->id);
 
         $templateAkses->update([
-            'nama'         => $validated['nama'],
-            'default_role' => $validated['default_role'] ?? null,
-            'lembaga_ids'  => $this->normalizeLembagaIds($validated['lembagas'] ?? []),
-            'permissions'  => $this->normalizePermissions($request->input('permissions', [])),
+            'nama'          => $validated['nama'],
+            'default_role'  => $validated['default_role'] ?? null,
+            'lembaga_ids'   => $this->normalizeLembagaIds($validated['lembagas'] ?? []),
+            'lokasi_pondok' => PondokLokasi::normalize($validated['lokasi_pondok'] ?? null, false),
+            'permissions'   => $this->normalizePermissions($request->input('permissions', [])),
         ]);
 
         return redirect()->route('template-akses.index')
@@ -98,10 +101,11 @@ class PermissionTemplateController extends Controller
                 'max:120',
                 Rule::unique('permission_templates', 'nama')->ignore($ignoreId),
             ],
-            'default_role' => 'nullable|in:yayasan,admin_lembaga,guru',
-            'lembagas'     => 'nullable|array',
-            'lembagas.*'   => 'integer|exists:lembagas,id',
-            'permissions'  => 'nullable|array',
+            'default_role'  => 'nullable|in:yayasan,admin_lembaga,guru',
+            'lembagas'      => 'nullable|array',
+            'lembagas.*'    => 'integer|exists:lembagas,id',
+            'lokasi_pondok' => 'nullable|in:pondok,rusun,semua',
+            'permissions'   => 'nullable|array',
         ], [
             'nama.required' => 'Nama template wajib diisi.',
             'nama.unique'   => 'Nama template sudah digunakan.',

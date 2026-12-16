@@ -135,6 +135,26 @@ class Pendaftaran extends Model
     ];
 
     /**
+     * Scope filter pendaftaran berdasarkan lokasi pondok ('pondok', 'rusun', atau 'semua' boarding).
+     */
+    public function scopeForLokasiPondok($query, ?string $lokasi)
+    {
+        if ($lokasi === null || trim($lokasi) === '') {
+            return $query;
+        }
+
+        return \App\Support\PondokLokasi::applyPendaftaranLokasiFilter($query, $lokasi);
+    }
+
+    /**
+     * Scope terpadu pendaftaran mengikuti konteks aktif (Sekolah Formal / Lokasi Pondok / Yayasan).
+     */
+    public function scopeForActiveContext($query, ?User $user = null, ?string $roomKode = null)
+    {
+        return \App\Support\PondokLokasi::applyPendaftaranQueryScope($query, $user, $roomKode);
+    }
+
+    /**
      * Scope filter pendaftaran berdasarkan ruang kerja/lembaga aktif.
      */
     public function scopeForLembaga($query, ?string $kodeLembaga)

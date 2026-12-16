@@ -6,26 +6,27 @@ use App\Models\Lembaga;
 use App\Models\PerizinanSakit;
 use App\Models\PerizinanSambang;
 use App\Models\Siswa;
+use App\Support\PondokLokasi;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class PerizinanController extends Controller
 {
-    protected function scopedFormal(): ?Lembaga
+    protected function shouldScopeSiswa(): bool
     {
-        return Lembaga::activeScopedFormal(auth()->user());
+        $ctx = PondokLokasi::resolveContext(auth()->user());
+
+        return $ctx['room_type'] !== 'yayasan' || $ctx['lokasi_pondok'] !== null;
     }
 
     protected function ensureSiswaInRoom(?int $siswaId): void
     {
-        $scoped = $this->scopedFormal();
-        if (!$scoped) {
+        if (!$this->shouldScopeSiswa()) {
             return;
         }
 
-        if (!$siswaId || !Siswa::forLembaga($scoped->kode)->whereKey($siswaId)->exists()) {
-            abort(403, 'Anda tidak memiliki akses ke data perizinan siswa lembaga lain.');
-        }
+        $siswa = $siswaId ? Siswa::find($siswaId) : null;
+        PondokLokasi::ensureSiswaAllowed($siswa, auth()->user(), 'Anda tidak memiliki akses ke data perizinan siswa lembaga/lokasi lain.');
     }
 
     /**
@@ -33,10 +34,10 @@ class PerizinanController extends Controller
      */
     public function sambang(Request $request)
     {
-        $scoped = $this->scopedFormal();
+        $needsScope = $this->shouldScopeSiswa();
         $query = PerizinanSambang::query()->with('siswa');
-        if ($scoped) {
-            $query->whereHas('siswa', fn ($s) => $s->forLembaga($scoped->kode));
+        if ($needsScope) {
+            $query->whereHas('siswa', fn ($s) => $s->forActiveContext(auth()->user()));
         }
         $today = Carbon::today()->toDateString();
 
@@ -68,19 +69,17 @@ class PerizinanController extends Controller
 
         $perizinan = $query->latest('id')->get();
 
-        // Ambil daftar kamar unik (discope ke room aktif)
+        // Ambil daftar kamar unik (discope ke room & lokasi aktif)
         $kamarsQuery = PerizinanSambang::whereNotNull('kamar')->where('kamar', '!=', '');
-        if ($scoped) {
-            $kamarsQuery->whereHas('siswa', fn ($s) => $s->forLembaga($scoped->kode));
+        if ($needsScope) {
+            $kamarsQuery->whereHas('siswa', fn ($s) => $s->forActiveContext(auth()->user()));
         }
         $kamars = $kamarsQuery->distinct()->orderBy('kamar')->pluck('kamar');
 
-        // Ambil daftar siswa sesuai room aktif
-        $daftarSiswaQuery = Siswa::orderBy('nama_lengkap', 'asc');
-        if ($scoped) {
-            $daftarSiswaQuery->forLembaga($scoped->kode);
-        }
-        $daftarSiswa = $daftarSiswaQuery->get(['id', 'nama_lengkap', 'kamar', 'status']);
+        // Ambil daftar siswa sesuai room & lokasi aktif
+        $daftarSiswa = Siswa::orderBy('nama_lengkap', 'asc')
+            ->forActiveContext(auth()->user())
+            ->get(['id', 'nama_lengkap', 'kamar', 'status']);
 
         return view('perizinan.sambang', compact('perizinan', 'daftarSiswa', 'today', 'kamars'));
     }
@@ -90,12 +89,9 @@ class PerizinanController extends Controller
      */
     public function createSambang()
     {
-        $scoped = $this->scopedFormal();
-        $daftarSiswaQuery = Siswa::orderBy('nama_lengkap', 'asc');
-        if ($scoped) {
-            $daftarSiswaQuery->forLembaga($scoped->kode);
-        }
-        $daftarSiswa = $daftarSiswaQuery->get(['id', 'nama_lengkap', 'kamar', 'status']);
+        $daftarSiswa = Siswa::orderBy('nama_lengkap', 'asc')
+            ->forActiveContext(auth()->user())
+            ->get(['id', 'nama_lengkap', 'kamar', 'status']);
         $today = Carbon::today()->toDateString();
 
         return view('perizinan.sambang_create', compact('daftarSiswa', 'today'));
@@ -212,10 +208,10 @@ class PerizinanController extends Controller
      */
     public function sakit(Request $request)
     {
-        $scoped = $this->scopedFormal();
+        $needsScope = $this->shouldScopeSiswa();
         $query = PerizinanSakit::query()->with('siswa');
-        if ($scoped) {
-            $query->whereHas('siswa', fn ($s) => $s->forLembaga($scoped->kode));
+        if ($needsScope) {
+            $query->whereHas('siswa', fn ($s) => $s->forActiveContext(auth()->user()));
         }
 
         if ($request->filled('search')) {
@@ -238,19 +234,17 @@ class PerizinanController extends Controller
 
         $perizinan = $query->latest('id')->get();
 
-        // Ambil daftar kamar unik (discope ke room aktif)
+        // Ambil daftar kamar unik (discope ke room & lokasi aktif)
         $kamarsQuery = PerizinanSakit::whereNotNull('kamar')->where('kamar', '!=', '');
-        if ($scoped) {
-            $kamarsQuery->whereHas('siswa', fn ($s) => $s->forLembaga($scoped->kode));
+        if ($needsScope) {
+            $kamarsQuery->whereHas('siswa', fn ($s) => $s->forActiveContext(auth()->user()));
         }
         $kamars = $kamarsQuery->distinct()->orderBy('kamar')->pluck('kamar');
 
-        // Ambil daftar siswa sesuai room aktif
-        $daftarSiswaQuery = Siswa::orderBy('nama_lengkap', 'asc');
-        if ($scoped) {
-            $daftarSiswaQuery->forLembaga($scoped->kode);
-        }
-        $daftarSiswa = $daftarSiswaQuery->get(['id', 'nama_lengkap', 'kamar', 'status']);
+        // Ambil daftar siswa sesuai room & lokasi aktif
+        $daftarSiswa = Siswa::orderBy('nama_lengkap', 'asc')
+            ->forActiveContext(auth()->user())
+            ->get(['id', 'nama_lengkap', 'kamar', 'status']);
         $today = Carbon::today()->toDateString();
 
         return view('perizinan.sakit', compact('perizinan', 'daftarSiswa', 'today', 'kamars'));
@@ -261,12 +255,9 @@ class PerizinanController extends Controller
      */
     public function createSakit()
     {
-        $scoped = $this->scopedFormal();
-        $daftarSiswaQuery = Siswa::orderBy('nama_lengkap', 'asc');
-        if ($scoped) {
-            $daftarSiswaQuery->forLembaga($scoped->kode);
-        }
-        $daftarSiswa = $daftarSiswaQuery->get(['id', 'nama_lengkap', 'kamar', 'status']);
+        $daftarSiswa = Siswa::orderBy('nama_lengkap', 'asc')
+            ->forActiveContext(auth()->user())
+            ->get(['id', 'nama_lengkap', 'kamar', 'status']);
         $today = Carbon::today()->toDateString();
 
         return view('perizinan.sakit_create', compact('daftarSiswa', 'today'));

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Lembaga;
 use App\Models\Siswa;
 use App\Services\AnalisisKetertibanService;
+use App\Support\PondokLokasi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -41,16 +42,17 @@ class AnalisisKetertibanController extends Controller
     public function detail(Request $request, Siswa $siswa): JsonResponse
     {
         $authUser = $request->user();
-        $scopedFormal = Lembaga::activeScopedFormal($authUser, session('active_lembaga'));
+        $ctx = PondokLokasi::resolveContext($authUser, session('active_lembaga'));
+        $scopedFormal = $ctx['formal_lembaga'];
+
+        if ($scopedFormal || $ctx['lokasi_pondok'] !== null) {
+            PondokLokasi::ensureSiswaAllowed($siswa, $authUser, 'Anda tidak memiliki akses melihat detail siswa lembaga/lokasi lain.');
+        }
 
         if ($scopedFormal) {
-            $inRoom = Siswa::where('id', $siswa->id)
-                ->forLembaga($scopedFormal->kode)
-                ->exists();
-            if (!$inRoom) {
-                abort(403, 'Anda tidak memiliki akses melihat detail siswa lembaga lain.');
-            }
             $jenjangKey = $scopedFormal->jenjang_key;
+        } elseif ($ctx['single_lokasi'] === PondokLokasi::RUSUN) {
+            $jenjangKey = 'SMA';
         } else {
             $requestedJenjang = trim((string) $request->query('jenjang', ''));
             $jenjangKey = $requestedJenjang !== ''

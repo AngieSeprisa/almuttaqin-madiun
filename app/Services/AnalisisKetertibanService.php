@@ -15,6 +15,7 @@ use App\Models\PondokJurnalAbsensi;
 use App\Models\Presensi;
 use App\Models\Siswa;
 use App\Models\User;
+use App\Support\PondokLokasi;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -128,7 +129,8 @@ class AnalisisKetertibanService
      */
     public function availableJenjangTabs(?User $user = null, ?string $activeRoom = null): array
     {
-        $scopedFormal = Lembaga::activeScopedFormal($user, $activeRoom);
+        $ctx = PondokLokasi::resolveContext($user, $activeRoom);
+        $scopedFormal = $ctx['formal_lembaga'];
 
         if ($scopedFormal) {
             $jKey = $scopedFormal->jenjang_key;
@@ -145,29 +147,46 @@ class AnalisisKetertibanService
             ]];
         }
 
+        $lokasiPondok = $ctx['lokasi_pondok']; // 'pondok', 'rusun', 'semua' (room pondok), atau null (room yayasan penuh)
         $tabs = [];
         $seen = [];
 
-        // 1. Tab Reguler (Pondok)
-        $pondokLembaga = Lembaga::where('kode', 'pondok')->first();
-        $tabs[] = [
-            'key'          => 'reguler',
-            'label'        => 'Reguler',
-            'jenjang_key'  => 'Reguler',
-            'lembaga_kode' => 'pondok',
-            'lembaga_nama' => $pondokLembaga?->nama ?: 'Pondok Pesantren Al Muttaqin (Reguler)',
-            'components'   => self::componentsForJenjang('Reguler'),
-            'locked'       => false,
-        ];
-        $seen['reguler'] = true;
+        // 1. Tab Reguler (Pondok) — tampil di Pondok, Semua Boarding, dan Yayasan (TIDAK tampil di Rusun Santri)
+        if ($lokasiPondok !== PondokLokasi::RUSUN) {
+            $pondokLembaga = Lembaga::where('kode', 'pondok')->first();
+            $tabs[] = [
+                'key'          => 'reguler',
+                'label'        => 'Reguler',
+                'jenjang_key'  => 'Reguler',
+                'lembaga_kode' => 'pondok',
+                'lembaga_nama' => $pondokLembaga?->nama ?: 'Pondok Pesantren Al Muttaqin (Reguler)',
+                'components'   => self::componentsForJenjang('Reguler'),
+                'locked'       => false,
+            ];
+            $seen['reguler'] = true;
+        }
 
-        // 2. Seluruh lembaga formal aktif dari tabel lembagas
+        // 2. Lembaga formal aktif sesuai konteks lokasi
         foreach (Lembaga::formalOptions() as $lemb) {
             $jKey = $lemb->jenjang_key;
             $tabKey = self::normalizeKey($lemb->kode ?: $jKey);
             if ($tabKey === '' || isset($seen[$tabKey])) {
                 continue;
             }
+
+            if ($lokasiPondok !== null) {
+                $lembLokasi = PondokLokasi::lokasiForJenjang($jKey);
+                if ($lokasiPondok === PondokLokasi::PONDOK && $lembLokasi !== PondokLokasi::PONDOK) {
+                    continue;
+                }
+                if ($lokasiPondok === PondokLokasi::RUSUN && $lembLokasi !== PondokLokasi::RUSUN) {
+                    continue;
+                }
+                if ($lokasiPondok === PondokLokasi::SEMUA && $lembLokasi === null) {
+                    continue;
+                }
+            }
+
             $seen[$tabKey] = true;
 
             $tabs[] = [
@@ -177,12 +196,32 @@ class AnalisisKetertibanService
                 'lembaga_kode' => strtolower((string) $lemb->kode),
                 'lembaga_nama' => $lemb->nama ?: $jKey,
                 'components'   => self::componentsForJenjang($jKey),
-                'locked'       => false,
+                'locked'       => $lokasiPondok === PondokLokasi::RUSUN,
             ];
         }
 
-        // Fallback minimal SMP & SMA jika tabel lembagas belum berisi lembaga formal
-        if (count($tabs) === 1) {
+        // Fallback minimal jika tabel lembagas belum berisi lembaga formal
+        if ($lokasiPondok === PondokLokasi::RUSUN && empty($tabs)) {
+            $tabs[] = [
+                'key'          => 'sma',
+                'label'        => 'SMA',
+                'jenjang_key'  => 'SMA',
+                'lembaga_kode' => 'sma',
+                'lembaga_nama' => 'SMA Al Muttaqin (Rusun Santri)',
+                'components'   => self::componentsForJenjang('SMA'),
+                'locked'       => true,
+            ];
+        } elseif ($lokasiPondok === PondokLokasi::PONDOK && count($tabs) <= 1 && !isset($seen['smp'])) {
+            $tabs[] = [
+                'key'          => 'smp',
+                'label'        => 'SMP',
+                'jenjang_key'  => 'SMP',
+                'lembaga_kode' => 'smp',
+                'lembaga_nama' => 'SMP Al Muttaqin',
+                'components'   => self::componentsForJenjang('SMP'),
+                'locked'       => false,
+            ];
+        } elseif ($lokasiPondok === null && count($tabs) === 1) {
             foreach (['SMP', 'SMA'] as $fallbackKey) {
                 $slug = strtolower($fallbackKey);
                 $tabs[] = [
@@ -1472,7 +1511,7 @@ class AnalisisKetertibanService
         if (!empty($components['sholat'])) {
             try {
                 if (class_exists(Kamar::class) && method_exists(Kamar::class, 'daftarNamaKamarAktif')) {
-                    return Kamar::daftarNamaKamarAktif()->all();
+                    return Kamar::daftarNamaKamarAktif(PondokLokasi::activePondokScopeLokasi(auth()->user()))->all();
                 }
             } catch (\Throwable $e) {
             }

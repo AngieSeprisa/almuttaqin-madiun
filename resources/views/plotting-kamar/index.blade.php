@@ -844,6 +844,16 @@
                         <span class="pk-form-hint">Nama kamar otomatis terhubung ke Data Santri dan Filter Sesi Presensi NFC/RFID.</span>
                     </div>
 
+                    @if(empty($activeLokasi))
+                    <div class="pk-form-group">
+                        <label for="selectLokasiKamar" class="pk-form-label">Lokasi Asrama <span style="color:#EF4444;">*</span></label>
+                        <select name="lokasi_pondok" id="selectLokasiKamar" class="pk-form-select" required>
+                            <option value="pondok">Pondok (SMP &amp; Reguler)</option>
+                            <option value="rusun">Rusun Santri (SMA)</option>
+                        </select>
+                    </div>
+                    @endif
+
                     <div class="pk-form-row-2">
                         <div class="pk-form-group">
                             <label for="selectKategoriAsrama" class="pk-form-label">Kategori Asrama <span style="color:#EF4444;">*</span></label>
@@ -924,6 +934,16 @@
                                required
                                autocomplete="off">
                     </div>
+
+                    @if(empty($activeLokasi))
+                    <div class="pk-form-group">
+                        <label for="editLokasiKamar" class="pk-form-label">Lokasi Asrama <span style="color:#EF4444;">*</span></label>
+                        <select name="lokasi_pondok" id="editLokasiKamar" class="pk-form-select" required>
+                            <option value="pondok">Pondok (SMP &amp; Reguler)</option>
+                            <option value="rusun">Rusun Santri (SMA)</option>
+                        </select>
+                    </div>
+                    @endif
 
                     <div class="pk-form-row-2">
                         <div class="pk-form-group">

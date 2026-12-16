@@ -104,6 +104,16 @@
                 </label>
                 @endforeach
             </div>
+
+            <div class="login-field" style="margin-top:16px; max-width:360px;">
+                <label for="lokasi_pondok" class="login-label">Lokasi Pondok Default (Opsional)</label>
+                <select name="lokasi_pondok" id="lokasi_pondok" class="wizard-select">
+                    <option value="semua" {{ old('lokasi_pondok', $template->lokasi_pondok ?: 'semua') === 'semua' ? 'selected' : '' }}>Semua Lokasi (Pondok &amp; Rusun)</option>
+                    <option value="pondok" {{ old('lokasi_pondok', $template->lokasi_pondok) === 'pondok' ? 'selected' : '' }}>Pondok (SMP &amp; Reguler)</option>
+                    <option value="rusun" {{ old('lokasi_pondok', $template->lokasi_pondok) === 'rusun' ? 'selected' : '' }}>Rusun Santri (SMA)</option>
+                </select>
+                <small style="display:block; margin-top:4px; font-size:11.5px; color:var(--text-muted);">Berlaku jika lembaga Pondok dicentang.</small>
+            </div>
         </div>
 
         {{-- Matriks Hak Akses Menu --}}

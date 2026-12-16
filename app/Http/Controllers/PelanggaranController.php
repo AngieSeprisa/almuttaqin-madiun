@@ -5,27 +5,28 @@ namespace App\Http\Controllers;
 use App\Models\Lembaga;
 use App\Models\Pelanggaran;
 use App\Models\Siswa;
+use App\Support\PondokLokasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class PelanggaranController extends Controller
 {
-    protected function scopedFormal(): ?Lembaga
+    protected function shouldScopeSiswa(): bool
     {
-        return Lembaga::activeScopedFormal(auth()->user());
+        $ctx = PondokLokasi::resolveContext(auth()->user());
+
+        return $ctx['room_type'] !== 'yayasan' || $ctx['lokasi_pondok'] !== null;
     }
 
     protected function ensureSiswaInRoom(?int $siswaId): void
     {
-        $scoped = $this->scopedFormal();
-        if (!$scoped) {
+        if (!$this->shouldScopeSiswa()) {
             return;
         }
 
-        if (!$siswaId || !Siswa::forLembaga($scoped->kode)->whereKey($siswaId)->exists()) {
-            abort(403, 'Anda tidak memiliki akses ke data pelanggaran siswa lembaga lain.');
-        }
+        $siswa = $siswaId ? Siswa::find($siswaId) : null;
+        PondokLokasi::ensureSiswaAllowed($siswa, auth()->user(), 'Anda tidak memiliki akses ke data pelanggaran siswa lembaga/lokasi lain.');
     }
 
     /**
@@ -33,20 +34,15 @@ class PelanggaranController extends Controller
      */
     public function input()
     {
-        $scoped = $this->scopedFormal();
-        $query = Siswa::query()
+        $daftarSiswa = Siswa::query()
             ->with('kelasPengajian')
+            ->forActiveContext(auth()->user())
             ->where(function ($q) {
                 $q->whereNull('status')
                   ->orWhereNotIn('status', ['keluar', 'lulus', 'alumni', 'nonaktif', 'ditolak', 'Ditolak', 'Lulus', 'mutasi', 'Mutasi']);
             })
-            ->orderBy('nama_lengkap');
-
-        if ($scoped) {
-            $query->forLembaga($scoped->kode);
-        }
-
-        $daftarSiswa = $query->get(['id', 'nama_lengkap', 'kelas', 'jenjang', 'kelas_pengajian_id']);
+            ->orderBy('nama_lengkap')
+            ->get(['id', 'nama_lengkap', 'kelas', 'jenjang', 'kelas_pengajian_id']);
 
         return view('pelanggaran.input', compact('daftarSiswa'));
     }
@@ -127,19 +123,19 @@ class PelanggaranController extends Controller
      */
     public function rekap(Request $request)
     {
-        $scoped = $this->scopedFormal();
+        $needsScope = $this->shouldScopeSiswa();
         $query = Pelanggaran::query()->with('siswa');
 
-        if ($scoped) {
-            $query->whereHas('siswa', fn ($s) => $s->forLembaga($scoped->kode));
+        if ($needsScope) {
+            $query->whereHas('siswa', fn ($s) => $s->forActiveContext(auth()->user()));
         }
 
         $kelasQuery = Pelanggaran::query()
             ->whereNotNull('kelas')
             ->where('kelas', '!=', '')
             ->where('kelas', '!=', '-');
-        if ($scoped) {
-            $kelasQuery->whereHas('siswa', fn ($s) => $s->forLembaga($scoped->kode));
+        if ($needsScope) {
+            $kelasQuery->whereHas('siswa', fn ($s) => $s->forActiveContext(auth()->user()));
         }
         $kelasList = $kelasQuery->distinct()->orderBy('kelas')->pluck('kelas');
 

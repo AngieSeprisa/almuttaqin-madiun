@@ -5,27 +5,28 @@ namespace App\Http\Controllers;
 use App\Models\Lembaga;
 use App\Models\PerizinanHaid;
 use App\Models\Siswa;
+use App\Support\PondokLokasi;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class PerizinanHaidController extends Controller
 {
-    protected function scopedFormal(): ?Lembaga
+    protected function shouldScopeSiswa(): bool
     {
-        return Lembaga::activeScopedFormal(Auth::user());
+        $ctx = PondokLokasi::resolveContext(Auth::user());
+
+        return $ctx['room_type'] !== 'yayasan' || $ctx['lokasi_pondok'] !== null;
     }
 
     protected function ensureHaidInRoom(PerizinanHaid $haid): void
     {
-        $scoped = $this->scopedFormal();
-        if (!$scoped) {
+        if (!$this->shouldScopeSiswa()) {
             return;
         }
 
-        if (!$haid->siswa_id || !Siswa::forLembaga($scoped->kode)->whereKey($haid->siswa_id)->exists()) {
-            abort(403, 'Anda tidak memiliki akses ke data perizinan haid santri lembaga lain.');
-        }
+        $siswa = $haid->siswa_id ? Siswa::find($haid->siswa_id) : null;
+        PondokLokasi::ensureSiswaAllowed($siswa, Auth::user(), 'Anda tidak memiliki akses ke data perizinan haid santri lembaga/lokasi lain.');
     }
 
     /**
@@ -33,10 +34,9 @@ class PerizinanHaidController extends Controller
      */
     public function index(Request $request)
     {
-        $scoped = $this->scopedFormal();
         $baseQuery = PerizinanHaid::query();
-        if ($scoped) {
-            $baseQuery->whereHas('siswa', fn ($s) => $s->forLembaga($scoped->kode));
+        if ($this->shouldScopeSiswa()) {
+            $baseQuery->whereHas('siswa', fn ($s) => $s->forActiveContext(Auth::user()));
         }
 
         $query = (clone $baseQuery)->with(['siswa', 'creator']);
@@ -88,29 +88,22 @@ class PerizinanHaidController extends Controller
      */
     public function create()
     {
-        $scoped = $this->scopedFormal();
-
-        // Utamakan santriwati (Perempuan / Kamar Putri) sesuai room aktif
-        $daftarQuery = Siswa::where(function ($q) {
+        // Utamakan santriwati (Perempuan / Kamar Putri) sesuai room & lokasi aktif
+        $daftarSiswa = Siswa::where(function ($q) {
             $q->where('jenis_kelamin', 'Perempuan')
               ->orWhere('jenis_kelamin', 'P')
               ->orWhere('kamar', 'like', '%putri%')
               ->orWhere('kamar', 'like', '%banat%');
-        });
-        if ($scoped) {
-            $daftarQuery->forLembaga($scoped->kode);
-        }
-        $daftarSiswa = $daftarQuery
+        })
+            ->forActiveContext(Auth::user())
             ->orderBy('nama_lengkap', 'asc')
             ->get(['id', 'nama_lengkap', 'kamar', 'status', 'jenis_kelamin']);
 
-        // Jika data siswa putri kosong (misal belum terisi gender), tampilkan semua santri di room ini
+        // Jika data siswa putri kosong (misal belum terisi gender), tampilkan semua santri di room/lokasi ini
         if ($daftarSiswa->isEmpty()) {
-            $fallback = Siswa::orderBy('nama_lengkap', 'asc');
-            if ($scoped) {
-                $fallback->forLembaga($scoped->kode);
-            }
-            $daftarSiswa = $fallback->get(['id', 'nama_lengkap', 'kamar', 'status', 'jenis_kelamin']);
+            $daftarSiswa = Siswa::orderBy('nama_lengkap', 'asc')
+                ->forActiveContext(Auth::user())
+                ->get(['id', 'nama_lengkap', 'kamar', 'status', 'jenis_kelamin']);
         }
 
         $today = Carbon::today()->toDateString();
@@ -135,13 +128,12 @@ class PerizinanHaidController extends Controller
             'keterangan'      => 'nullable|string|max:500',
         ]);
 
-        $scoped = $this->scopedFormal();
         $siswa = null;
         if ($request->filled('siswa_id')) {
-            if ($scoped && !Siswa::forLembaga($scoped->kode)->whereKey((int) $request->siswa_id)->exists()) {
-                abort(403, 'Santri yang dipilih bukan milik lembaga ruang kerja Anda.');
-            }
             $siswa = Siswa::find($request->siswa_id);
+            if ($this->shouldScopeSiswa()) {
+                PondokLokasi::ensureSiswaAllowed($siswa, Auth::user(), 'Santri yang dipilih bukan milik lembaga/lokasi ruang kerja Anda.');
+            }
         }
 
         $nama = $siswa ? $siswa->nama_lengkap : $request->nama;

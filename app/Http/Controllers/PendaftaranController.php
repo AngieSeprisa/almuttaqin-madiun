@@ -7,6 +7,7 @@ use App\Models\Lembaga;
 use App\Models\Pendaftaran;
 use App\Models\PenerimaanSantri;
 use App\Models\Siswa;
+use App\Support\PondokLokasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use App\Services\ImageCompressor;
@@ -19,10 +20,7 @@ class PendaftaranController extends Controller
      */
     protected function ensurePendaftaranInActiveRoom(Pendaftaran $pendaftaran): void
     {
-        $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
-        if ($scopedFormal && !Pendaftaran::forLembaga($scopedFormal->kode)->whereKey($pendaftaran->id)->exists()) {
-            abort(403, 'Anda tidak memiliki akses ke data pendaftaran lembaga lain.');
-        }
+        PondokLokasi::ensurePendaftaranAllowed($pendaftaran, auth()->user(), 'Anda tidak memiliki akses ke data pendaftaran lembaga/lokasi lain.');
     }
 
     /**
@@ -30,12 +28,13 @@ class PendaftaranController extends Controller
      */
     public function index(Request $request)
     {
-        $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
+        $pondokCtx = PondokLokasi::resolveContext(auth()->user());
+        $scopedFormal = $pondokCtx['formal_lembaga'];
         $activeRoom = $scopedFormal ? $scopedFormal->kode : session('active_lembaga');
         $query = Pendaftaran::query()->with(['penerimaan', 'gelombang'])->latest();
 
-        // Scope berdasarkan ruang kerja (dinamis mendukung SMP, SMA, SD IT, RA, dll)
-        $query->forLembaga($activeRoom);
+        // Scope berdasarkan ruang kerja / lokasi pondok aktif
+        $query->forActiveContext(auth()->user());
 
         // Filter Event Penerimaan
         if ($request->filled('penerimaan_id')) {
@@ -75,7 +74,7 @@ class PendaftaranController extends Controller
 
         $pendaftarans = $query->paginate(10)->withQueryString();
 
-        $baseStats = Pendaftaran::query()->forLembaga($activeRoom);
+        $baseStats = Pendaftaran::query()->forActiveContext(auth()->user());
         if ($request->filled('penerimaan_id')) {
             $baseStats->where('penerimaan_santri_id', $request->penerimaan_id);
         }
@@ -89,11 +88,16 @@ class PendaftaranController extends Controller
         ];
 
         $penerimaanQuery = PenerimaanSantri::query()->latest();
+        $scopeAliases = [];
         if ($scopedFormal) {
-            $aliases = array_map('strtolower', Lembaga::jenjangAliasesForRoom($scopedFormal->kode));
-            $penerimaanQuery->where(function ($q) use ($aliases) {
+            $scopeAliases = array_map('strtolower', Lembaga::jenjangAliasesForRoom($scopedFormal->kode));
+        } elseif ($pondokCtx['lokasi_pondok'] !== null) {
+            $scopeAliases = PondokLokasi::jenjangAliasesForLokasi($pondokCtx['lokasi_pondok']);
+        }
+        if (!empty($scopeAliases)) {
+            $penerimaanQuery->where(function ($q) use ($scopeAliases) {
                 $q->whereRaw('LOWER(TRIM(jenjang)) = ?', ['semua']);
-                foreach ($aliases as $alias) {
+                foreach ($scopeAliases as $alias) {
                     $q->orWhereRaw('LOWER(TRIM(jenjang)) = ?', [$alias])
                       ->orWhereRaw('LOWER(jenjang) LIKE ?', [$alias . ',%'])
                       ->orWhereRaw('LOWER(jenjang) LIKE ?', ['%, ' . $alias])
@@ -105,9 +109,7 @@ class PendaftaranController extends Controller
             });
         }
         $penerimaanList = $penerimaanQuery->get(['id', 'judul', 'tahun_ajaran']);
-        $jenjangList = $scopedFormal
-            ? [$scopedFormal->jenjang_key]
-            : Lembaga::allJenjangOptions(true);
+        $jenjangList = PondokLokasi::allowedJenjangOptions(auth()->user());
 
         return view('pendaftaran.index', compact('pendaftarans', 'stats', 'activeRoom', 'penerimaanList', 'jenjangList', 'scopedFormal'));
     }
@@ -119,10 +121,8 @@ class PendaftaranController extends Controller
     {
         $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
         $activeRoom = $scopedFormal ? $scopedFormal->kode : session('active_lembaga');
-        $jenjangList = $scopedFormal
-            ? [$scopedFormal->jenjang_key]
-            : Lembaga::allJenjangOptions(true);
-        $defaultJenjang = Lembaga::defaultJenjangForRoom($activeRoom);
+        $jenjangList = PondokLokasi::allowedJenjangOptions(auth()->user());
+        $defaultJenjang = PondokLokasi::defaultJenjang(auth()->user());
 
         return view('pendaftaran.create', compact('scopedFormal', 'activeRoom', 'jenjangList', 'defaultJenjang'));
     }
@@ -165,11 +165,16 @@ class PendaftaranController extends Controller
         if (empty($data['nama_lengkap'])) {
             $data['nama_lengkap'] = 'Santri Baru';
         }
-        $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
+        $pondokCtx = PondokLokasi::resolveContext(auth()->user());
+        $scopedFormal = $pondokCtx['formal_lembaga'];
         if ($scopedFormal) {
             $data['jenjang'] = $scopedFormal->jenjang_key;
+        } elseif ($pondokCtx['single_lokasi'] === PondokLokasi::RUSUN) {
+            $data['jenjang'] = PondokLokasi::defaultJenjang(auth()->user());
         } elseif (empty($data['jenjang'])) {
-            $data['jenjang'] = Lembaga::defaultJenjangForRoom(session('active_lembaga'));
+            $data['jenjang'] = PondokLokasi::defaultJenjang(auth()->user());
+        } elseif ($pondokCtx['single_lokasi'] !== null && PondokLokasi::lokasiForJenjang($data['jenjang']) !== $pondokCtx['single_lokasi']) {
+            abort(403, 'Jenjang pendaftaran tidak sesuai dengan lokasi ' . PondokLokasi::shortLabel($pondokCtx['single_lokasi']) . '.');
         }
 
         // Generate No. Induk otomatis jika kosong

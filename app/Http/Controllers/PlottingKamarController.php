@@ -6,6 +6,7 @@ use App\Models\Kamar;
 use App\Models\Lembaga;
 use App\Models\Siswa;
 use App\Models\User;
+use App\Support\PondokLokasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -96,21 +97,30 @@ class PlottingKamarController extends Controller
     }
 
     /**
-     * Seed daftar kamar standar pondok (hanya dijalankan saat tombol Muat Standar diklik).
+     * Seed daftar kamar standar pondok atau rusun (hanya dijalankan saat tombol Muat Standar diklik).
      */
-    public static function seedStandar(?Lembaga $pondok = null): int
+    public static function seedStandar(?Lembaga $pondok = null, ?string $lokasi = null): int
     {
-        $standarKamars = [
-            ['nama_kamar' => 'Abu Bakar', 'kategori_asrama' => 'Putra', 'urutan' => 1],
-            ['nama_kamar' => 'Umar',      'kategori_asrama' => 'Putra', 'urutan' => 2],
-            ['nama_kamar' => 'Utsman',    'kategori_asrama' => 'Putra', 'urutan' => 3],
-            ['nama_kamar' => 'Ali',       'kategori_asrama' => 'Putra', 'urutan' => 4],
-            ['nama_kamar' => 'Khadijah',  'kategori_asrama' => 'Putri', 'urutan' => 5],
-            ['nama_kamar' => 'Aisyah',    'kategori_asrama' => 'Putri', 'urutan' => 6],
-            ['nama_kamar' => 'Fathimah',  'kategori_asrama' => 'Putri', 'urutan' => 7],
-        ];
+        $normLokasi = PondokLokasi::normalize($lokasi, false) ?? PondokLokasi::PONDOK;
 
-        $existingKamars = Kamar::all();
+        $standarKamars = $normLokasi === PondokLokasi::RUSUN
+            ? [
+                ['nama_kamar' => 'Rusun Putra 1', 'kategori_asrama' => 'Putra', 'urutan' => 1],
+                ['nama_kamar' => 'Rusun Putra 2', 'kategori_asrama' => 'Putra', 'urutan' => 2],
+                ['nama_kamar' => 'Rusun Putri 1', 'kategori_asrama' => 'Putri', 'urutan' => 3],
+                ['nama_kamar' => 'Rusun Putri 2', 'kategori_asrama' => 'Putri', 'urutan' => 4],
+            ]
+            : [
+                ['nama_kamar' => 'Abu Bakar', 'kategori_asrama' => 'Putra', 'urutan' => 1],
+                ['nama_kamar' => 'Umar',      'kategori_asrama' => 'Putra', 'urutan' => 2],
+                ['nama_kamar' => 'Utsman',    'kategori_asrama' => 'Putra', 'urutan' => 3],
+                ['nama_kamar' => 'Ali',       'kategori_asrama' => 'Putra', 'urutan' => 4],
+                ['nama_kamar' => 'Khadijah',  'kategori_asrama' => 'Putri', 'urutan' => 5],
+                ['nama_kamar' => 'Aisyah',    'kategori_asrama' => 'Putri', 'urutan' => 6],
+                ['nama_kamar' => 'Fathimah',  'kategori_asrama' => 'Putri', 'urutan' => 7],
+            ];
+
+        $existingKamars = Kamar::where('lokasi_pondok', $normLokasi)->get();
         $added = 0;
 
         foreach ($standarKamars as $item) {
@@ -118,6 +128,7 @@ class PlottingKamarController extends Controller
             if (!$exists) {
                 $created = Kamar::create([
                     'lembaga_id'      => $pondok?->id,
+                    'lokasi_pondok'   => $normLokasi,
                     'nama_kamar'      => $item['nama_kamar'],
                     'kategori_asrama' => $item['kategori_asrama'],
                     'urutan'          => $item['urutan'],
@@ -165,26 +176,35 @@ class PlottingKamarController extends Controller
         }
 
         $pondokLembaga = Lembaga::where('kode', 'pondok')->first();
+        $pondokCtx = PondokLokasi::resolveContext($authUser);
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
 
-        // Ambil seluruh santri aktif (mencakup Reguler, SMP, dan SMA karena seluruhnya bermukim di pondok)
+        // Ambil santri aktif sesuai lokasi pondok (Pondok: SMP+Reguler, Rusun: SMA, Semua: seluruh boarding tanpa SD IT/RA)
         $allActiveSiswa = Siswa::where('status', 'aktif')
+            ->forLokasiPondok($activeLokasi ?: PondokLokasi::SEMUA)
             ->with('pendaftaran')
             ->orderBy('nama_lengkap')
             ->get();
 
-        $dbKamars = Kamar::orderBy('urutan')
+        $dbKamars = Kamar::forLokasiPondok($activeLokasi)
+            ->orderBy('urutan')
             ->orderBy('nama_kamar')
             ->get();
 
-        // Auto-sinkronisasi nama kamar yang sudah ada di tabel siswas ke tabel kamars (kecuali placeholder kosong/Reguler polos)
+        // Auto-sinkronisasi nama kamar yang sudah ada di tabel siswas ke tabel kamars sesuai lokasinya
         foreach ($allActiveSiswa as $s) {
             $namaKamarSiswa = trim((string) ($s->kamar ?? ''));
             if (!Kamar::isPlaceholderKamar($namaKamarSiswa)) {
-                $matched = $dbKamars->first(fn ($k) => self::isSameKamar($namaKamarSiswa, $k->nama_kamar));
+                $siswaLokasi = PondokLokasi::lokasiForSiswa($s) ?? ($activeLokasi ?: PondokLokasi::PONDOK);
+                $matched = $dbKamars->first(fn ($k) => ($k->lokasi_pondok ?: PondokLokasi::PONDOK) === $siswaLokasi && self::isSameKamar($namaKamarSiswa, $k->nama_kamar));
                 if (!$matched) {
-                    $penghuniKamarIni = $allActiveSiswa->filter(fn ($item) => self::isSameKamar($item->kamar, $namaKamarSiswa));
+                    $penghuniKamarIni = $allActiveSiswa->filter(
+                        fn ($item) => (PondokLokasi::lokasiForSiswa($item) ?? PondokLokasi::PONDOK) === $siswaLokasi
+                            && self::isSameKamar($item->kamar, $namaKamarSiswa)
+                    );
                     $newKamar = Kamar::create([
                         'lembaga_id'      => $pondokLembaga?->id,
+                        'lokasi_pondok'   => $siswaLokasi,
                         'nama_kamar'      => $namaKamarSiswa,
                         'kategori_asrama' => self::inferKategoriAsrama($namaKamarSiswa, $penghuniKamarIni),
                         'urutan'          => ($dbKamars->max('urutan') ?? 0) + 1,
@@ -195,7 +215,8 @@ class PlottingKamarController extends Controller
             }
         }
 
-        $dbKamars = Kamar::orderBy('urutan')
+        $dbKamars = Kamar::forLokasiPondok($activeLokasi)
+            ->orderBy('urutan')
             ->orderBy('nama_kamar')
             ->get();
 
@@ -207,7 +228,7 @@ class PlottingKamarController extends Controller
                 $nama = mb_strtolower((string) $s->nama_lengkap);
                 $nisn = mb_strtolower((string) ($s->pendaftaran?->nisn ?? ''));
                 $noInduk = mb_strtolower((string) ($s->pendaftaran?->no_induk ?? ''));
-                $kamar = mb_strtolower((string) ($s->kamar ?? ''));
+                $kamar = mb_strtolower((string) $s->kamar ?? '');
 
                 return str_contains($nama, $search)
                     || str_contains($nisn, $search)
@@ -218,11 +239,17 @@ class PlottingKamarController extends Controller
 
         $dataKamar = [];
         foreach ($dbKamars as $k) {
-            $anggota = $filteredSiswa->filter(fn ($s) => self::isSameKamar($s->kamar, $k->nama_kamar))->values();
+            $kLokasi = $k->lokasi_pondok ?: PondokLokasi::PONDOK;
+            $anggota = $filteredSiswa->filter(
+                fn ($s) => (PondokLokasi::lokasiForSiswa($s) ?? PondokLokasi::PONDOK) === $kLokasi
+                    && self::isSameKamar($s->kamar, $k->nama_kamar)
+            )->values();
 
             $dataKamar[] = (object) [
                 'id'                 => $k->id,
                 'kamar'              => $k,
+                'lokasi_pondok'      => $kLokasi,
+                'lokasi_label'       => PondokLokasi::shortLabel($kLokasi),
                 'nama_kamar'         => $k->nama_kamar,
                 'nama_kamar_display' => self::formatDisplayName($k->nama_kamar),
                 'kategori_asrama'    => $k->kategori_asrama ?: 'Putra',
@@ -247,6 +274,8 @@ class PlottingKamarController extends Controller
 
         return view('plotting-kamar.index', compact(
             'pondokLembaga',
+            'pondokCtx',
+            'activeLokasi',
             'dbKamars',
             'dataKamar',
             'belumTerdaftar',
@@ -265,34 +294,39 @@ class PlottingKamarController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk menambah kamar asrama.');
         }
 
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+        $targetLokasi = $activeLokasi ?: (PondokLokasi::normalize($request->input('lokasi_pondok'), false) ?? PondokLokasi::PONDOK);
+
         $validated = $request->validate([
-            'nama_kamar'      => ['required', 'string', 'max:100', Rule::unique('kamars', 'nama_kamar')],
+            'nama_kamar'      => ['required', 'string', 'max:100', Rule::unique('kamars', 'nama_kamar')->where('lokasi_pondok', $targetLokasi)],
+            'lokasi_pondok'   => ['nullable', 'in:pondok,rusun'],
             'kategori_asrama' => ['required', 'in:Putra,Putri,Umum'],
             'kapasitas'       => ['nullable', 'integer', 'min:1', 'max:1000'],
             'wali_kamar'      => ['nullable', 'string', 'max:100'],
             'urutan'          => ['nullable', 'integer', 'min:0'],
         ], [
             'nama_kamar.required' => 'Nama kamar wajib diisi.',
-            'nama_kamar.unique'   => 'Nama kamar tersebut sudah terdaftar.',
+            'nama_kamar.unique'   => 'Nama kamar tersebut sudah terdaftar pada lokasi ini.',
         ]);
 
         $namaClean = trim($validated['nama_kamar']);
 
-        // Cek duplikasi case-insensitive / awalan "Kamar "
-        $duplicate = Kamar::all()->first(fn ($k) => self::isSameKamar($k->nama_kamar, $namaClean));
+        // Cek duplikasi case-insensitive / awalan "Kamar " dalam lokasi yang sama
+        $duplicate = Kamar::where('lokasi_pondok', $targetLokasi)->get()->first(fn ($k) => self::isSameKamar($k->nama_kamar, $namaClean));
         if ($duplicate) {
-            return redirect()->back()->with('error', "Kamar \"{$duplicate->nama_kamar}\" sudah terdaftar di sistem.");
+            return redirect()->back()->with('error', "Kamar \"{$duplicate->nama_kamar}\" sudah terdaftar pada lokasi " . PondokLokasi::shortLabel($targetLokasi) . '.');
         }
 
         $pondokLembaga = Lembaga::where('kode', 'pondok')->first();
 
         $kamar = Kamar::create([
             'lembaga_id'      => $pondokLembaga?->id,
+            'lokasi_pondok'   => $targetLokasi,
             'nama_kamar'      => $namaClean,
             'kategori_asrama' => $validated['kategori_asrama'],
             'kapasitas'       => $validated['kapasitas'] ?? null,
             'wali_kamar'      => !empty($validated['wali_kamar']) ? trim($validated['wali_kamar']) : null,
-            'urutan'          => $validated['urutan'] ?? ((Kamar::max('urutan') ?? 0) + 1),
+            'urutan'          => $validated['urutan'] ?? ((Kamar::where('lokasi_pondok', $targetLokasi)->max('urutan') ?? 0) + 1),
             'is_active'       => true,
         ]);
 
@@ -311,25 +345,36 @@ class PlottingKamarController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk mengubah kamar asrama.');
         }
 
+        PondokLokasi::ensureRecordLokasiAllowed($kamar->lokasi_pondok, $authUser, 'kamar asrama', false);
+
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+        $targetLokasi = $activeLokasi ?: (PondokLokasi::normalize($request->input('lokasi_pondok'), false) ?? ($kamar->lokasi_pondok ?: PondokLokasi::PONDOK));
+
         $validated = $request->validate([
-            'nama_kamar'      => ['required', 'string', 'max:100', Rule::unique('kamars', 'nama_kamar')->ignore($kamar->id)],
+            'nama_kamar'      => ['required', 'string', 'max:100', Rule::unique('kamars', 'nama_kamar')->where('lokasi_pondok', $targetLokasi)->ignore($kamar->id)],
+            'lokasi_pondok'   => ['nullable', 'in:pondok,rusun'],
             'kategori_asrama' => ['required', 'in:Putra,Putri,Umum'],
             'kapasitas'       => ['nullable', 'integer', 'min:1', 'max:1000'],
             'wali_kamar'      => ['nullable', 'string', 'max:100'],
             'urutan'          => ['nullable', 'integer', 'min:0'],
         ], [
-            'nama_kamar.unique' => 'Nama kamar tersebut sudah digunakan oleh kamar lain.',
+            'nama_kamar.unique' => 'Nama kamar tersebut sudah digunakan oleh kamar lain pada lokasi ini.',
         ]);
 
         $newName = trim($validated['nama_kamar']);
-        $duplicate = Kamar::where('id', '!=', $kamar->id)->get()->first(fn ($k) => self::isSameKamar($k->nama_kamar, $newName));
+        $duplicate = Kamar::where('lokasi_pondok', $targetLokasi)
+            ->where('id', '!=', $kamar->id)
+            ->get()
+            ->first(fn ($k) => self::isSameKamar($k->nama_kamar, $newName));
         if ($duplicate) {
             return redirect()->back()->with('error', "Nama kamar berbenturan dengan kamar \"{$duplicate->nama_kamar}\" yang sudah ada.");
         }
 
         $oldName = $kamar->nama_kamar;
+        $oldLokasi = $kamar->lokasi_pondok ?: PondokLokasi::PONDOK;
 
         $kamar->update([
+            'lokasi_pondok'   => $targetLokasi,
             'nama_kamar'      => $newName,
             'kategori_asrama' => $validated['kategori_asrama'],
             'kapasitas'       => $validated['kapasitas'] ?? null,
@@ -337,9 +382,10 @@ class PlottingKamarController extends Controller
             'urutan'          => $validated['urutan'] ?? $kamar->urutan,
         ]);
 
-        // Jika nama kamar berubah, sinkronkan seluruh santri & target sesi presensi RFID
+        // Jika nama kamar berubah, sinkronkan santri di lokasi kamar terkait & target sesi presensi RFID
         if ($oldName !== $newName) {
             $matchingIds = Siswa::whereNotNull('kamar')
+                ->forLokasiPondok($oldLokasi)
                 ->get()
                 ->filter(fn ($s) => self::isSameKamar($s->kamar, $oldName))
                 ->pluck('id')
@@ -353,6 +399,11 @@ class PlottingKamarController extends Controller
                 DB::table('master_sesis')
                     ->where('target_kategori', 'kamar_khusus')
                     ->where('target_filter', $oldName)
+                    ->where(function ($q) use ($oldLokasi) {
+                        $q->where('lokasi_pondok', $oldLokasi)
+                          ->orWhere('lokasi_pondok', PondokLokasi::SEMUA)
+                          ->orWhereNull('lokasi_pondok');
+                    })
                     ->update(['target_filter' => $newName]);
             }
         }
@@ -371,7 +422,11 @@ class PlottingKamarController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk menghapus kamar asrama.');
         }
 
+        PondokLokasi::ensureRecordLokasiAllowed($kamar->lokasi_pondok, $authUser, 'kamar asrama', false);
+
+        $kLokasi = $kamar->lokasi_pondok ?: PondokLokasi::PONDOK;
         $siswaCount = Siswa::where('status', 'aktif')
+            ->forLokasiPondok($kLokasi)
             ->get()
             ->filter(fn ($s) => self::isSameKamar($s->kamar, $kamar->nama_kamar))
             ->count();
@@ -409,14 +464,21 @@ class PlottingKamarController extends Controller
             return redirect()->back()->with('error', 'Tidak ada kamar yang dipilih untuk dihapus.');
         }
 
-        $kamars = Kamar::whereIn('id', $ids)->get();
-        $activeSiswas = Siswa::where('status', 'aktif')->get();
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+        $kamars = Kamar::whereIn('id', $ids)->forLokasiPondok($activeLokasi)->get();
+        $activeSiswas = Siswa::where('status', 'aktif')
+            ->forLokasiPondok($activeLokasi ?: PondokLokasi::SEMUA)
+            ->get();
 
         $deletedCount = 0;
         $blockedNames = [];
 
         foreach ($kamars as $kamar) {
-            $siswaCount = $activeSiswas->filter(fn ($s) => self::isSameKamar($s->kamar, $kamar->nama_kamar))->count();
+            $kLokasi = $kamar->lokasi_pondok ?: PondokLokasi::PONDOK;
+            $siswaCount = $activeSiswas->filter(
+                fn ($s) => (PondokLokasi::lokasiForSiswa($s) ?? PondokLokasi::PONDOK) === $kLokasi
+                    && self::isSameKamar($s->kamar, $kamar->nama_kamar)
+            )->count();
             if ($siswaCount > 0) {
                 $blockedNames[] = "{$kamar->nama_kamar} ({$siswaCount} santri)";
                 continue;
@@ -454,9 +516,10 @@ class PlottingKamarController extends Controller
         }
 
         $pondokLembaga = Lembaga::where('kode', 'pondok')->first();
-        $added = self::seedStandar($pondokLembaga);
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+        $added = self::seedStandar($pondokLembaga, $activeLokasi ?: PondokLokasi::PONDOK);
 
-        return redirect()->back()->with('success', "Berhasil memeriksa dan menambahkan {$added} kamar standar pondok.");
+        return redirect()->back()->with('success', "Berhasil memeriksa dan menambahkan {$added} kamar standar " . PondokLokasi::shortLabel($activeLokasi ?: PondokLokasi::PONDOK) . '.');
     }
 
     /**
@@ -482,23 +545,46 @@ class PlottingKamarController extends Controller
             return back()->with('error', 'Tidak ada santri yang dipilih untuk ditempatkan.');
         }
 
-        // Pastikan kamar tujuan tercatat di tabel kamars
-        $existingKamar = Kamar::all()->first(fn ($k) => self::isSameKamar($k->nama_kamar, $targetKamar));
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+        $targetSiswas = Siswa::with('pendaftaran')->whereIn('id', $siswaIds)->get();
+        foreach ($targetSiswas as $sw) {
+            PondokLokasi::ensureSiswaAllowed($sw, $authUser, 'Anda tidak memiliki akses untuk memutasi santri lokasi lain.');
+        }
+
+        // Pastikan kamar tujuan tercatat di tabel kamars sesuai lokasinya
+        $existingKamar = null;
+        if ($request->filled('kamar_id')) {
+            $existingKamar = Kamar::find((int) $request->input('kamar_id'));
+        }
         if (!$existingKamar) {
+            $kamarPool = Kamar::forLokasiPondok($activeLokasi)->get();
+            $existingKamar = $kamarPool->first(fn ($k) => self::isSameKamar($k->nama_kamar, $targetKamar));
+        }
+
+        if ($existingKamar) {
+            PondokLokasi::ensureRecordLokasiAllowed($existingKamar->lokasi_pondok, $authUser, 'kamar tujuan', false);
+            $kamarLokasi = $existingKamar->lokasi_pondok ?: PondokLokasi::PONDOK;
+            foreach ($targetSiswas as $sw) {
+                $swLok = PondokLokasi::lokasiForSiswa($sw);
+                if ($swLok !== $kamarLokasi) {
+                    abort(403, "Santri {$sw->nama_lengkap} (" . strtoupper((string) $sw->jenjang) . ') tidak dapat ditempatkan ke kamar milik ' . PondokLokasi::shortLabel($kamarLokasi) . '.');
+                }
+            }
+            $targetKamar = $existingKamar->nama_kamar;
+        } else {
+            $inferredLokasi = $activeLokasi ?: (PondokLokasi::lokasiForSiswa($targetSiswas->first()) ?? PondokLokasi::PONDOK);
             $pondokLembaga = Lembaga::where('kode', 'pondok')->first();
             $existingKamar = Kamar::create([
                 'lembaga_id'      => $pondokLembaga?->id,
+                'lokasi_pondok'   => $inferredLokasi,
                 'nama_kamar'      => $targetKamar,
                 'kategori_asrama' => self::inferKategoriAsrama($targetKamar),
-                'urutan'          => (Kamar::max('urutan') ?? 0) + 1,
+                'urutan'          => (Kamar::where('lokasi_pondok', $inferredLokasi)->max('urutan') ?? 0) + 1,
                 'is_active'       => true,
             ]);
-        } else {
-            // Gunakan penulisan nama_kamar kanonik dari master kamars
-            $targetKamar = $existingKamar->nama_kamar;
         }
 
-        $updatedCount = Siswa::whereIn('id', $siswaIds)->update(['kamar' => $targetKamar]);
+        $updatedCount = Siswa::whereIn('id', $targetSiswas->pluck('id')->all())->update(['kamar' => $targetKamar]);
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
@@ -531,7 +617,12 @@ class PlottingKamarController extends Controller
             return back()->with('error', 'Tidak ada santri yang dipilih.');
         }
 
-        $updatedCount = Siswa::whereIn('id', $siswaIds)->update(['kamar' => null]);
+        $targetSiswas = Siswa::with('pendaftaran')->whereIn('id', $siswaIds)->get();
+        foreach ($targetSiswas as $sw) {
+            PondokLokasi::ensureSiswaAllowed($sw, $authUser, 'Anda tidak memiliki akses untuk mengeluarkan santri lokasi lain.');
+        }
+
+        $updatedCount = Siswa::whereIn('id', $targetSiswas->pluck('id')->all())->update(['kamar' => null]);
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
@@ -555,8 +646,12 @@ class PlottingKamarController extends Controller
         }
 
         $kamarDecoded = urldecode($kamar);
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+        $reqLokasi = PondokLokasi::normalize($request->query('lokasi_pondok'), false);
+        $scopeLokasi = $activeLokasi ?: ($reqLokasi ?: PondokLokasi::SEMUA);
 
         $allSiswa = Siswa::where('status', 'aktif')
+            ->forLokasiPondok($scopeLokasi)
             ->with('pendaftaran')
             ->orderBy('nama_lengkap')
             ->get();

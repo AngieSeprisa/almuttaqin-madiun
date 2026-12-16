@@ -12,10 +12,16 @@ class MasterDevice extends Model
         'device_id',
         'nama_lokasi',
         'kategori_area',
+        'lokasi_pondok',
         'ip_address',
         'status_aktif',
         'last_seen_at',
     ];
+
+    public function scopeForLokasiPondok($query, ?string $lokasi)
+    {
+        return \App\Support\PondokLokasi::applyRecordLokasiFilter($query, $lokasi, true);
+    }
 
     protected $casts = [
         'status_aktif' => 'boolean',

@@ -25,7 +25,8 @@ class NavigationMenu
     {
         $request = request();
         $activeLembaga = session()->isStarted() ? (string) session('active_lembaga', '') : '';
-        $cacheKey = spl_object_id($request) . ':' . ($authUser?->id ?? 'guest') . ':' . $activeLembaga;
+        $activeLokasi = session()->isStarted() ? (string) session('active_lokasi_pondok', '') : '';
+        $cacheKey = spl_object_id($request) . ':' . ($authUser?->id ?? 'guest') . ':' . $activeLembaga . ':' . $activeLokasi;
 
         if (isset(self::$cache[$cacheKey])) {
             return self::$cache[$cacheKey];
@@ -49,13 +50,25 @@ class NavigationMenu
             return !$authUser || $authUser->canDo($menu, $action);
         };
 
-        // Hitung pending approval guru sekolah sekali saja (scoped per lembaga aktif)
+        // Konteks room & lokasi pondok untuk penyaringan menu kontekstual:
+        // - Room 'pondok' (Pondok / Rusun Santri) fokus menu kepesantrenan (menyembunyikan menu khusus sekolah formal)
+        // - Room sekolah formal (SMP, SMA, SD IT, RA, dll.) fokus menu akademik sekolah (menyembunyikan menu asrama/pengajian)
+        // - Room 'yayasan' menampilkan seluruh menu
+        $pondokCtx = PondokLokasi::resolveContext($authUser);
+        $roomType = $pondokCtx['room_type'];
+        $showSchoolMenus = $roomType !== 'pondok';
+        $showPondokMenus = $roomType !== 'formal';
+
+        // Hitung pending approval guru sekolah sekali saja (scoped per lembaga aktif; 0 di room pondok)
         $scopedFormal = $authUser ? Lembaga::activeScopedFormal($authUser) : null;
-        $pendingGuruQuery = User::where('mapel_status', 'menunggu');
-        if ($scopedFormal) {
-            $pendingGuruQuery->forLembagaModel($scopedFormal);
+        $pendingGuruCount = 0;
+        if ($showSchoolMenus) {
+            $pendingGuruQuery = User::where('mapel_status', 'menunggu');
+            if ($scopedFormal) {
+                $pendingGuruQuery->forLembagaModel($scopedFormal);
+            }
+            $pendingGuruCount = $pendingGuruQuery->count();
         }
-        $pendingGuruCount = $pendingGuruQuery->count();
 
         // Deteksi bila sedang berada di halaman kategori mobile (/menu/{kategori})
         $currentMenuPage = request()->routeIs('menu.category')
@@ -167,55 +180,57 @@ class NavigationMenu
         $sekolahGroups = [];
 
         $sekolahItems = [];
-        if ($can('sekolah_jurnal')) {
-            $sekolahItems[] = [
-                'label' => 'Jurnal',
-                'short_label' => 'Jurnal Kelas',
-                'url' => route('sekolah.jurnal'),
-                'icon' => 'item_jurnal',
-                'tone' => 'pink',
-                'is_active' => request()->routeIs('sekolah.jurnal*'),
-            ];
-        }
-        if ($can('sekolah_rekap_jurnal')) {
-            $sekolahItems[] = [
-                'label' => 'Rekap Jurnal',
-                'short_label' => 'Rekap Jurnal',
-                'url' => route('sekolah.rekap-jurnal'),
-                'icon' => 'item_rekap_jurnal',
-                'tone' => 'teal',
-                'is_active' => request()->routeIs('sekolah.rekap-jurnal*'),
-            ];
-        }
-        if ($can('ekskul')) {
-            $sekolahItems[] = [
-                'label' => 'Ekstrakurikuler',
-                'short_label' => 'Ekskul',
-                'url' => route('sekolah.ekskul.index'),
-                'icon' => 'item_ekskul',
-                'tone' => 'amber',
-                'is_active' => request()->routeIs('sekolah.ekskul.*'),
-            ];
-        }
-        if ($can('jadwal_pelajaran')) {
-            $sekolahItems[] = [
-                'label' => 'Jadwal Pelajaran',
-                'short_label' => 'Jadwal Mapel',
-                'url' => route('jadwal-pelajaran.index'),
-                'icon' => 'item_jadwal',
-                'tone' => 'blue',
-                'is_active' => request()->routeIs('jadwal-pelajaran.index') || request()->routeIs('jadwal-pelajaran.cetak'),
-            ];
-        }
-        if ($can('jadwal_saya')) {
-            $sekolahItems[] = [
-                'label' => 'Jadwal Mengajar Saya',
-                'short_label' => 'Jadwal Saya',
-                'url' => route('jadwal-pelajaran.saya'),
-                'icon' => 'item_jadwal_saya',
-                'tone' => 'violet',
-                'is_active' => request()->routeIs('jadwal-pelajaran.saya*'),
-            ];
+        if ($showSchoolMenus) {
+            if ($can('sekolah_jurnal')) {
+                $sekolahItems[] = [
+                    'label' => 'Jurnal',
+                    'short_label' => 'Jurnal Kelas',
+                    'url' => route('sekolah.jurnal'),
+                    'icon' => 'item_jurnal',
+                    'tone' => 'pink',
+                    'is_active' => request()->routeIs('sekolah.jurnal*'),
+                ];
+            }
+            if ($can('sekolah_rekap_jurnal')) {
+                $sekolahItems[] = [
+                    'label' => 'Rekap Jurnal',
+                    'short_label' => 'Rekap Jurnal',
+                    'url' => route('sekolah.rekap-jurnal'),
+                    'icon' => 'item_rekap_jurnal',
+                    'tone' => 'teal',
+                    'is_active' => request()->routeIs('sekolah.rekap-jurnal*'),
+                ];
+            }
+            if ($can('ekskul')) {
+                $sekolahItems[] = [
+                    'label' => 'Ekstrakurikuler',
+                    'short_label' => 'Ekskul',
+                    'url' => route('sekolah.ekskul.index'),
+                    'icon' => 'item_ekskul',
+                    'tone' => 'amber',
+                    'is_active' => request()->routeIs('sekolah.ekskul.*'),
+                ];
+            }
+            if ($can('jadwal_pelajaran')) {
+                $sekolahItems[] = [
+                    'label' => 'Jadwal Pelajaran',
+                    'short_label' => 'Jadwal Mapel',
+                    'url' => route('jadwal-pelajaran.index'),
+                    'icon' => 'item_jadwal',
+                    'tone' => 'blue',
+                    'is_active' => request()->routeIs('jadwal-pelajaran.index') || request()->routeIs('jadwal-pelajaran.cetak'),
+                ];
+            }
+            if ($can('jadwal_saya')) {
+                $sekolahItems[] = [
+                    'label' => 'Jadwal Mengajar Saya',
+                    'short_label' => 'Jadwal Saya',
+                    'url' => route('jadwal-pelajaran.saya'),
+                    'icon' => 'item_jadwal_saya',
+                    'tone' => 'violet',
+                    'is_active' => request()->routeIs('jadwal-pelajaran.saya*'),
+                ];
+            }
         }
         if (!empty($sekolahItems)) {
             $sekolahGroups[] = [
@@ -232,76 +247,78 @@ class NavigationMenu
         }
 
         $ujianItems = [];
-        if ($can('ujian_soal')) {
-            $ujianItems[] = [
-                'label' => 'Soal Ujian',
-                'short_label' => 'Soal Ujian',
-                'url' => route('ujian.soal'),
-                'icon' => 'item_soal',
-                'tone' => 'indigo',
-                'is_active' => request()->routeIs('ujian.soal*')
-                    || request()->routeIs('ujian.index*')
-                    || request()->routeIs('ujian.create*')
-                    || request()->routeIs('ujian.edit*')
-                    || request()->routeIs('ujian.kunci*')
-                    || request()->routeIs('ujian.butir-soal*')
-                    || request()->routeIs('ujian.pengaturan*'),
-            ];
+        if ($showSchoolMenus) {
+            if ($can('ujian_soal')) {
+                $ujianItems[] = [
+                    'label' => 'Soal Ujian',
+                    'short_label' => 'Soal Ujian',
+                    'url' => route('ujian.soal'),
+                    'icon' => 'item_soal',
+                    'tone' => 'indigo',
+                    'is_active' => request()->routeIs('ujian.soal*')
+                        || request()->routeIs('ujian.index*')
+                        || request()->routeIs('ujian.create*')
+                        || request()->routeIs('ujian.edit*')
+                        || request()->routeIs('ujian.kunci*')
+                        || request()->routeIs('ujian.butir-soal*')
+                        || request()->routeIs('ujian.pengaturan*'),
+                ];
+            }
+            if ($can('ujian_ljk')) {
+                $ujianItems[] = [
+                    'label' => 'LJK',
+                    'short_label' => 'LJK',
+                    'url' => route('ujian.ljk'),
+                    'icon' => 'item_ljk',
+                    'tone' => 'cyan',
+                    'is_active' => request()->routeIs('ujian.ljk*'),
+                ];
+            }
+            if ($can('ujian_sesi')) {
+                $ujianItems[] = [
+                    'label' => 'Sesi Ujian',
+                    'short_label' => 'Sesi Ujian',
+                    'url' => route('ujian.sesi'),
+                    'icon' => 'item_sesi_ujian',
+                    'tone' => 'amber',
+                    'is_active' => request()->routeIs('ujian.sesi*') || request()->routeIs('ujian.proyektor*'),
+                ];
+            }
+            if ($can('ujian_berita_acara')) {
+                $ujianItems[] = [
+                    'label' => 'Daftar Hadir & Berita Acara',
+                    'short_label' => 'Berita Acara',
+                    'url' => route('ujian.berita-acara'),
+                    'icon' => 'item_berita_acara',
+                    'tone' => 'pink',
+                    'is_active' => request()->routeIs('ujian.berita-acara*')
+                        || request()->routeIs('ujian.daftar-hadir*')
+                        || request()->routeIs('ujian.cetak-daftar-hadir*')
+                        || request()->routeIs('ujian.cetak-berita-acara*'),
+                ];
+            }
+            if ($can('ujian_koreksi')) {
+                $ujianItems[] = [
+                    'label' => 'Koreksi Ujian',
+                    'short_label' => 'Koreksi LJK',
+                    'url' => route('ujian.koreksi'),
+                    'icon' => 'item_koreksi',
+                    'tone' => 'emerald',
+                    'is_active' => request()->routeIs('ujian.koreksi*') || request()->routeIs('ujian.upload-scan*'),
+                ];
+            }
+            if ($can('ujian_nilai')) {
+                $ujianItems[] = [
+                    'label' => 'Nilai Ujian',
+                    'short_label' => 'Nilai Ujian',
+                    'url' => route('ujian.nilai'),
+                    'icon' => 'item_nilai',
+                    'tone' => 'violet',
+                    'is_active' => request()->routeIs('ujian.nilai*') || request()->routeIs('ujian.hasil*'),
+                ];
+            }
         }
-        if ($can('ujian_ljk')) {
-            $ujianItems[] = [
-                'label' => 'LJK',
-                'short_label' => 'LJK',
-                'url' => route('ujian.ljk'),
-                'icon' => 'item_ljk',
-                'tone' => 'cyan',
-                'is_active' => request()->routeIs('ujian.ljk*'),
-            ];
-        }
-        if ($can('ujian_sesi')) {
-            $ujianItems[] = [
-                'label' => 'Sesi Ujian',
-                'short_label' => 'Sesi Ujian',
-                'url' => route('ujian.sesi'),
-                'icon' => 'item_sesi_ujian',
-                'tone' => 'amber',
-                'is_active' => request()->routeIs('ujian.sesi*') || request()->routeIs('ujian.proyektor*'),
-            ];
-        }
-        if ($can('ujian_berita_acara')) {
-            $ujianItems[] = [
-                'label' => 'Daftar Hadir & Berita Acara',
-                'short_label' => 'Berita Acara',
-                'url' => route('ujian.berita-acara'),
-                'icon' => 'item_berita_acara',
-                'tone' => 'pink',
-                'is_active' => request()->routeIs('ujian.berita-acara*')
-                    || request()->routeIs('ujian.daftar-hadir*')
-                    || request()->routeIs('ujian.cetak-daftar-hadir*')
-                    || request()->routeIs('ujian.cetak-berita-acara*'),
-            ];
-        }
-        if ($can('ujian_koreksi')) {
-            $ujianItems[] = [
-                'label' => 'Koreksi Ujian',
-                'short_label' => 'Koreksi LJK',
-                'url' => route('ujian.koreksi'),
-                'icon' => 'item_koreksi',
-                'tone' => 'emerald',
-                'is_active' => request()->routeIs('ujian.koreksi*') || request()->routeIs('ujian.upload-scan*'),
-            ];
-        }
-        if ($can('ujian_nilai')) {
-            $ujianItems[] = [
-                'label' => 'Nilai Ujian',
-                'short_label' => 'Nilai Ujian',
-                'url' => route('ujian.nilai'),
-                'icon' => 'item_nilai',
-                'tone' => 'violet',
-                'is_active' => request()->routeIs('ujian.nilai*') || request()->routeIs('ujian.hasil*'),
-            ];
-        }
-        if (!empty($ujianItems) || $can('ujian')) {
+        if ($showSchoolMenus && (!empty($ujianItems) || $can('ujian'))) {
             $sekolahGroups[] = [
                 'id' => 'navGroupUjian',
                 'toggle_id' => 'toggleUjian',
@@ -313,13 +330,13 @@ class NavigationMenu
         }
 
         $eraporItems = [];
-        $hasAnyErapor = $can('erapor')
+        $hasAnyErapor = $showSchoolMenus && ($can('erapor')
             || $can('erapor_pengaturan')
             || $can('erapor_tp')
             || $can('erapor_nilai')
             || $can('erapor_ekskul')
             || $can('erapor_wali_kelas')
-            || $can('erapor_cetak');
+            || $can('erapor_cetak'));
 
         if ($hasAnyErapor) {
             $eraporItems[] = [
@@ -331,7 +348,7 @@ class NavigationMenu
                 'is_active' => request()->routeIs('erapor.index'),
             ];
         }
-        if ($can('erapor_pengaturan')) {
+        if ($showSchoolMenus && $can('erapor_pengaturan')) {
             $eraporItems[] = [
                 'label' => 'Pengaturan & Referensi',
                 'short_label' => 'Referensi Rapor',
@@ -341,7 +358,7 @@ class NavigationMenu
                 'is_active' => request()->routeIs('erapor.referensi.*'),
             ];
         }
-        if ($can('erapor_tp')) {
+        if ($showSchoolMenus && $can('erapor_tp')) {
             $eraporItems[] = [
                 'label' => 'Tujuan Pembelajaran',
                 'short_label' => 'Tujuan (TP)',
@@ -351,7 +368,7 @@ class NavigationMenu
                 'is_active' => request()->routeIs('erapor.tp.*'),
             ];
         }
-        if ($can('erapor_nilai')) {
+        if ($showSchoolMenus && $can('erapor_nilai')) {
             $eraporItems[] = [
                 'label' => 'Input Nilai & Deskripsi',
                 'short_label' => 'Nilai Rapor',
@@ -361,7 +378,7 @@ class NavigationMenu
                 'is_active' => request()->routeIs('erapor.nilai.*'),
             ];
         }
-        if ($can('erapor_ekskul')) {
+        if ($showSchoolMenus && $can('erapor_ekskul')) {
             $eraporItems[] = [
                 'label' => 'Nilai Ekstrakurikuler',
                 'short_label' => 'Nilai Ekskul',
@@ -371,7 +388,7 @@ class NavigationMenu
                 'is_active' => request()->routeIs('erapor.ekskul.*'),
             ];
         }
-        if ($can('erapor_wali_kelas')) {
+        if ($showSchoolMenus && $can('erapor_wali_kelas')) {
             $eraporItems[] = [
                 'label' => 'Kelengkapan Wali Kelas',
                 'short_label' => 'Wali Kelas',
@@ -381,7 +398,7 @@ class NavigationMenu
                 'is_active' => request()->routeIs('erapor.wali-kelas.*'),
             ];
         }
-        if ($can('erapor_cetak')) {
+        if ($showSchoolMenus && $can('erapor_cetak')) {
             $eraporItems[] = [
                 'label' => 'Leger & Cetak Rapor',
                 'short_label' => 'Cetak Rapor',
@@ -423,8 +440,9 @@ class NavigationMenu
                 'is_active' => request()->routeIs('perpustakaan.pinjam.*'),
             ];
         }
+        $perpusGroup = null;
         if (!empty($perpusItems)) {
-            $sekolahGroups[] = [
+            $perpusGroup = [
                 'id' => 'navGroupPerpustakaan',
                 'toggle_id' => 'togglePerpustakaan',
                 'label' => 'Perpustakaan',
@@ -432,6 +450,9 @@ class NavigationMenu
                 'is_active' => request()->routeIs('perpustakaan.*'),
                 'items' => $perpusItems,
             ];
+            if ($showSchoolMenus) {
+                $sekolahGroups[] = $perpusGroup;
+            }
         }
 
         // ============================================================
@@ -440,51 +461,53 @@ class NavigationMenu
         $pondokGroups = [];
 
         $pondokItems = [];
-        if ($can('materi_pondok')) {
-            $pondokItems[] = [
-                'label' => 'Daftar Materi',
-                'short_label' => 'Daftar Materi',
-                'url' => route('pondok.materi.index'),
-                'icon' => 'item_materi',
-                'tone' => 'teal',
-                'is_active' => request()->routeIs('pondok.materi.*'),
-            ];
-        }
-        if ($can('target_pengajian')) {
-            $pondokItems[] = [
-                'label' => 'Target Pengajian',
-                'short_label' => 'Target Ngaji',
-                'url' => route('pondok.target.index'),
-                'icon' => 'item_target',
-                'tone' => 'amber',
-                'is_active' => request()->routeIs('pondok.target.*'),
-            ];
-        }
-        if ($can('jurnal_mengaji')) {
-            $pondokItems[] = [
-                'label' => 'Jurnal Mengaji',
-                'short_label' => 'Jurnal Mengaji',
-                'url' => route('pondok.jurnal.index'),
-                'icon' => 'item_jurnal_ngaji',
-                'tone' => 'emerald',
-                'is_active' => request()->routeIs('pondok.jurnal.*'),
-            ];
-        }
-        if ($can('capaian_materi')) {
-            $pondokItems[] = [
-                'label' => 'Capaian Materi',
-                'short_label' => 'Capaian Materi',
-                'url' => route('pondok.capaian.index'),
-                'icon' => 'item_capaian',
-                'tone' => 'blue',
-                'is_active' => request()->routeIs('pondok.capaian.*'),
-            ];
+        if ($showPondokMenus) {
+            if ($can('materi_pondok')) {
+                $pondokItems[] = [
+                    'label' => 'Daftar Materi',
+                    'short_label' => 'Daftar Materi',
+                    'url' => route('pondok.materi.index'),
+                    'icon' => 'item_materi',
+                    'tone' => 'teal',
+                    'is_active' => request()->routeIs('pondok.materi.*'),
+                ];
+            }
+            if ($can('target_pengajian')) {
+                $pondokItems[] = [
+                    'label' => 'Target Pengajian',
+                    'short_label' => 'Target Ngaji',
+                    'url' => route('pondok.target.index'),
+                    'icon' => 'item_target',
+                    'tone' => 'amber',
+                    'is_active' => request()->routeIs('pondok.target.*'),
+                ];
+            }
+            if ($can('jurnal_mengaji')) {
+                $pondokItems[] = [
+                    'label' => 'Jurnal Mengaji',
+                    'short_label' => 'Jurnal Mengaji',
+                    'url' => route('pondok.jurnal.index'),
+                    'icon' => 'item_jurnal_ngaji',
+                    'tone' => 'emerald',
+                    'is_active' => request()->routeIs('pondok.jurnal.*'),
+                ];
+            }
+            if ($can('capaian_materi')) {
+                $pondokItems[] = [
+                    'label' => 'Capaian Materi',
+                    'short_label' => 'Capaian Materi',
+                    'url' => route('pondok.capaian.index'),
+                    'icon' => 'item_capaian',
+                    'tone' => 'blue',
+                    'is_active' => request()->routeIs('pondok.capaian.*'),
+                ];
+            }
         }
         if (!empty($pondokItems)) {
             $pondokGroups[] = [
                 'id' => 'navGroupPondok',
                 'toggle_id' => 'togglePondok',
-                'label' => 'Pondok',
+                'label' => $pondokCtx['single_lokasi'] === PondokLokasi::RUSUN ? 'Pengajian Rusun' : 'Pondok',
                 'icon' => 'pondok',
                 'is_active' => request()->routeIs('pondok.materi.*')
                     || request()->routeIs('pondok.target.*')
@@ -496,36 +519,38 @@ class NavigationMenu
         }
 
         $perizinanItems = [];
-        if ($can('perizinan_sambang')) {
-            $perizinanItems[] = [
-                'label' => 'Sambang',
-                'short_label' => 'Izin Sambang',
-                'url' => route('perizinan.sambang'),
-                'icon' => 'item_sambang',
-                'tone' => 'indigo',
-                'is_active' => request()->routeIs('perizinan.sambang*'),
-            ];
-        }
-        if ($can('perizinan_sakit')) {
-            $perizinanItems[] = [
-                'label' => 'Sakit',
-                'short_label' => 'Izin Sakit',
-                'url' => route('perizinan.sakit'),
-                'icon' => 'item_sakit',
-                'tone' => 'cyan',
-                'is_active' => request()->routeIs('perizinan.sakit*'),
-            ];
-        }
-        if ($can('perizinan_haid')) {
-            $perizinanItems[] = [
-                'label' => 'Haid',
-                'short_label' => 'Udzur Haid',
-                'url' => route('perizinan.haid'),
-                'icon' => 'item_haid',
-                'tone' => 'pink',
-                'is_active' => request()->routeIs('perizinan.haid*'),
-                'dot_color' => '#ec4899',
-            ];
+        if ($showPondokMenus) {
+            if ($can('perizinan_sambang')) {
+                $perizinanItems[] = [
+                    'label' => 'Sambang',
+                    'short_label' => 'Izin Sambang',
+                    'url' => route('perizinan.sambang'),
+                    'icon' => 'item_sambang',
+                    'tone' => 'indigo',
+                    'is_active' => request()->routeIs('perizinan.sambang*'),
+                ];
+            }
+            if ($can('perizinan_sakit')) {
+                $perizinanItems[] = [
+                    'label' => 'Sakit',
+                    'short_label' => 'Izin Sakit',
+                    'url' => route('perizinan.sakit'),
+                    'icon' => 'item_sakit',
+                    'tone' => 'cyan',
+                    'is_active' => request()->routeIs('perizinan.sakit*'),
+                ];
+            }
+            if ($can('perizinan_haid')) {
+                $perizinanItems[] = [
+                    'label' => 'Haid',
+                    'short_label' => 'Udzur Haid',
+                    'url' => route('perizinan.haid'),
+                    'icon' => 'item_haid',
+                    'tone' => 'pink',
+                    'is_active' => request()->routeIs('perizinan.haid*'),
+                    'dot_color' => '#ec4899',
+                ];
+            }
         }
         if (!empty($perizinanItems)) {
             $pondokGroups[] = [
@@ -560,7 +585,7 @@ class NavigationMenu
             ];
         }
         if (!empty($pelanggaranItems)) {
-            $pondokGroups[] = [
+            $pelanggaranGroup = [
                 'id' => 'navGroupPelanggaran',
                 'toggle_id' => 'togglePelanggaran',
                 'label' => 'Pelanggaran',
@@ -568,6 +593,17 @@ class NavigationMenu
                 'is_active' => request()->routeIs('pelanggaran.*'),
                 'items' => $pelanggaranItems,
             ];
+            if ($showPondokMenus) {
+                $pondokGroups[] = $pelanggaranGroup;
+            } else {
+                // Di room sekolah formal, Pelanggaran tetap tersedia rapi di kategori Utama & Kesiswaan
+                $utamaGroups[] = $pelanggaranGroup;
+            }
+        }
+
+        if (!$showSchoolMenus && $perpusGroup !== null) {
+            // Di room pondok, jika user diberi izin perpustakaan, tampilkan rapi di bawah Pondok & Kesantrian
+            $pondokGroups[] = $perpusGroup;
         }
 
         // ============================================================
@@ -620,7 +656,7 @@ class NavigationMenu
         }
 
         $rekapItems = [];
-        if ($can('rekap_sholat')) {
+        if ($showPondokMenus && $can('rekap_sholat')) {
             $rekapItems[] = [
                 'label' => 'Sholat',
                 'short_label' => 'Rekap Sholat',
@@ -630,7 +666,7 @@ class NavigationMenu
                 'is_active' => request()->routeIs('rekap.sholat.*'),
             ];
         }
-        if ($can('rekap_pengajian')) {
+        if ($showPondokMenus && $can('rekap_pengajian')) {
             $rekapItems[] = [
                 'label' => 'Pengajian',
                 'short_label' => 'Rekap Ngaji',
@@ -640,7 +676,7 @@ class NavigationMenu
                 'is_active' => request()->routeIs('rekap.pengajian.*') || request()->routeIs('pondok.rekap-absensi*'),
             ];
         }
-        if ($can('rekap_sekolah')) {
+        if ($showSchoolMenus && $can('rekap_sekolah')) {
             $rekapItems[] = [
                 'label' => 'Sekolah',
                 'short_label' => 'Rekap Sekolah',
@@ -661,7 +697,7 @@ class NavigationMenu
                 'title' => 'Rekap Absensi Guru',
             ];
         }
-        if ($can('rekap_ekskul')) {
+        if ($showSchoolMenus && $can('rekap_ekskul')) {
             $rekapItems[] = [
                 'label' => 'Ekstrakurikuler',
                 'short_label' => 'Rekap Ekskul',
@@ -715,46 +751,48 @@ class NavigationMenu
         $pengaturanGroups = [];
 
         $pengaturanSekolahItems = [];
-        if ($can('guru_sekolah')) {
-            $pengaturanSekolahItems[] = [
-                'label' => 'Guru Sekolah',
-                'short_label' => 'Guru Sekolah',
-                'url' => route('guru-sekolah.index'),
-                'icon' => 'item_guru',
-                'tone' => 'blue',
-                'is_active' => request()->routeIs('guru-sekolah*'),
-                'badge' => $pendingGuruCount > 0 ? $pendingGuruCount : null,
-            ];
-        }
-        if ($can('plotting_mapel')) {
-            $pengaturanSekolahItems[] = [
-                'label' => 'Plotting Mata Pelajaran',
-                'short_label' => 'Plotting Mapel',
-                'url' => route('plotting-mapel.index'),
-                'icon' => 'item_plotting_mapel',
-                'tone' => 'teal',
-                'is_active' => request()->routeIs('plotting-mapel*'),
-            ];
-        }
-        if ($can('plotting_kelas')) {
-            $pengaturanSekolahItems[] = [
-                'label' => 'Plotting Kelas',
-                'short_label' => 'Plotting Kelas',
-                'url' => route('plotting-kelas.index'),
-                'icon' => 'item_plotting_kelas',
-                'tone' => 'violet',
-                'is_active' => request()->routeIs('plotting-kelas*'),
-            ];
-        }
-        if ($can('plotting_ekskul')) {
-            $pengaturanSekolahItems[] = [
-                'label' => 'Ekstrakurikuler',
-                'short_label' => 'Atur Ekskul',
-                'url' => route('plotting-ekskul.index'),
-                'icon' => 'item_ekskul',
-                'tone' => 'amber',
-                'is_active' => request()->routeIs('plotting-ekskul*'),
-            ];
+        if ($showSchoolMenus) {
+            if ($can('guru_sekolah')) {
+                $pengaturanSekolahItems[] = [
+                    'label' => 'Guru Sekolah',
+                    'short_label' => 'Guru Sekolah',
+                    'url' => route('guru-sekolah.index'),
+                    'icon' => 'item_guru',
+                    'tone' => 'blue',
+                    'is_active' => request()->routeIs('guru-sekolah*'),
+                    'badge' => $pendingGuruCount > 0 ? $pendingGuruCount : null,
+                ];
+            }
+            if ($can('plotting_mapel')) {
+                $pengaturanSekolahItems[] = [
+                    'label' => 'Plotting Mata Pelajaran',
+                    'short_label' => 'Plotting Mapel',
+                    'url' => route('plotting-mapel.index'),
+                    'icon' => 'item_plotting_mapel',
+                    'tone' => 'teal',
+                    'is_active' => request()->routeIs('plotting-mapel*'),
+                ];
+            }
+            if ($can('plotting_kelas')) {
+                $pengaturanSekolahItems[] = [
+                    'label' => 'Plotting Kelas',
+                    'short_label' => 'Plotting Kelas',
+                    'url' => route('plotting-kelas.index'),
+                    'icon' => 'item_plotting_kelas',
+                    'tone' => 'violet',
+                    'is_active' => request()->routeIs('plotting-kelas*'),
+                ];
+            }
+            if ($can('plotting_ekskul')) {
+                $pengaturanSekolahItems[] = [
+                    'label' => 'Ekstrakurikuler',
+                    'short_label' => 'Atur Ekskul',
+                    'url' => route('plotting-ekskul.index'),
+                    'icon' => 'item_ekskul',
+                    'tone' => 'amber',
+                    'is_active' => request()->routeIs('plotting-ekskul*'),
+                ];
+            }
         }
         if (!empty($pengaturanSekolahItems)) {
             $pengaturanGroups[] = [
@@ -772,35 +810,37 @@ class NavigationMenu
         }
 
         $pengaturanPondokItems = [];
-        if ($can('plotting_kamar')) {
-            $pengaturanPondokItems[] = [
-                'label' => 'Plotting Kamar',
-                'short_label' => 'Plotting Kamar',
-                'url' => route('plotting-kamar.index'),
-                'icon' => 'item_kamar',
-                'tone' => 'emerald',
-                'is_active' => request()->routeIs('plotting-kamar*'),
-            ];
-        }
-        if ($can('plotting_pengajian')) {
-            $pengaturanPondokItems[] = [
-                'label' => 'Plotting Pengajian',
-                'short_label' => 'Plotting Ngaji',
-                'url' => route('plotting-pengajian.index'),
-                'icon' => 'item_plotting_ngaji',
-                'tone' => 'cyan',
-                'is_active' => request()->routeIs('plotting-pengajian*'),
-            ];
-        }
-        if ($can('guru_pondok')) {
-            $pengaturanPondokItems[] = [
-                'label' => 'Plotting Guru Pondok',
-                'short_label' => 'Guru Pondok',
-                'url' => route('guru-pondok.index'),
-                'icon' => 'item_guru_pondok',
-                'tone' => 'pink',
-                'is_active' => request()->routeIs('guru-pondok*'),
-            ];
+        if ($showPondokMenus) {
+            if ($can('plotting_kamar')) {
+                $pengaturanPondokItems[] = [
+                    'label' => 'Plotting Kamar',
+                    'short_label' => 'Plotting Kamar',
+                    'url' => route('plotting-kamar.index'),
+                    'icon' => 'item_kamar',
+                    'tone' => 'emerald',
+                    'is_active' => request()->routeIs('plotting-kamar*'),
+                ];
+            }
+            if ($can('plotting_pengajian')) {
+                $pengaturanPondokItems[] = [
+                    'label' => 'Plotting Pengajian',
+                    'short_label' => 'Plotting Ngaji',
+                    'url' => route('plotting-pengajian.index'),
+                    'icon' => 'item_plotting_ngaji',
+                    'tone' => 'cyan',
+                    'is_active' => request()->routeIs('plotting-pengajian*'),
+                ];
+            }
+            if ($can('guru_pondok')) {
+                $pengaturanPondokItems[] = [
+                    'label' => 'Plotting Guru Pondok',
+                    'short_label' => 'Guru Pondok',
+                    'url' => route('guru-pondok.index'),
+                    'icon' => 'item_guru_pondok',
+                    'tone' => 'pink',
+                    'is_active' => request()->routeIs('guru-pondok*'),
+                ];
+            }
         }
         if (!empty($pengaturanPondokItems)) {
             $pengaturanGroups[] = [
@@ -816,7 +856,7 @@ class NavigationMenu
         }
 
         $masterItems = [];
-        if ($can('master_jam')) {
+        if ($showSchoolMenus && $can('master_jam')) {
             $masterItems[] = [
                 'label' => 'Jam Pelajaran',
                 'short_label' => 'Jam Pelajaran',
@@ -1006,10 +1046,11 @@ class NavigationMenu
         // Susunan baku: Rekap, Sekolah | [Beranda] | Pondok (atau Kesiswaan), Pengaturan
         $isBerandaActive = request()->routeIs('beranda*') || request()->is('/');
         $hasMultiLembaga = $authUser && $authUser->accessibleLembagas()->count() > 1;
+        $canSwitchLokasi = !empty($pondokCtx['can_switch_lokasi']);
         $hasUtamaGroups = !empty($categoriesByKey['utama']['groups'] ?? []);
         $hasPengaturanGroups = !empty($categoriesByKey['pengaturan']['groups'] ?? []);
         $hasPondok = isset($categoriesByKey['pondok']);
-        $showKesiswaanTab = !$hasPondok && $hasUtamaGroups && ($hasPengaturanGroups || $hasMultiLembaga);
+        $showKesiswaanTab = !$hasPondok && $hasUtamaGroups && ($hasPengaturanGroups || $hasMultiLembaga || $canSwitchLokasi);
 
         $pengaturanTabActive = $currentMenuPage === 'pengaturan'
             || ($showKesiswaanTab
@@ -1077,7 +1118,7 @@ class NavigationMenu
             ];
         }
 
-        if ($hasUtamaGroups || $hasPengaturanGroups || $hasMultiLembaga) {
+        if ($hasUtamaGroups || $hasPengaturanGroups || $hasMultiLembaga || $canSwitchLokasi) {
             $rightTabs[] = [
                 'key' => 'pengaturan',
                 'label' => 'Pengaturan',
@@ -1132,6 +1173,8 @@ class NavigationMenu
         $menu = self::forCurrentRequest($authUser);
         $byKey = $menu['categories_by_key'];
         $hasMultiLembaga = $authUser && $authUser->accessibleLembagas()->count() > 1;
+        $pondokCtx = PondokLokasi::resolveContext($authUser);
+        $canSwitchLokasi = !empty($pondokCtx['can_switch_lokasi']);
 
         $groups = [];
         $includedCategoryKeys = [];
@@ -1156,7 +1199,7 @@ class NavigationMenu
                 }
             }
 
-            if (empty($groups) && !$showRoomSwitcher) {
+            if (empty($groups) && !$showRoomSwitcher && !$canSwitchLokasi) {
                 return null;
             }
         } else {

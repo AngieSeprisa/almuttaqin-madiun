@@ -6,6 +6,7 @@ use App\Models\Lembaga;
 use App\Models\Pendaftaran;
 use App\Models\Siswa;
 use App\Models\User;
+use App\Support\PondokLokasi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -381,9 +382,31 @@ class QuickSearchController extends Controller
             ],
         ];
 
+        // Konteks room & lokasi pondok aktif (juga untuk menyaring shortcut menu kontekstual)
+        $pondokCtx = PondokLokasi::resolveContext($authUser);
+        $roomType = $pondokCtx['room_type'];
+        $schoolOnlyPerms = [
+            'sekolah', 'sekolah_jurnal', 'sekolah_rekap_jurnal', 'ekskul', 'jadwal_pelajaran', 'jadwal_saya',
+            'ujian', 'ujian_soal', 'ujian_ljk', 'ujian_sesi', 'ujian_berita_acara', 'ujian_koreksi', 'ujian_nilai',
+            'erapor', 'erapor_pengaturan', 'erapor_tp', 'erapor_nilai', 'erapor_ekskul', 'erapor_wali_kelas', 'erapor_cetak',
+            'rekap_sekolah', 'rekap_ekskul', 'guru_sekolah', 'plotting_mapel', 'plotting_kelas', 'plotting_ekskul', 'master_jam',
+        ];
+        $pondokOnlyPerms = [
+            'pondok', 'materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi',
+            'perizinan', 'perizinan_sambang', 'perizinan_sakit', 'perizinan_haid',
+            'rekap_sholat', 'rekap_pengajian', 'rekap_pondok',
+            'pengaturan_pondok', 'plotting_kamar', 'plotting_pengajian', 'guru_pondok',
+        ];
+
         $matchedMenus = [];
         foreach ($menus as $m) {
             if ($m['permission'] && (!$authUser || !$authUser->canDo($m['permission'], 'view'))) {
+                continue;
+            }
+            if ($roomType === 'pondok' && $m['permission'] && in_array($m['permission'], $schoolOnlyPerms, true)) {
+                continue;
+            }
+            if ($roomType === 'formal' && $m['permission'] && in_array($m['permission'], $pondokOnlyPerms, true)) {
                 continue;
             }
             if (str_contains(mb_strtolower($m['title']), $qLower) || str_contains($m['keywords'], $qLower)) {
@@ -404,9 +427,9 @@ class QuickSearchController extends Controller
             ];
         }
 
-        // Scope room aktif untuk mengisolasi hasil pencarian lintas lembaga
-        $scopedFormal = Lembaga::activeScopedFormal($authUser);
-        $activeRoom = $scopedFormal ? $scopedFormal->kode : session('active_lembaga');
+        // Scope room & lokasi aktif untuk mengisolasi hasil pencarian lintas lembaga / lokasi pondok
+        $scopedFormal = $pondokCtx['formal_lembaga'];
+        $activeLokasi = $pondokCtx['single_lokasi'];
 
         // 2. Data Siswa (Dapat dicari oleh Yayasan, Admin Lembaga, Guru, atau pemegang izin siswa)
         $canSearchSiswa = !$authUser 
@@ -417,7 +440,7 @@ class QuickSearchController extends Controller
         if ($canSearchSiswa) {
             try {
                 $siswas = Siswa::query()
-                    ->forLembaga($activeRoom)
+                    ->forActiveContext($authUser)
                     ->where(function($query) use ($q, $qLower) {
                         $query->whereRaw('LOWER(nama_lengkap) LIKE ?', ["%{$qLower}%"])
                             ->orWhere('nama_lengkap', 'like', "%{$q}%")
@@ -456,7 +479,7 @@ class QuickSearchController extends Controller
                 // Fallback query tanpa relasi jika schema relasi belum termigrasi
                 try {
                     $siswas = Siswa::query()
-                        ->forLembaga($activeRoom)
+                        ->forActiveContext($authUser)
                         ->where(function($query) use ($q, $qLower) {
                             $query->whereRaw('LOWER(nama_lengkap) LIKE ?', ["%{$qLower}%"])
                                 ->orWhere('nama_lengkap', 'like', "%{$q}%")
@@ -496,6 +519,11 @@ class QuickSearchController extends Controller
                 $usersQuery = User::query();
                 if ($scopedFormal) {
                     $usersQuery->forLembagaModel($scopedFormal);
+                } elseif ($activeLokasi !== null) {
+                    $usersQuery->where(function ($sub) use ($activeLokasi) {
+                        $sub->where('is_guru_pondok', true)
+                            ->orWhere('lokasi_pondok', $activeLokasi);
+                    })->forLokasiPondok($activeLokasi, true);
                 } elseif ($authUser && !$authUser->isYayasan()) {
                     $allowedIds = $authUser->accessibleLembagas()->pluck('id')->all();
                     if (!empty($allowedIds)) {
@@ -549,7 +577,7 @@ class QuickSearchController extends Controller
         if (!$authUser || $authUser->canDo('pendaftaran', 'view') || $authUser->isYayasan()) {
             try {
                 $pendaftar = Pendaftaran::query()
-                    ->forLembaga($activeRoom)
+                    ->forActiveContext($authUser)
                     ->where(function($query) use ($q, $qLower) {
                         $query->whereRaw('LOWER(nama_lengkap) LIKE ?', ["%{$qLower}%"])
                             ->orWhere('nama_lengkap', 'like', "%{$q}%")

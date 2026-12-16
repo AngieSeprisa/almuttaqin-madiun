@@ -9,6 +9,7 @@ use App\Models\MasterSesi;
 use App\Models\Presensi;
 use App\Models\Siswa;
 use App\Models\User;
+use App\Support\PondokLokasi;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -21,15 +22,21 @@ class PresensiDashboardController extends Controller
     {
         $now = Carbon::now('Asia/Jakarta');
         $currentTime = $now->format('H:i:s');
-        $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
+        $authUser = auth()->user();
+        $pondokCtx = PondokLokasi::resolveContext($authUser);
+        $scopedFormal = $pondokCtx['formal_lembaga'];
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
 
         $defaultTab = $scopedFormal ? 'sekolah' : 'pondok';
         $initialTab = in_array($request->get('tab'), ['pondok', 'sekolah', 'pegawai'], true)
             ? $request->get('tab')
             : $defaultTab;
 
-        // 1. Ambil Sesi yang sedang aktif saat ini sesuai tab awal
+        // 1. Ambil Sesi yang sedang aktif saat ini sesuai tab awal & lokasi pondok
         $sesiQuery = MasterSesi::query();
+        if ($activeLokasi !== null) {
+            $sesiQuery->forLokasiPondok($activeLokasi);
+        }
         if ($initialTab === 'pegawai') {
             $sesiQuery->where('kategori', 'pegawai');
         } elseif ($initialTab === 'sekolah') {
@@ -49,19 +56,20 @@ class PresensiDashboardController extends Controller
                 ->first() ?: (clone $sesiQuery)->first();
         }
 
-        // Fallback global jika kategori belum memiliki master_sesis
+        // Fallback global dalam lingkup lokasi jika kategori belum memiliki master_sesis
         if (!$activeSesi) {
-            $activeSesi = MasterSesi::where('jam_mulai', '<=', $currentTime)
+            $fbSesi = MasterSesi::forLokasiPondok($activeLokasi);
+            $activeSesi = (clone $fbSesi)->where('jam_mulai', '<=', $currentTime)
                 ->where('jam_selesai', '>=', $currentTime)
-                ->first() ?: MasterSesi::first();
+                ->first() ?: $fbSesi->first();
         }
 
-        $allSesis = MasterSesi::orderBy('jam_mulai')->get();
-        $allDevices = MasterDevice::where('status_aktif', true)->get();
-        $totalDevicesCount = MasterDevice::count();
+        $allSesis = MasterSesi::forLokasiPondok($activeLokasi)->orderBy('jam_mulai')->get();
+        $allDevices = MasterDevice::forLokasiPondok($activeLokasi)->where('status_aktif', true)->get();
+        $totalDevicesCount = MasterDevice::forLokasiPondok($activeLokasi)->count();
 
-        // 2. Daftar Kamar untuk Filter Pondok
-        $kamars = Kamar::daftarNamaKamarAktif();
+        // 2. Daftar Kamar untuk Filter Pondok sesuai lokasi aktif
+        $kamars = Kamar::daftarNamaKamarAktif($activeLokasi);
 
         return view('dashboard-presensi', compact(
             'activeSesi',
@@ -116,15 +124,24 @@ class PresensiDashboardController extends Controller
             }
         }
 
-        $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
+        $authUser = auth()->user();
+        $pondokCtx = PondokLokasi::resolveContext($authUser);
+        $scopedFormal = $pondokCtx['formal_lembaga'];
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
 
-        // Live Feed 12 Tap Terakhir (discope ke room formal bila aktif)
+        // Live Feed 12 Tap Terakhir (discope ke room formal maupun lokasi pondok bila aktif)
         $liveFeedsQuery = Presensi::with(['sesi', 'siswa', 'user'])
             ->whereDate('waktu_tap', $today);
 
-        if ($scopedFormal) {
-            $scopedSiswaIds = Siswa::forLembaga($scopedFormal->kode)->pluck('id')->all();
-            $scopedUserIds = User::forLembagaModel($scopedFormal)->pluck('id')->all();
+        if ($scopedFormal || $pondokCtx['lokasi_pondok'] !== null) {
+            $scopedSiswaIds = Siswa::forActiveContext($authUser)->pluck('id')->all();
+            $scopedUserQuery = User::query();
+            if ($scopedFormal) {
+                $scopedUserQuery->forLembagaModel($scopedFormal);
+            } elseif ($activeLokasi !== null) {
+                $scopedUserQuery->forLokasiPondok($activeLokasi, true);
+            }
+            $scopedUserIds = $scopedUserQuery->pluck('id')->all();
             $liveFeedsQuery->where(function ($q) use ($scopedSiswaIds, $scopedUserIds) {
                 $q->where(function ($s) use ($scopedSiswaIds) {
                     $s->where('tipe_entitas', 'santri')
@@ -169,6 +186,8 @@ class PresensiDashboardController extends Controller
             $querySantri = Siswa::where('status', 'aktif');
             if ($scopedFormal) {
                 $querySantri->forLembaga($scopedFormal->kode);
+            } else {
+                $querySantri->forLokasiPondok($activeLokasi ?: PondokLokasi::SEMUA);
             }
             if ($kamar && $kamar !== 'all') {
                 $querySantri->where('kamar', $kamar);
@@ -211,6 +230,10 @@ class PresensiDashboardController extends Controller
             $sekolahQuery = Siswa::where('status', 'aktif');
             if ($scopedFormal) {
                 $sekolahQuery->forLembaga($scopedFormal->kode);
+            } elseif ($activeLokasi !== null) {
+                $sekolahQuery->forLokasiPondok($activeLokasi)
+                    ->whereNotNull('jenjang')
+                    ->whereRaw('LOWER(TRIM(jenjang)) != ?', ['reguler']);
             } else {
                 $sekolahQuery->whereNotNull('jenjang')
                     ->whereRaw('LOWER(TRIM(jenjang)) != ?', ['reguler']);
@@ -257,6 +280,8 @@ class PresensiDashboardController extends Controller
             $pegawaiQuery = User::with('primaryLembaga');
             if ($scopedFormal) {
                 $pegawaiQuery->forLembagaModel($scopedFormal);
+            } elseif ($activeLokasi !== null) {
+                $pegawaiQuery->forLokasiPondok($activeLokasi, true);
             }
             $targetEntities = $pegawaiQuery->orderBy('name')->get();
             $totalTarget = $targetEntities->count();

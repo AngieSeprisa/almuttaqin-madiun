@@ -6,6 +6,7 @@ use App\Models\Lembaga;
 use App\Models\PermissionTemplate;
 use App\Models\User;
 use App\Models\UserPermission;
+use App\Support\PondokLokasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -147,6 +148,14 @@ class UserController extends Controller
         if (!$inScope || $target->isYayasan()) {
             abort(403, 'Anda tidak memiliki akses untuk mengelola pengguna lembaga lain.');
         }
+
+        $lockedLokasi = $authUser->lockedPondokLokasi();
+        if ($lockedLokasi !== null) {
+            $targetLokasi = PondokLokasi::normalize($target->lokasi_pondok, false);
+            if ($targetLokasi !== $lockedLokasi) {
+                abort(403, 'Anda hanya dapat mengelola akun pengguna pada lokasi ' . PondokLokasi::shortLabel($lockedLokasi) . '.');
+            }
+        }
     }
 
     /**
@@ -178,6 +187,11 @@ class UserController extends Controller
                   ->where(function ($q) {
                       $q->where('approval_status', 'approved')->orWhereNull('approval_status');
                   });
+
+            $lockedLokasi = $authUser->lockedPondokLokasi();
+            if ($lockedLokasi !== null && !$scopedFormal) {
+                $query->where('lokasi_pondok', $lockedLokasi);
+            }
         } else {
             $lembagas = Lembaga::where('is_active', true)->orderBy('urutan')->get();
             if ($request->filled('lembaga_id')) {
@@ -218,6 +232,34 @@ class UserController extends Controller
 
         if ($request->filled('role')) {
             $query->where('role', $request->role);
+        }
+
+        if ($request->filled('lokasi_pondok')) {
+            $lokFilter = PondokLokasi::normalize((string) $request->input('lokasi_pondok'), true);
+            if (in_array($lokFilter, [PondokLokasi::PONDOK, PondokLokasi::RUSUN], true)) {
+                $query->where('lokasi_pondok', $lokFilter);
+            } elseif ($lokFilter === PondokLokasi::SEMUA) {
+                $query->where(function ($q) {
+                    $q->whereNull('lokasi_pondok')->orWhere('lokasi_pondok', '')->orWhere('lokasi_pondok', PondokLokasi::SEMUA);
+                });
+            }
+        } elseif ($authUser && $authUser->isYayasan()) {
+            $ctxLokasi = PondokLokasi::activeSingleLokasi($authUser);
+            if ($ctxLokasi !== null && !$request->filled('lembaga_id')) {
+                $pondokLemId = Lembaga::where('kode', 'pondok')->value('id');
+                if ($pondokLemId) {
+                    $query->where(function ($q) use ($pondokLemId, $ctxLokasi) {
+                        $q->where('lokasi_pondok', $ctxLokasi)
+                          ->orWhere(function ($sub) use ($pondokLemId) {
+                              $sub->whereNull('lokasi_pondok')
+                                  ->where(function ($l) use ($pondokLemId) {
+                                      $l->where('primary_lembaga_id', $pondokLemId)
+                                        ->orWhereHas('lembagas', fn ($rel) => $rel->where('lembagas.id', $pondokLemId));
+                                  });
+                          });
+                    });
+                }
+            }
         }
 
         $users = $query->latest('id')->paginate(15)->withQueryString();
@@ -300,11 +342,12 @@ class UserController extends Controller
             'name'        => 'required|string|min:3|max:255',
             'email'       => 'nullable|email|unique:users,email|max:255',
             'password'    => 'required|string|min:8',
-            'role'        => "required|in:{$allowedRoles}",
-            'jabatan'     => 'nullable|string|max:100',
-            'lembagas'    => 'required|array|min:1',
-            'lembagas.*'  => 'exists:lembagas,id',
-            'is_active'   => 'nullable|boolean',
+            'role'          => "required|in:{$allowedRoles}",
+            'jabatan'       => 'nullable|string|max:100',
+            'lembagas'      => 'required|array|min:1',
+            'lembagas.*'    => 'exists:lembagas,id',
+            'lokasi_pondok' => 'nullable|in:pondok,rusun,semua',
+            'is_active'     => 'nullable|boolean',
         ], [
             'name.required'       => 'Nama lengkap wajib diisi sebagai ID login.',
             'name.min'            => 'Nama lengkap minimal 3 karakter.',
@@ -357,6 +400,13 @@ class UserController extends Controller
             }
         }
 
+        $lokasiPondok = PondokLokasi::normalize($validated['lokasi_pondok'] ?? null, false);
+        if ($validated['role'] === 'yayasan') {
+            $lokasiPondok = null;
+        } elseif ($authUser && !$authUser->isYayasan() && $authUser->lockedPondokLokasi() !== null) {
+            $lokasiPondok = $authUser->lockedPondokLokasi();
+        }
+
         $user = User::create([
             'name'                 => $validated['name'],
             'email'                => $validated['email'] ?? null,
@@ -364,6 +414,7 @@ class UserController extends Controller
             'role'                 => $validated['role'],
             'jabatan'              => $validated['jabatan'] ?? null,
             'primary_lembaga_id'   => $primaryLembagaId,
+            'lokasi_pondok'        => $lokasiPondok,
             'is_active'            => $request->boolean('is_active', true),
             'approval_status'      => 'approved',
             'approved_by'          => $authUser?->id,
@@ -457,11 +508,12 @@ class UserController extends Controller
             'name'        => 'required|string|min:3|max:255',
             'email'       => ['nullable', 'email', 'max:255', Rule::unique('users')->ignore($pengguna->id)],
             'password'    => 'nullable|string|min:8',
-            'role'        => "required|in:{$allowedRoles}",
-            'jabatan'     => 'nullable|string|max:100',
-            'lembagas'    => 'required|array|min:1',
-            'lembagas.*'  => 'exists:lembagas,id',
-            'is_active'   => 'nullable|boolean',
+            'role'          => "required|in:{$allowedRoles}",
+            'jabatan'       => 'nullable|string|max:100',
+            'lembagas'      => 'required|array|min:1',
+            'lembagas.*'    => 'exists:lembagas,id',
+            'lokasi_pondok' => 'nullable|in:pondok,rusun,semua',
+            'is_active'     => 'nullable|boolean',
         ], [
             'name.required'       => 'Nama lengkap wajib diisi sebagai ID login.',
             'name.min'            => 'Nama lengkap minimal 3 karakter.',
@@ -515,12 +567,23 @@ class UserController extends Controller
             }
         }
 
+        $lokasiPondok = $pengguna->lokasi_pondok;
+        if ($request->has('lokasi_pondok')) {
+            $lokasiPondok = PondokLokasi::normalize($validated['lokasi_pondok'] ?? null, false);
+        }
+        if ($validated['role'] === 'yayasan') {
+            $lokasiPondok = null;
+        } elseif ($authUser && !$authUser->isYayasan() && $authUser->lockedPondokLokasi() !== null) {
+            $lokasiPondok = $authUser->lockedPondokLokasi();
+        }
+
         $updateData = [
             'name'               => $validated['name'],
             'email'              => $validated['email'] ?? null,
             'role'               => $validated['role'],
             'jabatan'            => $validated['jabatan'] ?? null,
             'primary_lembaga_id' => $primaryLembagaId,
+            'lokasi_pondok'      => $lokasiPondok,
             'is_active'          => $request->boolean('is_active'),
         ];
 
@@ -594,6 +657,7 @@ class UserController extends Controller
             'role'                   => 'required|in:yayasan,admin_lembaga,guru',
             'lembagas'               => 'required|array|min:1',
             'lembagas.*'             => 'integer|exists:lembagas,id',
+            'lokasi_pondok'          => 'nullable|in:pondok,rusun,semua',
             'permission_template_id' => 'nullable|integer|exists:permission_templates,id',
             'approval_note'          => 'nullable|string|max:500',
         ], [
@@ -624,9 +688,22 @@ class UserController extends Controller
             }
         }
 
+        $selectedTemplate = !empty($validated['permission_template_id'])
+            ? PermissionTemplate::find($validated['permission_template_id'])
+            : null;
+
+        $approveLokasi = $request->filled('lokasi_pondok')
+            ? PondokLokasi::normalize($validated['lokasi_pondok'], false)
+            : ($selectedTemplate ? PondokLokasi::normalize($selectedTemplate->lokasi_pondok, false) : null);
+
+        if ($validated['role'] === 'yayasan') {
+            $approveLokasi = null;
+        }
+
         $pengguna->update([
             'role'                 => $validated['role'],
             'primary_lembaga_id'   => $primaryLembagaId,
+            'lokasi_pondok'        => $approveLokasi,
             'is_active'            => true,
             'approval_status'      => 'approved',
             'approved_by'          => $authUser->id,
@@ -637,23 +714,21 @@ class UserController extends Controller
 
         $pengguna->lembagas()->sync($lembagaIds);
 
-        if (!empty($validated['permission_template_id'])) {
-            $template = PermissionTemplate::find($validated['permission_template_id']);
-            if ($template && is_array($template->permissions)) {
-                $permissionsInput = [];
-                foreach ($template->permissions as $menuCode => $actions) {
-                    if (!is_array($actions)) {
-                        continue;
-                    }
-                    $permissionsInput[$menuCode] = [
-                        'view'   => in_array('view', $actions, true),
-                        'create' => in_array('create', $actions, true),
-                        'edit'   => in_array('edit', $actions, true),
-                        'delete' => in_array('delete', $actions, true),
-                    ];
+        if ($selectedTemplate && is_array($selectedTemplate->permissions)) {
+            $template = $selectedTemplate;
+            $permissionsInput = [];
+            foreach ($template->permissions as $menuCode => $actions) {
+                if (!is_array($actions)) {
+                    continue;
                 }
-                $this->savePermissions($pengguna, $permissionsInput);
+                $permissionsInput[$menuCode] = [
+                    'view'   => in_array('view', $actions, true),
+                    'create' => in_array('create', $actions, true),
+                    'edit'   => in_array('edit', $actions, true),
+                    'delete' => in_array('delete', $actions, true),
+                ];
             }
+            $this->savePermissions($pengguna, $permissionsInput);
         }
 
         return redirect()->route('pengguna.index')

@@ -44,6 +44,7 @@ class User extends Authenticatable
         'primary_lembaga_id',
         'is_guru_sekolah',
         'is_guru_pondok',
+        'lokasi_pondok',
         'pondok_kelas_ids',
         'pondok_materi',
         'pondok_catatan',
@@ -547,14 +548,12 @@ class User extends Authenticatable
         }
 
         if ($this->role === 'admin_lembaga' && in_array($menuCode, [
-            'pondok', 'materi_pondok', 'target_pengajian', 'jurnal_mengaji', 'capaian_materi',
             'perpustakaan', 'daftar_buku', 'pinjam_buku',
-            'presensi', 'rekap_absensi', 'rekap_pondok', 'rekap_sholat', 'rekap_pengajian', 'rekap_sekolah', 'rekap_guru',
+            'presensi', 'rekap_absensi', 'rekap_sekolah', 'rekap_guru',
             'pengaturan_absensi', 'pengaturan_sekolah', 'pengaturan_sesi', 'monitor_rfid', 'guru_sekolah',
             'plotting_mapel', 'plotting_kelas', 'plotting_ekskul', 'ekskul', 'jurnal_ekskul', 'rekap_ekskul',
             'jadwal_pelajaran', 'jadwal_saya',
             'data_master', 'master_kelas', 'master_jam', 'master_lembaga', 'master_import_siswa',
-            'perizinan', 'perizinan_haid',
             'pelanggaran', 'pelanggaran_input', 'pelanggaran_rekap',
             'analisis', 'analisis_ketertiban'
         ], true)) {
@@ -669,6 +668,73 @@ class User extends Authenticatable
             return [];
         }
         return array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0)));
+    }
+
+    /**
+     * Lokasi pondok terkunci untuk akun ini ('pondok' atau 'rusun'); null jika Yayasan / lintas lokasi.
+     */
+    public function lockedPondokLokasi(): ?string
+    {
+        if ($this->isYayasan()) {
+            return null;
+        }
+
+        $norm = \App\Support\PondokLokasi::normalize($this->lokasi_pondok, false);
+
+        return in_array($norm, [\App\Support\PondokLokasi::PONDOK, \App\Support\PondokLokasi::RUSUN], true)
+            ? $norm
+            : null;
+    }
+
+    /**
+     * Cek apakah akun ini diperbolehkan mengakses lokasi pondok tertentu ('pondok', 'rusun', atau 'semua').
+     */
+    public function canAccessPondokLokasi(string $lokasi): bool
+    {
+        if ($this->isYayasan()) {
+            return true;
+        }
+
+        $locked = $this->lockedPondokLokasi();
+        if ($locked === null) {
+            return true;
+        }
+
+        $norm = \App\Support\PondokLokasi::normalize($lokasi, true);
+
+        return $norm === $locked;
+    }
+
+    /**
+     * Label lokasi pondok akun untuk tampilan tabel & profil.
+     */
+    public function getLokasiPondokLabelAttribute(): string
+    {
+        return \App\Support\PondokLokasi::shortLabel($this->lokasi_pondok);
+    }
+
+    /**
+     * Scope guru/pengurus pondok sesuai lokasi aktif ('pondok' / 'rusun').
+     * Akun lintas-lokasi (lokasi_pondok = null/'semua') tetap terlihat di kedua lokasi
+     * kecuali diminta strictOnly = true.
+     */
+    public function scopeForLokasiPondok($query, ?string $lokasi, bool $includeSemua = true)
+    {
+        $norm = \App\Support\PondokLokasi::normalize($lokasi, true);
+        if ($norm === null || $norm === \App\Support\PondokLokasi::SEMUA) {
+            return $query;
+        }
+
+        if ($includeSemua) {
+            return $query->where(function ($q) use ($norm) {
+                $q->where('users.lokasi_pondok', $norm)
+                  ->orWhereNull('users.lokasi_pondok')
+                  ->orWhere('users.lokasi_pondok', '')
+                  ->orWhere('users.lokasi_pondok', \App\Support\PondokLokasi::SEMUA);
+            });
+        }
+
+        return $query->where('users.lokasi_pondok', $norm);
     }
 
     /**

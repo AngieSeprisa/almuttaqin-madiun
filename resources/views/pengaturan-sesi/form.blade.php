@@ -360,6 +360,29 @@ document.addEventListener('alpine:init', function() {
                             <span class="sesi-field-hint">Kategori sesi untuk pengelompokan rekap absensi.</span>
                         </div>
 
+                        {{-- Lokasi Asrama Pondok (Pondok vs Rusun Santri) --}}
+                        <div class="sesi-field-group">
+                            <label for="lokasi_pondok" class="sesi-field-label">
+                                Lokasi Pondok
+                            </label>
+                            @php
+                                $selectedLokasiSesi = old('lokasi_pondok', ($sesi->lokasi_pondok ?? null) ?: ($activeLokasi ?? 'pondok'));
+                            @endphp
+                            @if(!empty($activeLokasi) && auth()->user()?->lockedPondokLokasi())
+                                <input type="hidden" name="lokasi_pondok" value="{{ $activeLokasi }}">
+                                <div class="sesi-input" style="background:var(--bg-body,#f8fafc); font-weight:600;">
+                                    {{ \App\Support\PondokLokasi::detailLabel($activeLokasi) }}
+                                </div>
+                            @else
+                                <select name="lokasi_pondok" id="lokasi_pondok" class="sesi-select">
+                                    <option value="pondok" {{ $selectedLokasiSesi === 'pondok' ? 'selected' : '' }}>Pondok (SMP &amp; Reguler)</option>
+                                    <option value="rusun" {{ $selectedLokasiSesi === 'rusun' ? 'selected' : '' }}>Rusun Santri (SMA)</option>
+                                    <option value="semua" {{ $selectedLokasiSesi === 'semua' ? 'selected' : '' }}>Semua Lokasi (Pondok &amp; Rusun)</option>
+                                </select>
+                            @endif
+                            <span class="sesi-field-hint">Pisahkan jadwal sesi untuk Pondok atau Rusun Santri.</span>
+                        </div>
+
                         {{-- Jam Mulai --}}
                         <div class="sesi-field-group">
                             <label for="jam_mulai" class="sesi-field-label">

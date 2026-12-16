@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Lembaga;
 use App\Models\PenerimaanGelombang;
 use App\Models\PenerimaanSantri;
+use App\Support\PondokLokasi;
 use App\Support\SpmbFormSchema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,13 +16,13 @@ class PenerimaanSantriController extends Controller
 {
     protected function ensureEventInActiveRoom(PenerimaanSantri $event): void
     {
-        $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
-        if (!$scopedFormal) {
+        $ctx = PondokLokasi::resolveContext(auth()->user());
+        if ($ctx['room_type'] === 'yayasan' && $ctx['lokasi_pondok'] === null) {
             return;
         }
 
         $q = PenerimaanSantri::whereKey($event->id);
-        $this->applyRoomScope($q, $scopedFormal->kode);
+        $this->applyRoomScope($q, $ctx['room_kode']);
         if (!$q->exists()) {
             abort(403, 'Anda tidak memiliki akses ke link penerimaan lembaga lain.');
         }
@@ -263,11 +264,17 @@ class PenerimaanSantriController extends Controller
 
     protected function applyRoomScope($query, ?string $activeRoom): void
     {
-        if (Lembaga::isGlobalRoom($activeRoom)) {
+        $ctx = PondokLokasi::resolveContext(auth()->user(), $activeRoom);
+        $aliases = [];
+
+        if ($ctx['room_type'] === 'formal' && $ctx['formal_lembaga']) {
+            $aliases = array_map('strtolower', Lembaga::jenjangAliasesForRoom($ctx['formal_lembaga']->kode));
+        } elseif ($ctx['lokasi_pondok'] !== null) {
+            $aliases = PondokLokasi::jenjangAliasesForLokasi($ctx['lokasi_pondok']);
+        } else {
             return;
         }
 
-        $aliases = array_map('strtolower', Lembaga::jenjangAliasesForRoom($activeRoom));
         if (empty($aliases)) {
             return;
         }

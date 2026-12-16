@@ -12,6 +12,7 @@ use App\Models\PerizinanSambang;
 use App\Models\PondokJurnalMengaji;
 use App\Models\Presensi;
 use App\Models\Siswa;
+use App\Support\PondokLokasi;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -484,8 +485,10 @@ class RekapPondokController extends Controller
             'pengajian' => 'Pengajian',
         ];
 
-        // B. Master Sesi List
-        $masterSesiQuery = MasterSesi::with(['allocations']);
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi(auth()->user());
+
+        // B. Master Sesi List (tersaring sesuai lokasi pondok aktif)
+        $masterSesiQuery = MasterSesi::with(['allocations'])->forLokasiPondok($activeLokasi);
         if ($kategori === 'sholat') {
             $masterSesiQuery->where(function ($q) {
                 $q->where('kategori', 'sholat')
@@ -547,8 +550,10 @@ class RekapPondokController extends Controller
             }
         }
 
-        // D. Daftar Kelas Sekolah
-        $kelasList = Classroom::where('is_active', true)
+        // D. Daftar Kelas Sekolah (tersaring sesuai lokasi pondok: Pondok = SMP, Rusun = SMA, Semua = SMP & SMA)
+        $kelasQuery = Classroom::where('is_active', true);
+        PondokLokasi::applyJenjangColumnFilter($kelasQuery, 'jenjang', $activeLokasi ?: PondokLokasi::SEMUA, false);
+        $kelasList = $kelasQuery
             ->orderBy('urutan')
             ->orderBy('nama_kelas')
             ->pluck('nama_kelas')
@@ -557,7 +562,8 @@ class RekapPondokController extends Controller
             ->values();
 
         if ($kelasList->isEmpty()) {
-            $kelasList = Siswa::whereNotNull('kelas')
+            $kelasList = Siswa::forLokasiPondok($activeLokasi ?: PondokLokasi::SEMUA)
+                ->whereNotNull('kelas')
                 ->where('kelas', '!=', '')
                 ->where('kelas', '!=', '-')
                 ->distinct()
@@ -566,15 +572,16 @@ class RekapPondokController extends Controller
                 ->values();
         }
 
-        // E. Daftar Kamar Asrama
+        // E. Daftar Kamar Asrama (sesuai lokasi pondok aktif)
         if (class_exists(Kamar::class) && method_exists(Kamar::class, 'daftarNamaKamarAktif')) {
-            $kamarList = Kamar::daftarNamaKamarAktif();
+            $kamarList = Kamar::daftarNamaKamarAktif($activeLokasi);
         } else {
-            $kamarModels = Kamar::active()->orderBy('urutan')->orderBy('nama_kamar')->get();
+            $kamarModels = Kamar::active()->forLokasiPondok($activeLokasi)->orderBy('urutan')->orderBy('nama_kamar')->get();
             $kamarList = $kamarModels->pluck('nama_kamar')->filter()->unique()->values();
         }
         if ($kamarList->isEmpty()) {
-            $kamarList = Siswa::whereNotNull('kamar')
+            $kamarList = Siswa::forLokasiPondok($activeLokasi ?: PondokLokasi::SEMUA)
+                ->whereNotNull('kamar')
                 ->where('kamar', '!=', '')
                 ->where('kamar', '!=', '-')
                 ->distinct()
@@ -583,8 +590,8 @@ class RekapPondokController extends Controller
                 ->values();
         }
 
-        // F. Daftar Kelas Pengajian
-        $kelasPengajianList = MasterKelasPengajian::orderBy('nama_kelas')->get();
+        // F. Daftar Kelas Pengajian (sesuai lokasi pondok aktif)
+        $kelasPengajianList = MasterKelasPengajian::forLokasiPondok($activeLokasi)->orderBy('nama_kelas')->get();
 
         // G. Gender List
         $genderList = [
@@ -593,9 +600,9 @@ class RekapPondokController extends Controller
             'P'     => 'Putri (P)',
         ];
 
-        // 4. Ambil Santri Aktif & Terapkan Filter Target
-        // Query siswa tidak dibatasi oleh auth()->user()->id, kelas_id, atau scope wali guru/musyrif.
+        // 4. Ambil Santri Boarding Aktif sesuai Lokasi Pondok (Pondok: SMP+Reguler, Rusun: SMA, Semua: SMP+Reguler+SMA tanpa SD IT/RA)
         $allActiveSantri = Siswa::with(['pendaftaran', 'kelasPengajian'])
+            ->forLokasiPondok($activeLokasi ?: PondokLokasi::SEMUA)
             ->where(function ($q) {
                 $q->whereNull('status')
                   ->orWhere('status', '')
@@ -678,7 +685,7 @@ class RekapPondokController extends Controller
                         $isMatchJenjang = true;
                     } elseif ($filterJenjang === 'sma' && str_contains($jenjangSantri, 'sma')) {
                         $isMatchJenjang = true;
-                    } elseif ($filterJenjang === 'reguler' && (str_contains($jenjangSantri, 'reguler') || str_contains($kamarSantri, 'reguler') || (!str_contains($jenjangSantri, 'smp') && !str_contains($jenjangSantri, 'sma')))) {
+                    } elseif ($filterJenjang === 'reguler' && (str_contains($jenjangSantri, 'reguler') || str_contains($kamarSantri, 'reguler') || $jenjangSantri === '' || $jenjangSantri === 'pondok')) {
                         $isMatchJenjang = true;
                     }
 
@@ -1140,12 +1147,25 @@ class RekapPondokController extends Controller
             9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
         ];
 
-        $jenjangList = [
-            'semua'   => 'Semua Jenjang',
-            'smp'     => 'SMP AL MUTTAQIN',
-            'sma'     => 'SMA AL MUTTAQIN',
-            'reguler' => 'Reguler',
-        ];
+        if ($activeLokasi === PondokLokasi::PONDOK) {
+            $jenjangList = [
+                'semua'   => 'Semua Jenjang Pondok',
+                'smp'     => 'SMP AL MUTTAQIN',
+                'reguler' => 'Reguler',
+            ];
+        } elseif ($activeLokasi === PondokLokasi::RUSUN) {
+            $jenjangList = [
+                'sma' => 'SMA AL MUTTAQIN (Rusun)',
+            ];
+            $filterJenjang = 'sma';
+        } else {
+            $jenjangList = [
+                'semua'   => 'Semua Jenjang',
+                'smp'     => 'SMP AL MUTTAQIN',
+                'sma'     => 'SMA AL MUTTAQIN',
+                'reguler' => 'Reguler',
+            ];
+        }
 
         return [
             'kategori'             => $kategori,
@@ -1562,14 +1582,16 @@ class RekapPondokController extends Controller
      */
     public function buildRekapDataPengajian(Request $request): array
     {
-        $kelasList = MasterKelasPengajian::orderBy('nama_kelas')->get();
-        if ($kelasList->isEmpty()) {
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi(auth()->user());
+
+        if (MasterKelasPengajian::count() === 0) {
             MasterKelasPengajian::seedStandar();
-            $kelasList = MasterKelasPengajian::orderBy('nama_kelas')->get();
         }
 
+        $kelasList = MasterKelasPengajian::forLokasiPondok($activeLokasi)->orderBy('nama_kelas')->get();
+
         $selectedKelasId = $request->get('kelas_pengajian_id') ?: $request->get('kelas_ngaji');
-        if (!$selectedKelasId) {
+        if (!$selectedKelasId || !$kelasList->contains('id', (int) $selectedKelasId)) {
             $selectedKelasId = $kelasList->first()?->id;
         }
 
@@ -1662,6 +1684,8 @@ class RekapPondokController extends Controller
 
             if ($selectedKelas) {
                 $jurnalQuery->where('kelas_pengajian_id', $selectedKelas->id);
+            } elseif ($activeLokasi !== null) {
+                $jurnalQuery->whereHas('kelasPengajian', fn ($qk) => $qk->forLokasiPondok($activeLokasi));
             }
 
             $jurnalRecords = $jurnalQuery->get();
@@ -1686,8 +1710,9 @@ class RekapPondokController extends Controller
             // Abaikan jika tabel belum dimigrasikan
         }
 
-        // 3. Ambil Santri pada Kelas Pengajian terpilih (atau santri yang tercatat pada jurnal kelas ini)
+        // 3. Ambil Santri pada Kelas Pengajian terpilih (tersaring sesuai lokasi pondok aktif)
         $santriQuery = Siswa::with(['pendaftaran', 'kelasPengajian'])
+            ->forLokasiPondok($activeLokasi ?: PondokLokasi::SEMUA)
             ->where(function ($q) use ($selectedKelas, $jurnalSiswaIds) {
                 if ($selectedKelas) {
                     $q->where(function ($activeInClass) use ($selectedKelas) {
@@ -1844,7 +1869,13 @@ class RekapPondokController extends Controller
         })->unique()->sort()->values();
 
         if ($kelasSekolahList->isEmpty()) {
-            $kelasSekolahList = Classroom::where('is_active', true)->orderBy('nama_kelas')->pluck('nama_kelas')->values();
+            $clsQ = Classroom::where('is_active', true);
+            if ($activeLokasi === PondokLokasi::PONDOK) {
+                $clsQ->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(TRIM(COALESCE(jenjang, "")))'), PondokLokasi::smpAliases());
+            } elseif ($activeLokasi === PondokLokasi::RUSUN) {
+                $clsQ->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(TRIM(COALESCE(jenjang, "")))'), PondokLokasi::smaAliases());
+            }
+            $kelasSekolahList = $clsQ->orderBy('nama_kelas')->pluck('nama_kelas')->values();
         }
 
         $dateList = [];
@@ -1920,14 +1951,24 @@ class RekapPondokController extends Controller
         $newStatus = strtolower(trim($validated['status']));
 
         $siswa = Siswa::findOrFail($siswaId);
+        PondokLokasi::ensureSiswaAllowed($siswa, auth()->user(), 'Anda tidak memiliki akses mengubah status presensi santri lokasi lain.');
 
-        // Cari MasterSesi yang sesuai
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi(auth()->user());
+
+        // Cari MasterSesi yang sesuai (utamakan lokasi santri/aktif)
         $sesi = null;
         if (str_starts_with($slotKey, 'sesi_')) {
             $sesiId = (int) substr($slotKey, 5);
             $sesi = MasterSesi::find($sesiId);
         } elseif (is_numeric($slotKey)) {
             $sesi = MasterSesi::find((int) $slotKey);
+        }
+
+        if (!$sesi) {
+            $sesi = MasterSesi::forLokasiPondok($activeLokasi)->where(function ($q) use ($slotKey) {
+                $q->where('kode_sesi', 'LIKE', "%{$slotKey}%")
+                  ->orWhere('nama_sesi', 'LIKE', "%{$slotKey}%");
+            })->first();
         }
 
         if (!$sesi) {

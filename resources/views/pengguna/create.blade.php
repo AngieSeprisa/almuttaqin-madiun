@@ -121,11 +121,38 @@
                 @foreach($lembagas as $lem)
                 <label style="display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:10px; border:1px solid var(--border-light); background:var(--bg-surface); cursor:pointer;">
                     <input type="checkbox" name="lembagas[]" value="{{ $lem->id }}" 
+                           data-lembaga-kode="{{ strtolower($lem->kode) }}"
                            {{ in_array($lem->id, old('lembagas', [])) ? 'checked' : '' }}
-                           class="permission-checkbox js-lembaga-check">
+                           class="permission-checkbox js-lembaga-check"
+                           onchange="syncLokasiPondokVisibility()">
                     <span style="font-size:13.5px; font-weight:600; color:var(--text-primary);">{{ $lem->nama_singkat }}</span>
                 </label>
                 @endforeach
+            </div>
+
+            @php
+                $creatorLockedLokasi = auth()->user()?->lockedPondokLokasi();
+                $defaultLokasiVal = old('lokasi_pondok', $creatorLockedLokasi ?: 'semua');
+            @endphp
+            <div id="lokasiPondokBox" style="margin-top:16px; padding-top:14px; border-top:1px dashed var(--border-light);">
+                <div class="login-field" style="max-width:380px;">
+                    <label for="lokasi_pondok" class="login-label">Lokasi Asrama Pondok (Pondok vs Rusun Santri)</label>
+                    @if($creatorLockedLokasi)
+                        <input type="hidden" name="lokasi_pondok" id="lokasi_pondok" value="{{ $creatorLockedLokasi }}">
+                        <div class="wizard-input" style="background:var(--bg-body); font-weight:600;">
+                            {{ \App\Support\PondokLokasi::detailLabel($creatorLockedLokasi) }}
+                        </div>
+                    @else
+                        <select name="lokasi_pondok" id="lokasi_pondok" class="wizard-select">
+                            <option value="semua" {{ $defaultLokasiVal === 'semua' ? 'selected' : '' }}>Semua Lokasi (Pondok &amp; Rusun)</option>
+                            <option value="pondok" {{ $defaultLokasiVal === 'pondok' ? 'selected' : '' }}>Pondok (SMP &amp; Reguler)</option>
+                            <option value="rusun" {{ $defaultLokasiVal === 'rusun' ? 'selected' : '' }}>Rusun Santri (SMA)</option>
+                        </select>
+                    @endif
+                    <small style="display:block; margin-top:4px; font-size:11.5px; color:var(--text-muted);">
+                        Tentukan lokasi tugas pengurus/musyrif saat masuk ke ruang kerja <strong>Pondok</strong>. Akun <strong>Pondok</strong> hanya melihat SMP &amp; Reguler; akun <strong>Rusun Santri</strong> hanya melihat SMA.
+                    </small>
+                </div>
             </div>
         </div>
 
@@ -359,14 +386,29 @@
         $customTemplatesPayload = ($permissionTemplates ?? collect())->mapWithKeys(function ($t) {
             return [
                 $t->id => [
-                    'default_role' => $t->default_role,
-                    'lembaga_ids'  => $t->lembaga_ids ?? [],
-                    'permissions'  => $t->permissions ?? [],
+                    'default_role'  => $t->default_role,
+                    'lembaga_ids'   => $t->lembaga_ids ?? [],
+                    'lokasi_pondok' => $t->lokasi_pondok ?? 'semua',
+                    'permissions'   => $t->permissions ?? [],
                 ],
             ];
         })->all();
     @endphp
     const customTemplatesMap = @json($customTemplatesPayload);
+
+    function syncLokasiPondokVisibility() {
+        const box = document.getElementById('lokasiPondokBox');
+        if (!box) return;
+        const pondokCb = document.querySelector('.js-lembaga-check[data-lembaga-kode="pondok"]');
+        const roleEl = document.getElementById('role');
+        if (roleEl && roleEl.value === 'yayasan') {
+            box.style.display = 'none';
+            return;
+        }
+        box.style.display = (!pondokCb || pondokCb.checked) ? '' : 'none';
+    }
+    document.addEventListener('DOMContentLoaded', syncLokasiPondokVisibility);
+    document.getElementById('role')?.addEventListener('change', syncLokasiPondokVisibility);
 
     function applyCustomTemplate(templateId) {
         if (!templateId || !customTemplatesMap[templateId]) return;
@@ -383,6 +425,12 @@
                 cb.checked = idSet.has(String(cb.value));
             });
         }
+
+        const lokEl = document.getElementById('lokasi_pondok');
+        if (lokEl && lokEl.tagName === 'SELECT' && tpl.lokasi_pondok) {
+            lokEl.value = tpl.lokasi_pondok;
+        }
+        syncLokasiPondokVisibility();
 
         document.querySelectorAll('.js-perm-check').forEach(function(cb) {
             cb.checked = false;

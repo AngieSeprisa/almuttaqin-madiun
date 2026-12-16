@@ -7,6 +7,7 @@ use App\Models\Schedule;
 use App\Models\Siswa;
 use App\Models\TimeSlot;
 use App\Support\NavigationMenu;
+use App\Support\PondokLokasi;
 use Illuminate\Http\Request;
 
 class BerandaController extends Controller
@@ -17,12 +18,13 @@ class BerandaController extends Controller
     public function index()
     {
         $activeRoom = session('active_lembaga') ?? session('active_room');
-        $scopedLembaga = Lembaga::activeScopedFormal(auth()->user(), $activeRoom);
+        $pondokCtx = PondokLokasi::resolveContext(auth()->user(), $activeRoom);
+        $scopedLembaga = $pondokCtx['formal_lembaga'];
         if ($scopedLembaga) {
             $activeRoom = $scopedLembaga->kode;
         }
 
-        $query = Siswa::query()->forLembaga($activeRoom);
+        $query = Siswa::query()->forActiveContext(auth()->user(), $activeRoom);
 
         $statistik = [
             'total_siswa'  => (clone $query)->count(),
@@ -34,7 +36,8 @@ class BerandaController extends Controller
         $lembagaSummary = null;
         if ($activeRoom === 'yayasan' || (auth()->check() && auth()->user()->isYayasan() && !$scopedLembaga)) {
             $lembagaSummary = [
-                'pondok' => Siswa::count(),
+                'pondok' => Siswa::forLokasiPondok(PondokLokasi::PONDOK)->count(),
+                'rusun'  => Siswa::forLokasiPondok(PondokLokasi::RUSUN)->count(),
             ];
             foreach (Lembaga::formalOptions() as $formal) {
                 $lembagaSummary[$formal->kode] = Siswa::forLembaga($formal->kode)->count();

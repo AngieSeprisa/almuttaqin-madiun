@@ -129,10 +129,18 @@
         <div class="stat-card">
             <div class="stat-card-header">
                 @php
-                    $berandaScopedFormal = \App\Models\Lembaga::activeScopedFormal(auth()->user(), $activeRoom ?? null);
+                    $berandaCtx = \App\Support\PondokLokasi::resolveContext(auth()->user(), $activeRoom ?? null);
+                    $berandaScopedFormal = $berandaCtx['formal_lembaga'];
+                    $berandaTotalLabel = match (true) {
+                        $berandaScopedFormal !== null                                  => 'Siswa ' . $berandaScopedFormal->nama_singkat,
+                        $berandaCtx['single_lokasi'] === \App\Support\PondokLokasi::PONDOK => 'Santri Pondok',
+                        $berandaCtx['single_lokasi'] === \App\Support\PondokLokasi::RUSUN  => 'Santri Rusun',
+                        $berandaCtx['room_type'] === 'pondok'                          => 'Santri Boarding',
+                        default                                                        => 'Santri Keseluruhan',
+                    };
                 @endphp
                 <span class="stat-card-title">
-                    {{ $berandaScopedFormal ? 'Siswa ' . $berandaScopedFormal->nama_singkat : 'Santri Keseluruhan' }}
+                    {{ $berandaTotalLabel }}
                 </span>
                 <div class="stat-icon-wrapper stat-icon-total">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

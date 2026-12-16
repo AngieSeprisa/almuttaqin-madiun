@@ -6,6 +6,7 @@ use App\Models\Classroom;
 use App\Models\Lembaga;
 use App\Models\Pendaftaran;
 use App\Models\Siswa;
+use App\Support\PondokLokasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -161,8 +162,8 @@ class ImportSiswaController extends Controller
     {
         $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
         $activeRoom = $scopedFormal ? $scopedFormal->kode : session('active_lembaga');
-        $totalSiswa = Siswa::forLembaga($activeRoom)->count();
-        $totalPendaftaran = Pendaftaran::forLembaga($activeRoom)->count();
+        $totalSiswa = Siswa::forActiveContext(auth()->user())->count();
+        $totalPendaftaran = Pendaftaran::forActiveContext(auth()->user())->count();
         $columns = $this->columnDefinitions();
 
         return view('master.import-siswa.index', compact('activeRoom', 'totalSiswa', 'totalPendaftaran', 'columns', 'scopedFormal'));
@@ -474,12 +475,14 @@ class ImportSiswaController extends Controller
         }
 
         $types = array_column($this->columnDefinitions(), 'type', 'field');
-        $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
+        $pondokCtx = PondokLokasi::resolveContext(auth()->user());
+        $scopedFormal = $pondokCtx['formal_lembaga'];
         $activeRoom = $scopedFormal ? $scopedFormal->kode : session('active_lembaga');
+        $activeSingleLokasi = $pondokCtx['single_lokasi'];
         $classroomJenjangMap = $this->buildClassroomJenjangMap();
 
-        // Bangun indeks lookup siswa eksisting (NIK, NISN, nama exact, nama ternormalisasi) dalam room aktif
-        $existingSiswas = Siswa::with('pendaftaran')->forLembaga($activeRoom)->get();
+        // Bangun indeks lookup siswa eksisting (NIK, NISN, nama exact, nama ternormalisasi) dalam room & lokasi aktif
+        $existingSiswas = Siswa::with('pendaftaran')->forActiveContext(auth()->user())->get();
         $siswaByExactName = [];
         $siswaByNormName = [];
         $siswaByNik = [];
@@ -559,6 +562,12 @@ class ImportSiswaController extends Controller
                 $explicitJenjang = $data['jenjang'] ?? null;
                 if ($scopedFormal) {
                     $explicitJenjang = $scopedFormal->jenjang_key;
+                } elseif ($activeSingleLokasi === PondokLokasi::RUSUN) {
+                    $explicitJenjang = PondokLokasi::defaultJenjang(auth()->user());
+                } elseif ($activeSingleLokasi === PondokLokasi::PONDOK && $explicitJenjang !== null && PondokLokasi::lokasiForJenjang($explicitJenjang) !== PondokLokasi::PONDOK) {
+                    $skippedCount++;
+
+                    continue;
                 }
 
                 // Cek status eksplisit dari Excel (hanya jika kolom diisi dan tidak kosong)

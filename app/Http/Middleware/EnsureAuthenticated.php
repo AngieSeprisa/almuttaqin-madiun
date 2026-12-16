@@ -38,6 +38,17 @@ class EnsureAuthenticated
             }
         }
 
+        // Inisialisasi & kunci active_lokasi_pondok untuk akun yang terikat ke 1 lokasi (Pondok / Rusun Santri)
+        $lockedLokasi = $user->lockedPondokLokasi();
+        if ($lockedLokasi !== null) {
+            $request->session()->put('active_lokasi_pondok', $lockedLokasi);
+        } else {
+            $sessionLokasi = \App\Support\PondokLokasi::normalize($request->session()->get('active_lokasi_pondok'), true);
+            if ($sessionLokasi === null) {
+                $request->session()->put('active_lokasi_pondok', \App\Support\PondokLokasi::SEMUA);
+            }
+        }
+
         return $next($request);
     }
 }

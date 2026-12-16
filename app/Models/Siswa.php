@@ -241,6 +241,37 @@ class Siswa extends Model
     }
 
     /**
+     * Lokasi asrama/pondok otomatis berdasarkan jenjang:
+     * - SMA              -> 'rusun'
+     * - SMP / Reguler    -> 'pondok'
+     * - SD IT / RA / dll -> null (bukan santri asrama)
+     */
+    public function getLokasiPondokAttribute(): ?string
+    {
+        return \App\Support\PondokLokasi::lokasiForSiswa($this);
+    }
+
+    /**
+     * Scope filter santri berdasarkan lokasi pondok ('pondok', 'rusun', atau 'semua' boarding).
+     */
+    public function scopeForLokasiPondok(Builder $query, ?string $lokasi): Builder
+    {
+        if ($lokasi === null || trim($lokasi) === '') {
+            return $query;
+        }
+
+        return \App\Support\PondokLokasi::applySiswaLokasiFilter($query, $lokasi);
+    }
+
+    /**
+     * Scope terpadu mengikuti konteks aktif (Sekolah Formal / Lokasi Pondok / Semua Boarding / Yayasan).
+     */
+    public function scopeForActiveContext(Builder $query, ?User $user = null, ?string $roomKode = null): Builder
+    {
+        return \App\Support\PondokLokasi::applySiswaQueryScope($query, $user, $roomKode);
+    }
+
+    /**
      * Scope filter santri/siswa berdasarkan room/lembaga yang aktif.
      * Room 'pondok' & 'yayasan' menampilkan semua santri,
      * sedangkan room lembaga formal (SMP, SMA, SD IT, RA, dll) hanya menyaring siswa lembaga tersebut.

@@ -99,6 +99,7 @@ Route::middleware('auth')->group(function () {
         ->whereIn('kategori', ['utama', 'sekolah', 'pondok', 'presensi', 'pengaturan', 'lainnya'])
         ->name('menu.category');
     Route::get('/switch-lembaga/{kode}', [AuthController::class, 'switchLembaga'])->name('switch-lembaga');
+    Route::get('/switch-lokasi-pondok/{lokasi}', [AuthController::class, 'switchLokasiPondok'])->name('switch-lokasi-pondok');
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('/profile/registrasi-mapel', [ProfileController::class, 'ajukanMapel'])->name('profile.registrasi-mapel');

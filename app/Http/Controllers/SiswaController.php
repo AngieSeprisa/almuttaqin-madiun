@@ -6,20 +6,18 @@ use App\Models\Kamar;
 use App\Models\Lembaga;
 use App\Models\Pendaftaran;
 use App\Models\Siswa;
+use App\Support\PondokLokasi;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class SiswaController extends Controller
 {
     /**
-     * Pastikan siswa berada di dalam room lembaga aktif (mencegah akses lintas lembaga).
+     * Pastikan siswa berada di dalam room lembaga / lokasi pondok aktif (mencegah akses lintas lembaga & lintas lokasi).
      */
     protected function ensureSiswaInActiveRoom(Siswa $siswa): void
     {
-        $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
-        if ($scopedFormal && !Siswa::forLembaga($scopedFormal->kode)->whereKey($siswa->id)->exists()) {
-            abort(403, 'Anda tidak memiliki akses ke data siswa lembaga lain.');
-        }
+        PondokLokasi::ensureSiswaAllowed($siswa, auth()->user(), 'Anda tidak memiliki akses ke data siswa lembaga/lokasi lain.');
     }
 
     /**
@@ -27,8 +25,10 @@ class SiswaController extends Controller
      */
     public function index(Request $request)
     {
-        $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
+        $pondokCtx = PondokLokasi::resolveContext(auth()->user());
+        $scopedFormal = $pondokCtx['formal_lembaga'];
         $activeRoom = $scopedFormal ? $scopedFormal->kode : session('active_lembaga');
+        $activeLokasi = $pondokCtx['single_lokasi'];
         $query = Siswa::query()
             ->with('pendaftaran')
             ->where(function ($q) {
@@ -36,11 +36,12 @@ class SiswaController extends Controller
                   ->orWhereNull('status');
             });
 
-        // Filter berdasarkan ruang kerja/lembaga aktif
-        $query->forLembaga($activeRoom);
+        // Filter berdasarkan ruang kerja / lokasi pondok aktif
+        $query->forActiveContext(auth()->user());
 
-        // Filter berdasarkan jenjang (hanya berlaku di room global Yayasan/Pondok)
-        if (!$scopedFormal && $request->filled('jenjang')) {
+        // Filter berdasarkan jenjang (hanya berlaku bila masih terdapat lebih dari 1 opsi jenjang)
+        $allowedJenjangs = PondokLokasi::allowedJenjangOptions(auth()->user());
+        if (!$scopedFormal && count($allowedJenjangs) > 1 && $request->filled('jenjang')) {
             $jenjang = trim((string) $request->jenjang);
             if (strcasecmp($jenjang, 'Reguler') === 0) {
                 $query->where(function ($q) {
@@ -87,14 +88,12 @@ class SiswaController extends Controller
 
         $siswa = $query->latest('id')->get();
 
-        // Ambil daftar unik kamar dari master kamars + data siswa
-        $kamars = Kamar::daftarNamaKamarAktif();
+        // Ambil daftar unik kamar dari master kamars + data siswa sesuai lokasi aktif
+        $kamars = Kamar::daftarNamaKamarAktif($activeLokasi);
 
-        $jenjangList = $scopedFormal
-            ? [$scopedFormal->jenjang_key]
-            : Lembaga::allJenjangOptions(true);
+        $jenjangList = $allowedJenjangs;
 
-        return view('siswa', compact('siswa', 'activeRoom', 'kamars', 'jenjangList', 'scopedFormal'));
+        return view('siswa', compact('siswa', 'activeRoom', 'kamars', 'jenjangList', 'scopedFormal', 'pondokCtx'));
     }
 
     /**
@@ -102,15 +101,21 @@ class SiswaController extends Controller
      */
     public function store(Request $request)
     {
-        $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
-        $activeRoom = $scopedFormal ? $scopedFormal->kode : session('active_lembaga');
-        $defaultJenjang = Lembaga::defaultJenjangForRoom($activeRoom);
-        $allowedJenjangs = Lembaga::allJenjangOptions(true);
+        $pondokCtx = PondokLokasi::resolveContext(auth()->user());
+        $scopedFormal = $pondokCtx['formal_lembaga'];
+        $defaultJenjang = PondokLokasi::defaultJenjang(auth()->user());
+        $allowedJenjangs = PondokLokasi::allowedJenjangOptions(auth()->user());
+        $isForcedSingleJenjang = $scopedFormal !== null || $pondokCtx['single_lokasi'] === PondokLokasi::RUSUN;
+
+        $jenjangRules = ['nullable', 'string', 'max:50'];
+        if (!$isForcedSingleJenjang) {
+            $jenjangRules[] = Rule::in($allowedJenjangs);
+        }
 
         $validated = $request->validate([
             'nama_lengkap' => 'required|string|max:255',
             'nis'          => 'nullable|string|max:50',
-            'jenjang'      => ['nullable', 'string', 'max:50', Rule::in($allowedJenjangs)],
+            'jenjang'      => $jenjangRules,
             'kamar'        => 'required|string|max:100',
             'status'       => 'required|in:aktif,pulang,sakit',
         ], [
@@ -120,8 +125,10 @@ class SiswaController extends Controller
             'status.in'             => 'Status santri tidak valid.',
         ]);
 
-        // Kunci jenjang sesuai room formal aktif agar tidak bisa menyuntikkan siswa ke lembaga lain
-        $jenjang = $scopedFormal ? $scopedFormal->jenjang_key : ($validated['jenjang'] ?? $defaultJenjang);
+        // Kunci jenjang sesuai room formal aktif atau Rusun Santri (SMA)
+        $jenjang = $isForcedSingleJenjang
+            ? ($scopedFormal ? $scopedFormal->jenjang_key : $defaultJenjang)
+            : ($validated['jenjang'] ?? $defaultJenjang);
         $cleanNis = isset($validated['nis']) && trim((string) $validated['nis']) !== ''
             ? trim((string) $validated['nis'])
             : null;

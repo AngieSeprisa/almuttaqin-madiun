@@ -15,6 +15,7 @@ class Kamar extends Model
 
     protected $fillable = [
         'lembaga_id',
+        'lokasi_pondok',
         'nama_kamar',
         'kategori_asrama',
         'kapasitas',
@@ -43,6 +44,22 @@ class Kamar extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
+    }
+
+    /**
+     * Scope kamar berdasarkan lokasi pondok ('pondok' atau 'rusun').
+     */
+    public function scopeForLokasiPondok($query, ?string $lokasi)
+    {
+        return \App\Support\PondokLokasi::applyRecordLokasiFilter($query, $lokasi, false);
+    }
+
+    /**
+     * Label lokasi kamar ('Pondok' atau 'Rusun Santri').
+     */
+    public function getLokasiLabelAttribute(): string
+    {
+        return \App\Support\PondokLokasi::shortLabel($this->lokasi_pondok ?: \App\Support\PondokLokasi::PONDOK);
     }
 
     /**
@@ -76,23 +93,35 @@ class Kamar extends Model
     /**
      * Gabungkan daftar kamar aktif dari tabel kamars dan kolom siswas.kamar yang ada
      * (mengecualikan kamar placeholder kosong / "Reguler" polos).
+     * Opsional: saring sesuai lokasi pondok ('pondok' atau 'rusun').
      */
-    public static function daftarNamaKamarAktif(): Collection
+    public static function daftarNamaKamarAktif(?string $lokasiPondok = null): Collection
     {
+        $normLokasi = \App\Support\PondokLokasi::normalize($lokasiPondok, true);
+        if ($normLokasi === \App\Support\PondokLokasi::SEMUA) {
+            $normLokasi = null;
+        }
+
         $masterKamars = collect();
         if (Schema::hasTable('kamars')) {
-            $masterKamars = self::where('is_active', true)
-                ->orderBy('urutan')
+            $q = self::where('is_active', true);
+            if ($normLokasi !== null && Schema::hasColumn('kamars', 'lokasi_pondok')) {
+                $q->where('lokasi_pondok', $normLokasi);
+            }
+            $masterKamars = $q->orderBy('urutan')
                 ->orderBy('nama_kamar')
                 ->pluck('nama_kamar');
         }
 
         $siswaKamars = collect();
         if (Schema::hasTable('siswas')) {
-            $siswaKamars = Siswa::whereNotNull('kamar')
+            $sq = Siswa::whereNotNull('kamar')
                 ->where('kamar', '!=', '')
-                ->where('kamar', '!=', '-')
-                ->distinct()
+                ->where('kamar', '!=', '-');
+            if ($normLokasi !== null) {
+                \App\Support\PondokLokasi::applySiswaLokasiFilter($sq, $normLokasi);
+            }
+            $siswaKamars = $sq->distinct()
                 ->orderBy('kamar')
                 ->pluck('kamar');
         }

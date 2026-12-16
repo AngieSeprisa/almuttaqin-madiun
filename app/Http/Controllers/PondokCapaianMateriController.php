@@ -8,6 +8,7 @@ use App\Models\PondokCapaianMateri;
 use App\Models\PondokMateri;
 use App\Models\Siswa;
 use App\Support\MushafMadinah;
+use App\Support\PondokLokasi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,26 +17,14 @@ use Illuminate\Validation\Rule;
 
 class PondokCapaianMateriController extends Controller
 {
-    protected function scopedFormal(): ?Lembaga
-    {
-        return Lembaga::activeScopedFormal(auth()->user());
-    }
-
     protected function ensureSiswaInRoom(Siswa $siswa): void
     {
-        $scoped = $this->scopedFormal();
-        if (!$scoped) {
-            return;
-        }
-
-        if (!Siswa::forLembaga($scoped->kode)->whereKey($siswa->id)->exists()) {
-            abort(403, 'Anda tidak memiliki akses ke data siswa lembaga lain.');
-        }
+        PondokLokasi::ensureSiswaAllowed($siswa, auth()->user(), 'Anda tidak memiliki akses ke data capaian materi santri lembaga/lokasi lain.');
     }
 
     protected function activeSiswaQuery()
     {
-        $scoped = $this->scopedFormal();
+        $ctx = PondokLokasi::resolveContext(auth()->user());
         $query = Siswa::query()
             ->with('kelasPengajian')
             ->where(function ($q) {
@@ -43,8 +32,11 @@ class PondokCapaianMateriController extends Controller
                   ->orWhereNotIn('status', ['keluar', 'lulus', 'alumni', 'nonaktif', 'ditolak', 'Ditolak', 'Lulus', 'mutasi', 'Mutasi']);
             });
 
-        if ($scoped) {
-            $query->forLembaga($scoped->kode);
+        if ($ctx['room_type'] === 'formal' && $ctx['formal_lembaga']) {
+            $query->forLembaga($ctx['formal_lembaga']->kode);
+        } else {
+            // Capaian materi pondok khusus santri boarding sesuai lokasi aktif (Pondok: SMP+Reguler, Rusun: SMA, Semua: seluruh boarding)
+            $query->forLokasiPondok($ctx['single_lokasi'] ?: PondokLokasi::SEMUA);
         }
 
         return $query;
@@ -102,8 +94,9 @@ class PondokCapaianMateriController extends Controller
     {
         $baseQuery = $this->activeSiswaQuery();
 
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi(auth()->user());
         $masterKamars = (class_exists(Kamar::class) && method_exists(Kamar::class, 'daftarNamaKamarAktif'))
-            ? Kamar::daftarNamaKamarAktif()
+            ? Kamar::daftarNamaKamarAktif($activeLokasi)
             : collect();
 
         $siswaKamars = (clone $baseQuery)

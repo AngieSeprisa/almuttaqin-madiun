@@ -6,6 +6,7 @@ use App\Models\Lembaga;
 use App\Models\MasterKelasPengajian;
 use App\Models\PondokMateri;
 use App\Models\User;
+use App\Support\PondokLokasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -23,11 +24,14 @@ class GuruPondokController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk membuka menu Plotting Guru Pondok.');
         }
 
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+        $pondokCtx = PondokLokasi::resolveContext($authUser);
+
         if (MasterKelasPengajian::count() === 0) {
             MasterKelasPengajian::seedStandar();
         }
 
-        $kelasPengajians = MasterKelasPengajian::orderBy('id')->get();
+        $kelasPengajians = MasterKelasPengajian::forLokasiPondok($activeLokasi)->orderBy('id')->get();
         $kelasMap = $kelasPengajians->keyBy('id');
 
         $pondokMateris = PondokMateri::where('is_active', true)
@@ -36,7 +40,8 @@ class GuruPondokController extends Controller
             ->get();
 
         $query = User::with(['primaryLembaga', 'lembagas'])
-            ->where('is_guru_pondok', true);
+            ->where('is_guru_pondok', true)
+            ->forLokasiPondok($activeLokasi, true);
 
         // Filter berdasarkan kelas pengajian yang diampu
         if ($request->filled('kelas_pengajian_id')) {
@@ -65,8 +70,9 @@ class GuruPondokController extends Controller
             });
         }
 
-        // Statistik ringkas
+        // Statistik ringkas sesuai lokasi aktif
         $allGuruPondok = User::where('is_guru_pondok', true)
+            ->forLokasiPondok($activeLokasi, true)
             ->get(['id', 'pondok_kelas_ids', 'pondok_materi']);
 
         $validKelasIds = $kelasPengajians->pluck('id')->map(fn ($id) => (int) $id)->all();
@@ -104,11 +110,12 @@ class GuruPondokController extends Controller
             ->paginate($perPage)
             ->withQueryString();
 
-        // Daftar akun aktif yang BELUM terdaftar sebagai Guru Pondok
+        // Daftar akun aktif yang BELUM terdaftar sebagai Guru Pondok (sesuai lokasi aktif)
         $akunUsers = User::where('is_active', true)
             ->where('is_guru_pondok', false)
+            ->forLokasiPondok($activeLokasi, true)
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'nip']);
+            ->get(['id', 'name', 'email', 'nip', 'lokasi_pondok']);
 
         return view('guru-pondok.index', compact(
             'users',
@@ -117,7 +124,9 @@ class GuruPondokController extends Controller
             'kelasMap',
             'pondokMateris',
             'akunUsers',
-            'authUser'
+            'authUser',
+            'activeLokasi',
+            'pondokCtx'
         ));
     }
 
@@ -145,15 +154,35 @@ class GuruPondokController extends Controller
             'kelas_pengajian_ids.min'      => 'Pilih setidaknya satu kelas pengajian yang diampu.',
         ]);
 
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
         $user = User::findOrFail($request->user_id);
 
+        if ($activeLokasi !== null && $user->lockedPondokLokasi() !== null && $user->lockedPondokLokasi() !== $activeLokasi) {
+            abort(403, 'Akun guru tersebut terdaftar di lokasi pondok lain.');
+        }
+
         $kelasIds = array_values(array_unique(array_map('intval', $request->input('kelas_pengajian_ids', []))));
+        if ($activeLokasi !== null) {
+            $invalidKelas = MasterKelasPengajian::whereIn('id', $kelasIds)
+                ->where('lokasi_pondok', '!=', $activeLokasi)
+                ->exists();
+            if ($invalidKelas) {
+                abort(403, 'Kelas pengajian yang dipilih berada di luar lokasi ' . PondokLokasi::shortLabel($activeLokasi) . '.');
+            }
+        }
+
         $materiStr = $this->normalizeMateri($request->input('pondok_materi'));
 
         $user->is_guru_pondok = true;
         $user->pondok_kelas_ids = $kelasIds;
         $user->pondok_materi = $materiStr !== '' ? $materiStr : null;
         $user->pondok_catatan = $request->filled('pondok_catatan') ? trim((string) $request->pondok_catatan) : null;
+
+        if ($request->filled('lokasi_pondok') && !$activeLokasi && !$user->isYayasan()) {
+            $user->lokasi_pondok = PondokLokasi::normalize($request->input('lokasi_pondok'), false);
+        } elseif ($activeLokasi !== null && empty($user->lokasi_pondok) && !$user->isYayasan()) {
+            $user->lokasi_pondok = $activeLokasi;
+        }
 
         $this->attachPondokLembaga($user);
 
@@ -191,13 +220,31 @@ class GuruPondokController extends Controller
             'kelas_pengajian_ids.min'      => 'Pilih setidaknya satu kelas pengajian yang diampu.',
         ]);
 
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+        if ($activeLokasi !== null && $user->lockedPondokLokasi() !== null && $user->lockedPondokLokasi() !== $activeLokasi) {
+            abort(403, 'Anda tidak memiliki akses mengubah Guru Pondok milik lokasi lain.');
+        }
+
         $kelasIds = array_values(array_unique(array_map('intval', $request->input('kelas_pengajian_ids', []))));
+        if ($activeLokasi !== null) {
+            $invalidKelas = MasterKelasPengajian::whereIn('id', $kelasIds)
+                ->where('lokasi_pondok', '!=', $activeLokasi)
+                ->exists();
+            if ($invalidKelas) {
+                abort(403, 'Kelas pengajian yang dipilih berada di luar lokasi ' . PondokLokasi::shortLabel($activeLokasi) . '.');
+            }
+        }
+
         $materiStr = $this->normalizeMateri($request->input('pondok_materi'));
 
         $user->is_guru_pondok = true;
         $user->pondok_kelas_ids = $kelasIds;
         $user->pondok_materi = $materiStr !== '' ? $materiStr : null;
         $user->pondok_catatan = $request->filled('pondok_catatan') ? trim((string) $request->pondok_catatan) : null;
+
+        if ($request->has('lokasi_pondok') && !$activeLokasi && !$user->isYayasan()) {
+            $user->lokasi_pondok = PondokLokasi::normalize($request->input('lokasi_pondok'), false);
+        }
 
         $this->attachPondokLembaga($user);
 
@@ -221,6 +268,11 @@ class GuruPondokController extends Controller
 
         if (!$authUser->isYayasan() && !$authUser->canDo('guru_pondok', 'delete')) {
             abort(403, 'Anda tidak memiliki hak untuk menghapus Guru Pondok.');
+        }
+
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+        if ($activeLokasi !== null && $user->lockedPondokLokasi() !== null && $user->lockedPondokLokasi() !== $activeLokasi) {
+            abort(403, 'Anda tidak memiliki akses menghapus Guru Pondok milik lokasi lain.');
         }
 
         $nama = $user->name;

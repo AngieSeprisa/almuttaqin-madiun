@@ -834,10 +834,18 @@
                         <div class="pk-form-group">
                             <label for="selectJenjang" class="pk-form-label">Jenjang Target <span style="color:#EF4444;">*</span></label>
                             <select name="jenjang" id="selectJenjang" class="pk-form-select" required>
-                                <option value="smp">SMP</option>
-                                <option value="sma">SMA</option>
-                                <option value="reguler">Reguler</option>
-                                <option value="umum">Umum</option>
+                                @if(($activeLokasi ?? null) === 'rusun')
+                                    <option value="sma">SMA (Rusun Santri)</option>
+                                @elseif(($activeLokasi ?? null) === 'pondok')
+                                    <option value="smp">SMP</option>
+                                    <option value="reguler">Reguler</option>
+                                    <option value="umum">Umum (Pondok)</option>
+                                @else
+                                    <option value="smp">SMP (Pondok)</option>
+                                    <option value="reguler">Reguler (Pondok)</option>
+                                    <option value="umum">Umum (Pondok)</option>
+                                    <option value="sma">SMA (Rusun Santri)</option>
+                                @endif
                             </select>
                         </div>
 
@@ -896,10 +904,18 @@
                         <div class="pk-form-group">
                             <label for="editJenjang" class="pk-form-label">Jenjang Target <span style="color:#EF4444;">*</span></label>
                             <select name="jenjang" id="editJenjang" class="pk-form-select" required>
-                                <option value="smp">SMP</option>
-                                <option value="sma">SMA</option>
-                                <option value="reguler">Reguler</option>
-                                <option value="umum">Umum</option>
+                                @if(($activeLokasi ?? null) === 'rusun')
+                                    <option value="sma">SMA (Rusun Santri)</option>
+                                @elseif(($activeLokasi ?? null) === 'pondok')
+                                    <option value="smp">SMP</option>
+                                    <option value="reguler">Reguler</option>
+                                    <option value="umum">Umum (Pondok)</option>
+                                @else
+                                    <option value="smp">SMP (Pondok)</option>
+                                    <option value="reguler">Reguler (Pondok)</option>
+                                    <option value="umum">Umum (Pondok)</option>
+                                    <option value="sma">SMA (Rusun Santri)</option>
+                                @endif
                             </select>
                         </div>
 

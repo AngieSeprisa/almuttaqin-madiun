@@ -6,6 +6,7 @@ use App\Models\Kamar;
 use App\Models\MasterKelasPengajian;
 use App\Models\MasterSesi;
 use App\Models\SesiDeviceAllocation;
+use App\Support\PondokLokasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -17,7 +18,16 @@ class PengaturanSesiController extends Controller
      */
     public function index()
     {
-        $sesis = MasterSesi::with(['allocations.device', 'device'])
+        $authUser = auth()->user();
+        $pondokCtx = PondokLokasi::resolveContext($authUser);
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+
+        $sesiQuery = MasterSesi::with(['allocations.device', 'device']);
+        if ($activeLokasi !== null) {
+            $sesiQuery->forLokasiPondok($activeLokasi);
+        }
+
+        $sesis = $sesiQuery
             ->orderBy('jam_mulai')
             ->get()
             ->map(function ($s) {
@@ -29,24 +39,39 @@ class PengaturanSesiController extends Controller
                 return $s;
             });
 
-        $devices = DB::table('master_devices')
-            ->where('status_aktif', 1)
+        $devicesQuery = DB::table('master_devices')
+            ->where('status_aktif', 1);
+        if ($activeLokasi !== null) {
+            $devicesQuery->where(function ($q) use ($activeLokasi) {
+                $q->where('lokasi_pondok', $activeLokasi)
+                  ->orWhere('lokasi_pondok', PondokLokasi::SEMUA);
+            });
+        }
+        $devices = $devicesQuery
             ->orderByDesc('last_seen_at')
             ->orderBy('nama_lokasi')
             ->get();
 
-        $allDevices = DB::table('master_devices')
+        $allDevicesQuery = DB::table('master_devices')
             ->leftJoin('sesi_device_allocations', 'master_devices.device_id', '=', 'sesi_device_allocations.device_id')
             ->leftJoin('master_sesis', 'master_devices.device_id', '=', 'master_sesis.device_id_target')
             ->select(
                 'master_devices.*',
                 DB::raw('COUNT(DISTINCT COALESCE(sesi_device_allocations.master_sesi_id, master_sesis.id)) as total_sesi')
-            )
+            );
+        if ($activeLokasi !== null) {
+            $allDevicesQuery->where(function ($q) use ($activeLokasi) {
+                $q->where('master_devices.lokasi_pondok', $activeLokasi)
+                  ->orWhere('master_devices.lokasi_pondok', PondokLokasi::SEMUA);
+            });
+        }
+        $allDevices = $allDevicesQuery
             ->groupBy(
                 'master_devices.id',
                 'master_devices.device_id',
                 'master_devices.nama_lokasi',
                 'master_devices.kategori_area',
+                'master_devices.lokasi_pondok',
                 'master_devices.ip_address',
                 'master_devices.status_aktif',
                 'master_devices.last_seen_at',
@@ -57,9 +82,9 @@ class PengaturanSesiController extends Controller
             ->orderBy('master_devices.device_id')
             ->get();
 
-        $kamars = Kamar::daftarNamaKamarAktif();
+        $kamars = Kamar::daftarNamaKamarAktif($activeLokasi);
 
-        return view('pengaturan-sesi', compact('sesis', 'devices', 'allDevices', 'kamars'));
+        return view('pengaturan-sesi', compact('sesis', 'devices', 'allDevices', 'kamars', 'activeLokasi', 'pondokCtx'));
     }
 
     /**
@@ -67,16 +92,25 @@ class PengaturanSesiController extends Controller
      */
     public function create()
     {
-        $devices = DB::table('master_devices')
-            ->where('status_aktif', 1)
+        $authUser = auth()->user();
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+
+        $devicesQuery = DB::table('master_devices')->where('status_aktif', 1);
+        if ($activeLokasi !== null) {
+            $devicesQuery->where(function ($q) use ($activeLokasi) {
+                $q->where('lokasi_pondok', $activeLokasi)
+                  ->orWhere('lokasi_pondok', PondokLokasi::SEMUA);
+            });
+        }
+        $devices = $devicesQuery
             ->orderByDesc('last_seen_at')
             ->orderBy('nama_lokasi')
             ->get();
-        $kamars = Kamar::daftarNamaKamarAktif();
-        $kelasPengajians = MasterKelasPengajian::orderBy('nama_kelas')->get();
+        $kamars = Kamar::daftarNamaKamarAktif($activeLokasi);
+        $kelasPengajians = MasterKelasPengajian::forLokasiPondok($activeLokasi)->orderBy('nama_kelas')->get();
         $allocations = collect();
 
-        return view('pengaturan-sesi.form', compact('devices', 'kamars', 'kelasPengajians', 'allocations'));
+        return view('pengaturan-sesi.form', compact('devices', 'kamars', 'kelasPengajians', 'allocations', 'activeLokasi'));
     }
 
     /**
@@ -89,16 +123,26 @@ class PengaturanSesiController extends Controller
             return redirect()->route('pengaturan.sesi')->with('error', 'Data sesi tidak ditemukan.');
         }
 
-        $devices = DB::table('master_devices')
-            ->where('status_aktif', 1)
+        $authUser = auth()->user();
+        PondokLokasi::ensureRecordLokasiAllowed($sesi->lokasi_pondok, $authUser, 'sesi presensi', false);
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+
+        $devicesQuery = DB::table('master_devices')->where('status_aktif', 1);
+        if ($activeLokasi !== null) {
+            $devicesQuery->where(function ($q) use ($activeLokasi) {
+                $q->where('lokasi_pondok', $activeLokasi)
+                  ->orWhere('lokasi_pondok', PondokLokasi::SEMUA);
+            });
+        }
+        $devices = $devicesQuery
             ->orderByDesc('last_seen_at')
             ->orderBy('nama_lokasi')
             ->get();
-        $kamars = Kamar::daftarNamaKamarAktif();
-        $kelasPengajians = MasterKelasPengajian::orderBy('nama_kelas')->get();
+        $kamars = Kamar::daftarNamaKamarAktif($activeLokasi);
+        $kelasPengajians = MasterKelasPengajian::forLokasiPondok($activeLokasi)->orderBy('nama_kelas')->get();
         $allocations = $sesi->allocations;
 
-        return view('pengaturan-sesi.form', compact('sesi', 'devices', 'kamars', 'kelasPengajians', 'allocations'));
+        return view('pengaturan-sesi.form', compact('sesi', 'devices', 'kamars', 'kelasPengajians', 'allocations', 'activeLokasi'));
     }
 
     /**
@@ -170,6 +214,7 @@ class PengaturanSesiController extends Controller
             'toleransi_menit' => ['nullable', 'integer', 'min:0', 'max:240'],
             'device_id_target' => ['nullable', 'string', 'max:50', 'exists:master_devices,device_id'],
             'kategori' => ['nullable', Rule::in(['sholat', 'pengajian', 'sekolah', 'makan', 'pegawai'])],
+            'lokasi_pondok' => ['nullable', Rule::in(['pondok', 'rusun', 'semua'])],
             'target_kategori' => ['nullable', Rule::in(['semua_santri', 'kamar_khusus', 'kelas_pengajian', 'sekolah', 'pegawai'])],
             'target_filter' => ['nullable'],
         ], [
@@ -240,6 +285,21 @@ class PengaturanSesiController extends Controller
         } : $targetKategori;
         $legacyFil = $firstAlloc ? $firstAlloc['target_filter'] : $targetFilter;
 
+        $authUser = auth()->user();
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+        $kategoriVal = $validated['kategori'] ?? 'sholat';
+        if ($authUser && $authUser->lockedPondokLokasi() !== null) {
+            $sesiLokasi = $authUser->lockedPondokLokasi();
+        } elseif ($request->filled('lokasi_pondok')) {
+            $sesiLokasi = PondokLokasi::normalize($request->input('lokasi_pondok'), true);
+        } elseif ($activeLokasi !== null) {
+            $sesiLokasi = $activeLokasi;
+        } elseif (in_array($kategoriVal, ['sekolah', 'pegawai'], true)) {
+            $sesiLokasi = null;
+        } else {
+            $sesiLokasi = PondokLokasi::PONDOK;
+        }
+
         $sesiId = DB::table('master_sesis')->insertGetId([
             'device_id_target' => $legacyDev,
             'kode_sesi' => $validated['kode_sesi'],
@@ -247,7 +307,8 @@ class PengaturanSesiController extends Controller
             'jam_mulai' => $this->normalizeTime($validated['jam_mulai']),
             'jam_selesai' => $this->normalizeTime($validated['jam_selesai']),
             'toleransi_menit' => isset($validated['toleransi_menit']) ? (int) $validated['toleransi_menit'] : 15,
-            'kategori' => $validated['kategori'] ?? 'sholat',
+            'kategori' => $kategoriVal,
+            'lokasi_pondok' => $sesiLokasi,
             'target_kategori' => $legacyKat,
             'target_filter' => $legacyFil,
             'created_at' => now(),
@@ -281,6 +342,9 @@ class PengaturanSesiController extends Controller
             return redirect()->route('pengaturan.sesi')->with('error', 'Data sesi tidak ditemukan.');
         }
 
+        $authUser = auth()->user();
+        PondokLokasi::ensureRecordLokasiAllowed($existing->lokasi_pondok ?? null, $authUser, 'sesi presensi', false);
+
         if ($request->filled('kode_sesi')) {
             $request->merge([
                 'kode_sesi' => strtoupper(preg_replace('/\s+/', '_', trim((string) $request->kode_sesi))),
@@ -295,6 +359,7 @@ class PengaturanSesiController extends Controller
             'toleransi_menit' => ['nullable', 'integer', 'min:0', 'max:240'],
             'device_id_target' => ['nullable', 'string', 'max:50', 'exists:master_devices,device_id'],
             'kategori' => ['required', Rule::in(['sholat', 'pengajian', 'sekolah', 'makan', 'pegawai'])],
+            'lokasi_pondok' => ['nullable', Rule::in(['pondok', 'rusun', 'semua'])],
             'target_kategori' => ['nullable', Rule::in(['semua_santri', 'kamar_khusus', 'kelas_pengajian', 'sekolah', 'pegawai'])],
             'target_filter' => ['nullable'],
         ]);
@@ -359,6 +424,15 @@ class PengaturanSesiController extends Controller
         } : $targetKategori;
         $legacyFil = $firstAlloc ? $firstAlloc['target_filter'] : $targetFilter;
 
+        $sesiLokasi = $existing->lokasi_pondok ?? null;
+        if ($authUser && $authUser->lockedPondokLokasi() !== null) {
+            $sesiLokasi = $authUser->lockedPondokLokasi();
+        } elseif ($request->filled('lokasi_pondok')) {
+            $sesiLokasi = PondokLokasi::normalize($request->input('lokasi_pondok'), true);
+        } elseif (in_array($validated['kategori'], ['sekolah', 'pegawai'], true)) {
+            $sesiLokasi = null;
+        }
+
         $updatePayload = [
             'device_id_target' => $legacyDev,
             'nama_sesi' => trim($validated['nama_sesi']),
@@ -366,6 +440,7 @@ class PengaturanSesiController extends Controller
             'jam_selesai' => $this->normalizeTime($validated['jam_selesai']),
             'toleransi_menit' => isset($validated['toleransi_menit']) ? (int) $validated['toleransi_menit'] : 15,
             'kategori' => $validated['kategori'],
+            'lokasi_pondok' => $sesiLokasi,
             'target_kategori' => $legacyKat,
             'target_filter' => $legacyFil,
             'updated_at' => now(),
@@ -401,8 +476,12 @@ class PengaturanSesiController extends Controller
      */
     public function destroy($id)
     {
-        DB::table('master_sesis')->where('id', $id)->delete();
-        $this->notifyRfidDaemonSesiChanged();
+        $existing = DB::table('master_sesis')->where('id', $id)->first();
+        if ($existing) {
+            PondokLokasi::ensureRecordLokasiAllowed($existing->lokasi_pondok ?? null, auth()->user(), 'sesi presensi', false);
+            DB::table('master_sesis')->where('id', $id)->delete();
+            $this->notifyRfidDaemonSesiChanged();
+        }
 
         return redirect()->route('pengaturan.sesi')->with('success', 'Sesi berhasil dihapus.');
     }
@@ -425,7 +504,12 @@ class PengaturanSesiController extends Controller
             return redirect()->route('pengaturan.sesi')->with('error', 'Tidak ada sesi yang dipilih untuk dihapus.');
         }
 
-        $deleted = DB::table('master_sesis')->whereIn('id', $ids)->delete();
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi(auth()->user());
+        $delQuery = DB::table('master_sesis')->whereIn('id', $ids);
+        if ($activeLokasi !== null) {
+            $delQuery->where('lokasi_pondok', $activeLokasi);
+        }
+        $deleted = $delQuery->delete();
         $this->notifyRfidDaemonSesiChanged();
 
         return redirect()->route('pengaturan.sesi')->with('success', "{$deleted} sesi terpilih berhasil dihapus.");
@@ -446,10 +530,25 @@ class PengaturanSesiController extends Controller
             'device_id' => ['required', 'string', 'max:50'],
             'nama_lokasi' => ['required', 'string', 'max:100'],
             'kategori_area' => ['required', Rule::in(['pondok', 'sekolah', 'dapur', 'umum'])],
+            'lokasi_pondok' => ['nullable', Rule::in(['pondok', 'rusun', 'semua'])],
         ], [
             'device_id.required' => 'Serial / ID Perangkat ESP32 wajib diisi.',
             'nama_lokasi.required' => 'Nama lokasi pemasangan wajib diisi.',
         ]);
+
+        $authUser = auth()->user();
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+        if ($authUser && $authUser->lockedPondokLokasi() !== null) {
+            $devLokasi = $authUser->lockedPondokLokasi();
+        } elseif ($request->filled('lokasi_pondok')) {
+            $devLokasi = PondokLokasi::normalize($request->input('lokasi_pondok'), true);
+        } elseif ($activeLokasi !== null) {
+            $devLokasi = $activeLokasi;
+        } elseif ($validated['kategori_area'] === 'sekolah') {
+            $devLokasi = null;
+        } else {
+            $devLokasi = PondokLokasi::PONDOK;
+        }
 
         // Gunakan updateOrInsert agar jika serial sudah auto-register oleh daemon (termasuk beda spasi/underscore), tinggal memperbarui lokasinya
         $normalizedInput = strtolower(preg_replace('/[\s\-]+/', '_', trim($validated['device_id'])));
@@ -459,9 +558,11 @@ class PengaturanSesiController extends Controller
             ->first();
 
         if ($existing) {
+            PondokLokasi::ensureRecordLokasiAllowed($existing->lokasi_pondok ?? null, $authUser, 'perangkat ESP32', false);
             DB::table('master_devices')->where('id', $existing->id)->update([
                 'nama_lokasi' => trim($validated['nama_lokasi']),
                 'kategori_area' => $validated['kategori_area'],
+                'lokasi_pondok' => $devLokasi,
                 'status_aktif' => 1,
                 'updated_at' => now(),
             ]);
@@ -471,6 +572,7 @@ class PengaturanSesiController extends Controller
                 'device_id' => $validated['device_id'],
                 'nama_lokasi' => trim($validated['nama_lokasi']),
                 'kategori_area' => $validated['kategori_area'],
+                'lokasi_pondok' => $devLokasi,
                 'status_aktif' => 1,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -495,14 +597,28 @@ class PengaturanSesiController extends Controller
                 ->with('error', 'Perangkat tidak ditemukan.');
         }
 
+        $authUser = auth()->user();
+        PondokLokasi::ensureRecordLokasiAllowed($device->lokasi_pondok ?? null, $authUser, 'perangkat ESP32', false);
+
         $validated = $request->validate([
             'nama_lokasi' => ['required', 'string', 'max:100'],
             'kategori_area' => ['required', Rule::in(['pondok', 'sekolah', 'dapur', 'umum'])],
+            'lokasi_pondok' => ['nullable', Rule::in(['pondok', 'rusun', 'semua'])],
         ]);
+
+        $devLokasi = $device->lokasi_pondok ?? null;
+        if ($authUser && $authUser->lockedPondokLokasi() !== null) {
+            $devLokasi = $authUser->lockedPondokLokasi();
+        } elseif ($request->filled('lokasi_pondok')) {
+            $devLokasi = PondokLokasi::normalize($request->input('lokasi_pondok'), true);
+        } elseif ($validated['kategori_area'] === 'sekolah') {
+            $devLokasi = null;
+        }
 
         DB::table('master_devices')->where('id', $id)->update([
             'nama_lokasi' => trim($validated['nama_lokasi']),
             'kategori_area' => $validated['kategori_area'],
+            'lokasi_pondok' => $devLokasi,
             'updated_at' => now(),
         ]);
 
@@ -519,6 +635,7 @@ class PengaturanSesiController extends Controller
     {
         $device = DB::table('master_devices')->where('id', $id)->first();
         if ($device) {
+            PondokLokasi::ensureRecordLokasiAllowed($device->lokasi_pondok ?? null, auth()->user(), 'perangkat ESP32', false);
             DB::table('master_devices')->where('id', $id)->update([
                 'status_aktif' => $device->status_aktif ? 0 : 1,
                 'updated_at' => now(),
@@ -537,6 +654,7 @@ class PengaturanSesiController extends Controller
     {
         $device = DB::table('master_devices')->where('id', $id)->first();
         if ($device) {
+            PondokLokasi::ensureRecordLokasiAllowed($device->lokasi_pondok ?? null, auth()->user(), 'perangkat ESP32', false);
             DB::table('master_sesis')
                 ->where('device_id_target', $device->device_id)
                 ->update(['device_id_target' => null]);

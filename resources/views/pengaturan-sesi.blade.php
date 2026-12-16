@@ -2593,6 +2593,19 @@
                             @endforeach
                         </div>
                     </div>
+
+                    @if(empty($activeLokasi))
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1.5">Lokasi Asrama Pondok</label>
+                        <select name="lokasi_pondok"
+                                x-model="deviceForm.lokasi_pondok"
+                                class="w-full px-3.5 py-2 rounded-lg bg-white border border-gray-300 focus:border-[#0052FF] focus:ring-2 focus:ring-[#0052FF]/15 text-sm text-gray-900 outline-none transition">
+                            <option value="pondok">Pondok (SMP &amp; Reguler)</option>
+                            <option value="rusun">Rusun Santri (SMA)</option>
+                            <option value="semua">Semua Lokasi (Pondok &amp; Rusun)</option>
+                        </select>
+                    </div>
+                    @endif
                 </div>
 
                 <div class="px-5 sm:px-6 py-4 pb-6 sm:pb-4 border-t border-gray-200 bg-gray-50/70 grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5">
@@ -2936,7 +2949,8 @@
                     id: null,
                     device_id: '',
                     nama_lokasi: '',
-                    kategori_area: 'pondok'
+                    kategori_area: 'pondok',
+                    lokasi_pondok: @json($activeLokasi ?? 'pondok')
                 };
                 this.showDeviceModal = true;
                 this.pollDetectedDevice();
@@ -2944,13 +2958,15 @@
                 this.devicePollTimer = setInterval(() => this.pollDetectedDevice(), 2000);
             },
 
-            openEditDeviceModal(id, deviceId, namaLokasi, kategoriArea) {
+            openEditDeviceModal(id, deviceId, namaLokasi, kategoriArea, lokasiPondok) {
+                const matched = (this.devicesData || []).find(d => Number(d.id) === Number(id));
                 this.deviceModalMode = 'edit';
                 this.deviceForm = {
                     id: id,
                     device_id: deviceId,
                     nama_lokasi: (namaLokasi || '').includes('Belum Diberi Lokasi') ? '' : namaLokasi,
-                    kategori_area: kategoriArea || 'pondok'
+                    kategori_area: kategoriArea || 'pondok',
+                    lokasi_pondok: lokasiPondok || (matched && matched.lokasi_pondok) || @json($activeLokasi ?? 'pondok')
                 };
                 if (this.devicePollTimer) {
                     clearInterval(this.devicePollTimer);

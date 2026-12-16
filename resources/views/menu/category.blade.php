@@ -12,6 +12,7 @@
     $authUser = auth()->user();
     $accessibleLembagas = $authUser ? $authUser->accessibleLembagas() : collect();
     $currentLembaga = $authUser ? $authUser->currentLembaga() : null;
+    $pondokCtx = $authUser ? \App\Support\PondokLokasi::resolveContext($authUser) : null;
 @endphp
 
 <div class="mcat-page" id="mobileCategoryPage" data-category-page="{{ $categoryPage['key'] }}">
@@ -89,6 +90,22 @@
                     </a>
                 @endforeach
             </div>
+        </div>
+    </section>
+    @endif
+
+    {{-- Pemilih Lokasi Pondok (Khusus Yayasan / Pengurus Lintas Lokasi di halaman Pengaturan) --}}
+    @if($categoryPage['key'] === 'pengaturan' && $pondokCtx && $pondokCtx['can_switch_lokasi'])
+    @php $curLokMobile = $pondokCtx['single_lokasi'] ?? 'semua'; @endphp
+    <section class="mcat-section {{ (!empty($categoryPage['show_room_switcher']) && $accessibleLembagas->count() > 1) ? 'has-divider' : '' }}" id="mobileLokasiSwitcher">
+        <div class="mcat-section-title">Lokasi Asrama Pondok</div>
+        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; background:var(--bg-body,#f1f5f9); border:1px solid var(--border-color,#e2e8f0); border-radius:12px; padding:4px;">
+            @foreach(['semua' => 'Semua', 'pondok' => 'Pondok', 'rusun' => 'Rusun Santri'] as $lokKey => $lokLabel)
+                <a href="{{ route('switch-lokasi-pondok', ['lokasi' => $lokKey]) }}"
+                   style="text-align:center; font-size:12.5px; font-weight:{{ $curLokMobile === $lokKey ? '700' : '600' }}; padding:8px 6px; border-radius:9px; text-decoration:none; {{ $curLokMobile === $lokKey ? 'background:var(--bg-surface,#fff); color:#1d4ed8; box-shadow:0 1px 3px rgba(15,23,42,0.08); border:1px solid #bfdbfe;' : 'color:var(--text-muted,#64748b); border:1px solid transparent;' }}">
+                    {{ $lokLabel }}
+                </a>
+            @endforeach
         </div>
     </section>
     @endif

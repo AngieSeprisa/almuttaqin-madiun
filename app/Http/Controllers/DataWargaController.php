@@ -6,6 +6,7 @@ use App\Models\Lembaga;
 use App\Models\MasterKelasPengajian;
 use App\Models\Siswa;
 use App\Models\User;
+use App\Support\PondokLokasi;
 use Illuminate\Http\Request;
 
 class DataWargaController extends Controller
@@ -83,9 +84,14 @@ class DataWargaController extends Controller
             $selectedLembagaId = (string) $sekolahLembagas->first()->id;
         }
 
+        $activeLokasi = PondokLokasi::activeSingleLokasi($authUser);
+
         if (!empty($selectedLembagaId) && $selectedLembagaId !== 'semua') {
             if ($pondokLembaga && (string) $selectedLembagaId === (string) $pondokLembaga->id) {
                 $query->where('is_guru_pondok', true);
+                if ($activeLokasi !== null) {
+                    $query->forLokasiPondok($activeLokasi, true);
+                }
             } else {
                 $query->where('is_guru_sekolah', true)
                     ->where(function ($q) use ($selectedLembagaId) {
@@ -97,13 +103,20 @@ class DataWargaController extends Controller
             }
         } elseif (!$isYayasan && $sekolahLembagas->isNotEmpty()) {
             $allowedIds = $sekolahLembagas->pluck('id')->all();
-            $query->where(function ($q) use ($allowedIds, $pondokLembaga) {
+            $query->where(function ($q) use ($allowedIds, $pondokLembaga, $activeLokasi) {
                 $q->whereIn('primary_lembaga_id', $allowedIds)
                   ->orWhereHas('lembagas', fn ($l) => $l->whereIn('lembagas.id', $allowedIds));
                 if ($pondokLembaga) {
-                    $q->orWhere('is_guru_pondok', true);
+                    $q->orWhere(function ($gp) use ($activeLokasi) {
+                        $gp->where('is_guru_pondok', true);
+                        if ($activeLokasi !== null) {
+                            $gp->forLokasiPondok($activeLokasi, true);
+                        }
+                    });
                 }
             });
+        } elseif ($activeLokasi !== null) {
+            $query->where('is_guru_pondok', true)->forLokasiPondok($activeLokasi, true);
         }
 
         if ($request->filled('search')) {
@@ -169,14 +182,7 @@ class DataWargaController extends Controller
 
     private function ensureSiswaInActiveRoom(Siswa $siswa): void
     {
-        $activeRoom = $this->resolveActiveRoomKode();
-        if (Lembaga::isGlobalRoom($activeRoom)) {
-            return;
-        }
-
-        if (!Siswa::whereKey($siswa->id)->forLembaga($activeRoom)->exists()) {
-            abort(403, 'Anda tidak memiliki akses ke data siswa lembaga lain.');
-        }
+        PondokLokasi::ensureSiswaAllowed($siswa, auth()->user(), 'Anda tidak memiliki akses ke data siswa lembaga/lokasi lain.');
     }
 
     /**
@@ -184,21 +190,23 @@ class DataWargaController extends Controller
      */
     public function lulus(Request $request)
     {
-        $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
+        $pondokCtx = PondokLokasi::resolveContext(auth()->user());
+        $scopedFormal = $pondokCtx['formal_lembaga'];
         $activeRoom = $scopedFormal?->kode ?? session('active_lembaga');
-        $isGlobalRoom = Lembaga::isGlobalRoom($activeRoom);
+        $jenjangList = PondokLokasi::allowedJenjangOptions(auth()->user());
+        $canFilterJenjang = !$scopedFormal && count($jenjangList) > 1;
 
         $query = Siswa::query()
             ->with('pendaftaran')
             ->where('status', 'lulus');
 
-        $query->forLembaga($activeRoom);
+        $query->forActiveContext(auth()->user());
 
         if ($request->filled('kategori_lulus')) {
             $query->where('kategori_lulus', $request->kategori_lulus);
         }
 
-        if ($isGlobalRoom && $request->filled('jenjang')) {
+        if ($canFilterJenjang && $request->filled('jenjang')) {
             $jenjang = $request->jenjang;
             $query->where(function ($q) use ($jenjang) {
                 $q->where('jenjang', $jenjang)
@@ -222,13 +230,13 @@ class DataWargaController extends Controller
 
         $siswaLulus = $query->latest('tanggal_lulus')->latest('id')->paginate(20)->withQueryString();
 
-        $totalLulus   = Siswa::forLembaga($activeRoom)->where('status', 'lulus')->count();
-        $lulusPondok  = Siswa::forLembaga($activeRoom)->where('status', 'lulus')
+        $totalLulus   = Siswa::forActiveContext(auth()->user())->where('status', 'lulus')->count();
+        $lulusPondok  = Siswa::forActiveContext(auth()->user())->where('status', 'lulus')
             ->whereIn('kategori_lulus', ['Pondok', 'Pondok & Sekolah'])->count();
-        $lulusSekolah = Siswa::forLembaga($activeRoom)->where('status', 'lulus')
+        $lulusSekolah = Siswa::forActiveContext(auth()->user())->where('status', 'lulus')
             ->whereIn('kategori_lulus', ['Sekolah', 'Pondok & Sekolah'])->count();
 
-        $tahunList = Siswa::forLembaga($activeRoom)
+        $tahunList = Siswa::forActiveContext(auth()->user())
             ->where('status', 'lulus')
             ->whereNotNull('tahun_lulus')
             ->where('tahun_lulus', '!=', '')
@@ -236,7 +244,7 @@ class DataWargaController extends Controller
             ->orderByDesc('tahun_lulus')
             ->pluck('tahun_lulus');
 
-        $siswaAktifList = Siswa::forLembaga($activeRoom)
+        $siswaAktifList = Siswa::forActiveContext(auth()->user())
             ->where(function ($q) {
                 $q->whereNotIn('status', ['lulus', 'mutasi'])
                   ->orWhereNull('status');
@@ -244,9 +252,6 @@ class DataWargaController extends Controller
             ->orderBy('nama_lengkap')
             ->get(['id', 'nama_lengkap', 'jenjang', 'kelas', 'kamar']);
 
-        $jenjangList = $isGlobalRoom
-            ? Lembaga::allJenjangOptions(true)
-            : [Lembaga::defaultJenjangForRoom($activeRoom)];
         $kategoriLulusList = ['Pondok', 'Sekolah', 'Pondok & Sekolah'];
 
         return view('data-warga.lulus', compact(
@@ -327,13 +332,17 @@ class DataWargaController extends Controller
     {
         $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
         $activeRoom = $scopedFormal?->kode ?? session('active_lembaga');
-        $isGlobalRoom = Lembaga::isGlobalRoom($activeRoom);
+        $pondokCtx = PondokLokasi::resolveContext(auth()->user());
+        $scopedFormal = $pondokCtx['formal_lembaga'];
+        $activeRoom = $scopedFormal?->kode ?? session('active_lembaga');
+        $jenjangList = PondokLokasi::allowedJenjangOptions(auth()->user());
+        $isGlobalRoom = !$scopedFormal && count($jenjangList) > 1;
 
         $query = Siswa::query()
             ->with('pendaftaran')
             ->where('status', 'mutasi');
 
-        $query->forLembaga($activeRoom);
+        $query->forActiveContext(auth()->user());
 
         if ($isGlobalRoom && $request->filled('jenjang')) {
             $jenjang = $request->jenjang;
@@ -356,22 +365,18 @@ class DataWargaController extends Controller
 
         $siswaMutasi = $query->latest('tanggal_mutasi')->latest('id')->paginate(20)->withQueryString();
 
-        $totalMutasi   = Siswa::forLembaga($activeRoom)->where('status', 'mutasi')->count();
-        $mutasiSmp     = Siswa::forLembaga($activeRoom)->where('status', 'mutasi')->where('jenjang', 'SMP')->count();
-        $mutasiSma     = Siswa::forLembaga($activeRoom)->where('status', 'mutasi')->where('jenjang', 'SMA')->count();
-        $mutasiReguler = Siswa::forLembaga($activeRoom)->where('status', 'mutasi')->where('jenjang', 'Reguler')->count();
-
-        $jenjangList = $isGlobalRoom
-            ? Lembaga::allJenjangOptions(true)
-            : [Lembaga::defaultJenjangForRoom($activeRoom)];
+        $totalMutasi   = Siswa::forActiveContext(auth()->user())->where('status', 'mutasi')->count();
+        $mutasiSmp     = Siswa::forActiveContext(auth()->user())->where('status', 'mutasi')->where('jenjang', 'SMP')->count();
+        $mutasiSma     = Siswa::forActiveContext(auth()->user())->where('status', 'mutasi')->where('jenjang', 'SMA')->count();
+        $mutasiReguler = Siswa::forActiveContext(auth()->user())->where('status', 'mutasi')->where('jenjang', 'Reguler')->count();
 
         $mutasiStats = [];
         if ($isGlobalRoom) {
             foreach ($jenjangList as $jLabel) {
                 $lembMatch = Lembaga::resolveByKode($jLabel);
                 $cnt = $lembMatch && $lembMatch->isFormalSchool()
-                    ? Siswa::forLembaga($lembMatch->kode)->where('status', 'mutasi')->count()
-                    : Siswa::where('status', 'mutasi')->whereRaw('LOWER(TRIM(COALESCE(jenjang, ""))) = ?', [strtolower(trim($jLabel))])->count();
+                    ? Siswa::forActiveContext(auth()->user())->forLembaga($lembMatch->kode)->where('status', 'mutasi')->count()
+                    : Siswa::forActiveContext(auth()->user())->where('status', 'mutasi')->whereRaw('LOWER(TRIM(COALESCE(jenjang, ""))) = ?', [strtolower(trim($jLabel))])->count();
                 $mutasiStats[] = [
                     'kode'  => strtolower($lembMatch?->kode ?? $jLabel),
                     'label' => 'Mutasi ' . $jLabel,
@@ -380,7 +385,7 @@ class DataWargaController extends Controller
             }
         }
 
-        $siswaAktifList = Siswa::forLembaga($activeRoom)
+        $siswaAktifList = Siswa::forActiveContext(auth()->user())
             ->where(function ($q) {
                 $q->whereNotIn('status', ['lulus', 'mutasi'])
                   ->orWhereNull('status');

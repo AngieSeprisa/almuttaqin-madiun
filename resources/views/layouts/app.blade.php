@@ -2,15 +2,20 @@
     $authUser = auth()->user();
     $accessibleLembagas = $authUser ? $authUser->accessibleLembagas() : collect();
     $currentLembaga = $authUser ? $authUser->currentLembaga() : null;
+    $pondokCtx = $authUser ? \App\Support\PondokLokasi::resolveContext($authUser) : null;
 
     $brandLogo = $currentLembaga
         ? $currentLembaga->logo_ui_url
         : (file_exists(public_path('images/ui/logo.png')) ? asset('images/ui/logo.png') : asset('images/logo.png'));
     $brandFavicon = $currentLembaga ? $currentLembaga->logo_url : asset('images/logo.png');
-    $brandTitle = $currentLembaga ? $currentLembaga->brand_title : 'PONDOK PESANTREN AL MUTTAQIN';
+    $brandTitle = ($pondokCtx && !empty($pondokCtx['brand_title']))
+        ? $pondokCtx['brand_title']
+        : ($currentLembaga ? $currentLembaga->brand_title : 'PONDOK PESANTREN AL MUTTAQIN');
     $brandAlt = $brandTitle;
 
-    $mobileBrandShort = $currentLembaga ? $currentLembaga->mobile_topbar_title : 'Al Muttaqin';
+    $mobileBrandShort = ($pondokCtx && !empty($pondokCtx['mobile_title']))
+        ? $pondokCtx['mobile_title']
+        : ($currentLembaga ? $currentLembaga->mobile_topbar_title : 'Al Muttaqin');
 
     $isBeranda = request()->routeIs('beranda*') || request()->is('beranda*') || request()->routeIs('dashboard*') || request()->is('dashboard*') || request()->is('/');
     $isMenuCategoryPage = request()->routeIs('menu.category');
@@ -112,9 +117,15 @@
                 </button>
             </div>
 
-            {{-- Dropdown Pindah Lembaga (Hanya tampil untuk akun yang memiliki akses ke lebih dari 1 lembaga) --}}
-            @if($authUser && $currentLembaga && $accessibleLembagas->count() > 1)
+            {{-- Dropdown Pindah Lembaga & Pemilih Lokasi Pondok (Pondok vs Rusun Santri) --}}
+            @php
+                $showSidebarRoomArea = ($authUser && $currentLembaga && $accessibleLembagas->count() > 1)
+                    || ($pondokCtx && $pondokCtx['room_type'] === 'pondok' && ($pondokCtx['is_locked_lokasi'] || $pondokCtx['can_switch_lokasi']))
+                    || ($pondokCtx && $pondokCtx['room_type'] === 'yayasan' && $pondokCtx['can_switch_lokasi']);
+            @endphp
+            @if($showSidebarRoomArea)
             <div class="sidebar-room-area">
+                @if($authUser && $currentLembaga && $accessibleLembagas->count() > 1)
                 <div class="sidebar-room-wrap" id="sidebarRoomWrap">
                     <button type="button" class="sidebar-room-btn" id="sidebarRoomToggle" aria-label="Pilih Lembaga" title="{{ $currentLembaga->brand_title }}">
                         <span class="sidebar-room-current-name">{{ $currentLembaga->brand_title }}</span>
@@ -137,6 +148,30 @@
                         </div>
                     </div>
                 </div>
+                @endif
+
+                @if($pondokCtx && $pondokCtx['can_switch_lokasi'])
+                @php
+                    $curLok = $pondokCtx['single_lokasi'] ?? 'semua';
+                @endphp
+                <div id="sidebarLokasiSwitcher" style="margin-top:{{ ($accessibleLembagas->count() > 1) ? '8px' : '0' }}; display:grid; grid-template-columns:repeat(3,1fr); gap:3px; background:var(--bg-body,#f1f5f9); border:1px solid var(--border-color,#e2e8f0); border-radius:10px; padding:3px;">
+                    @foreach(['semua' => 'Semua', 'pondok' => 'Pondok', 'rusun' => 'Rusun'] as $lokKey => $lokLabel)
+                    <a href="{{ route('switch-lokasi-pondok', ['lokasi' => $lokKey]) }}"
+                       style="text-align:center; font-size:11px; font-weight:{{ $curLok === $lokKey ? '700' : '600' }}; padding:5px 4px; border-radius:7px; text-decoration:none; transition:background 0.15s; {{ $curLok === $lokKey ? 'background:var(--bg-surface,#fff); color:#1d4ed8; box-shadow:0 1px 2px rgba(15,23,42,0.08); border:1px solid #bfdbfe;' : 'color:var(--text-muted,#64748b); border:1px solid transparent;' }}"
+                       title="{{ \App\Support\PondokLokasi::detailLabel($lokKey) }}">
+                        {{ $lokLabel }}
+                    </a>
+                    @endforeach
+                </div>
+                @elseif($pondokCtx && $pondokCtx['room_type'] === 'pondok' && $pondokCtx['is_locked_lokasi'])
+                <div id="sidebarLokasiBadge" style="margin-top:{{ ($accessibleLembagas->count() > 1) ? '8px' : '0' }}; display:flex; align-items:center; gap:6px; padding:6px 10px; border-radius:9px; font-size:11.5px; font-weight:700; {{ $pondokCtx['single_lokasi'] === 'rusun' ? 'background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;' : 'background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;' }}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="width:13px; height:13px; flex-shrink:0;">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                        <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                    <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $pondokCtx['detail_label'] }}</span>
+                </div>
+                @endif
             </div>
             @endif
 
@@ -271,7 +306,7 @@
                     <!-- Notifikasi Bell -->
                     <div class="topbar-notif-wrap" id="topbarNotifWrap">
                         @php
-                            $pendingGuruCount = \App\Models\User::where('mapel_status', 'menunggu')->count();
+                            $pendingGuruCount = (int) ($navMenu['pending_guru_count'] ?? 0);
                             $pendingAccountCount = ($authUser && $authUser->canApproveUserRegistrations())
                                 ? \App\Models\User::pendingRegistrationsCount()
                                 : 0;

@@ -183,6 +183,12 @@ class AuthController extends Controller
                 $request->session()->put('active_lembaga', $currentLembaga->kode);
             }
 
+            // Atur active_lokasi_pondok awal sesuai lokasi akun (terkunci untuk Pondok/Rusun, 'semua' untuk Yayasan/lintas lokasi)
+            $request->session()->put(
+                'active_lokasi_pondok',
+                $user->lockedPondokLokasi() ?? \App\Support\PondokLokasi::SEMUA
+            );
+
             return redirect()->intended(route('beranda'))->with('success', 'Selamat datang, ' . $user->name);
         }
 
@@ -226,6 +232,36 @@ class AuthController extends Controller
 
         $request->session()->put('active_lembaga', $kode);
 
+        // Jika berpindah ke room Yayasan dan akun tidak terkunci lokasi, reset filter lokasi ke semua agar overview yayasan lengkap
+        if (strtolower(trim($kode)) === 'yayasan' && $user->lockedPondokLokasi() === null) {
+            $request->session()->put('active_lokasi_pondok', \App\Support\PondokLokasi::SEMUA);
+        }
+
         return back()->with('success', 'Beralih ke ruang kerja: ' . $lembaga->nama);
+    }
+
+    /**
+     * Beralih tampilan lokasi pondok (Semua Lokasi / Pondok / Rusun Santri)
+     * khusus untuk akun Yayasan atau pengurus lintas-lokasi.
+     */
+    public function switchLokasiPondok(Request $request, string $lokasi)
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect()->route('login');
+        }
+
+        $normalized = \App\Support\PondokLokasi::normalize($lokasi, true);
+        if (!in_array($normalized, [\App\Support\PondokLokasi::SEMUA, \App\Support\PondokLokasi::PONDOK, \App\Support\PondokLokasi::RUSUN], true)) {
+            return back()->with('error', 'Lokasi pondok tidak valid.');
+        }
+
+        if (!$user->canAccessPondokLokasi($normalized)) {
+            abort(403, 'Akun Anda hanya memiliki akses untuk lokasi ' . \App\Support\PondokLokasi::shortLabel($user->lockedPondokLokasi()) . '.');
+        }
+
+        $request->session()->put('active_lokasi_pondok', $normalized);
+
+        return back()->with('success', 'Menampilkan lokasi: ' . \App\Support\PondokLokasi::detailLabel($normalized));
     }
 }

@@ -5,38 +5,63 @@ namespace App\Http\Controllers;
 use App\Models\Lembaga;
 use App\Models\Siswa;
 use App\Models\User;
+use App\Support\PondokLokasi;
 use Illuminate\Http\Request;
 
 class NfcInputController extends Controller
 {
+    protected function ensureUserInScope(User $target): void
+    {
+        $authUser = auth()->user();
+        if (!$authUser || $authUser->isYayasan()) {
+            return;
+        }
+
+        $ctx = PondokLokasi::resolveContext($authUser);
+        if ($ctx['formal_lembaga']) {
+            if (!User::forLembagaModel($ctx['formal_lembaga'])->whereKey($target->id)->exists()) {
+                abort(403, 'Anda tidak memiliki akses ke kartu NFC pegawai lembaga lain.');
+            }
+            return;
+        }
+
+        if ($ctx['single_lokasi'] !== null && $target->lockedPondokLokasi() !== null && $target->lockedPondokLokasi() !== $ctx['single_lokasi']) {
+            abort(403, 'Anda tidak memiliki akses ke kartu NFC pegawai lokasi pondok lain.');
+        }
+    }
+
     /**
      * Tampilan utama menu Input Kartu NFC.
      */
     public function index(Request $request)
     {
-        $activeRoom = session('active_lembaga');
-        $scopedLembaga = Lembaga::activeScopedFormal(auth()->user(), $activeRoom);
-        if ($scopedLembaga) {
-            $activeRoom = $scopedLembaga->kode;
-        }
+        $authUser = auth()->user();
+        $pondokCtx = PondokLokasi::resolveContext($authUser);
+        $scopedLembaga = $pondokCtx['formal_lembaga'];
+        $activeLokasi = $pondokCtx['single_lokasi'];
 
-        // Daftar santri aktif untuk dropdown / selector
-        $siswas = Siswa::forLembaga($activeRoom)
+        // Daftar santri aktif untuk dropdown / selector sesuai room & lokasi aktif
+        $siswas = Siswa::forActiveContext($authUser)
             ->where('status', 'aktif')
             ->orderBy('nama_lengkap', 'asc')
             ->get(['id', 'nama_lengkap', 'jenjang', 'kelas', 'kamar', 'rfid_uid']);
 
-        // Daftar guru & pegawai untuk dropdown / selector (terkunci ke room aktif bila di lembaga formal)
+        // Daftar guru & pegawai untuk dropdown / selector sesuai room & lokasi aktif
         $gurusQuery = User::where('is_active', true);
         if ($scopedLembaga) {
             $gurusQuery->forLembagaModel($scopedLembaga);
+        } elseif ($activeLokasi !== null) {
+            $gurusQuery->where(function ($q) use ($activeLokasi) {
+                $q->where('is_guru_pondok', true)
+                  ->orWhere('lokasi_pondok', $activeLokasi);
+            })->forLokasiPondok($activeLokasi, true);
         }
         $gurus = (clone $gurusQuery)
             ->orderBy('name', 'asc')
             ->get(['id', 'name', 'nip', 'role', 'jabatan', 'rfid_uid']);
 
         // Riwayat kartu terakhir yang diinput (santri + guru)
-        $recentSantri = Siswa::forLembaga($activeRoom)
+        $recentSantri = Siswa::forActiveContext($authUser)
             ->whereNotNull('rfid_uid')
             ->orderBy('updated_at', 'desc')
             ->limit(15)
@@ -79,8 +104,8 @@ class NfcInputController extends Controller
             ->take(15)
             ->values();
 
-        $totalSiswa = Siswa::forLembaga($activeRoom)->where('status', 'aktif')->count();
-        $totalTerdaftar = Siswa::forLembaga($activeRoom)->where('status', 'aktif')->whereNotNull('rfid_uid')->count();
+        $totalSiswa = Siswa::forActiveContext($authUser)->where('status', 'aktif')->count();
+        $totalTerdaftar = Siswa::forActiveContext($authUser)->where('status', 'aktif')->whereNotNull('rfid_uid')->count();
         $totalBelum = max(0, $totalSiswa - $totalTerdaftar);
 
         $totalGuru = (clone $gurusQuery)->count();
@@ -431,14 +456,17 @@ class NfcInputController extends Controller
 
             $serial = rtrim(trim($request->rfid_uid), '?');
             $user = User::findOrFail($request->user_id);
+            $this->ensureUserInScope($user);
 
-            // Lepas kartu jika sebelumnya dimiliki santri atau user lain
+            // Lepas kartu jika sebelumnya dimiliki santri atau user lain (blokir bila milik lokasi/lembaga lain)
             $prevSiswa = self::findSiswaByUid($serial);
             if ($prevSiswa) {
+                PondokLokasi::ensureSiswaAllowed($prevSiswa, auth()->user(), 'Kartu RFID ini sudah digunakan santri dari lembaga/lokasi lain.');
                 $prevSiswa->update(['rfid_uid' => null]);
             }
             $prevUser = self::findUserByUid($serial, $user->id);
             if ($prevUser) {
+                $this->ensureUserInScope($prevUser);
                 $prevUser->update(['rfid_uid' => null]);
             }
 
@@ -482,14 +510,17 @@ class NfcInputController extends Controller
 
         $serial = rtrim(trim($request->rfid_uid), '?');
         $siswa = Siswa::findOrFail($request->siswa_id);
+        PondokLokasi::ensureSiswaAllowed($siswa, auth()->user(), 'Anda tidak memiliki akses memasangkan kartu NFC santri lembaga/lokasi lain.');
 
-        // Lepas kartu dari pemilik sebelumnya jika ada
+        // Lepas kartu dari pemilik sebelumnya jika ada (blokir bila milik lokasi/lembaga lain)
         $prevSiswa = self::findSiswaByUid($serial, $siswa->id);
         if ($prevSiswa) {
+            PondokLokasi::ensureSiswaAllowed($prevSiswa, auth()->user(), 'Kartu RFID ini sedang digunakan oleh santri lembaga/lokasi lain.');
             $prevSiswa->update(['rfid_uid' => null]);
         }
         $prevUser = self::findUserByUid($serial);
         if ($prevUser) {
+            $this->ensureUserInScope($prevUser);
             $prevUser->update(['rfid_uid' => null]);
         }
 
@@ -545,6 +576,7 @@ class NfcInputController extends Controller
                 'user_id' => 'required|exists:users,id',
             ]);
             $user = User::findOrFail($request->user_id);
+            $this->ensureUserInScope($user);
             $oldSerial = $user->rfid_uid;
             $user->update(['rfid_uid' => null]);
             $msg = "Kartu {$oldSerial} berhasil dilepas dari Guru/Pegawai {$user->name}.";
@@ -553,6 +585,7 @@ class NfcInputController extends Controller
                 'siswa_id' => 'required|exists:siswas,id',
             ]);
             $siswa = Siswa::findOrFail($request->siswa_id);
+            PondokLokasi::ensureSiswaAllowed($siswa, auth()->user(), 'Anda tidak memiliki akses melepas kartu NFC santri lembaga/lokasi lain.');
             $oldSerial = $siswa->rfid_uid;
             $siswa->update(['rfid_uid' => null]);
             $msg = "Kartu {$oldSerial} berhasil dilepas dari {$siswa->nama_lengkap}.";

@@ -12,6 +12,7 @@ use App\Models\PondokTargetPengajian;
 use App\Models\Siswa;
 use App\Models\User;
 use App\Support\MushafMadinah;
+use App\Support\PondokLokasi;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -240,18 +241,31 @@ class PondokPengajianController extends Controller
      * 2. SUBMENU TARGET PENGAJIAN (PER TANGGAL UNTUK MASING-MASING KELAS)
      * ====================================================================== */
 
+    protected function ensureKelasPengajianInScope(int $kelasId): MasterKelasPengajian
+    {
+        $kelas = MasterKelasPengajian::findOrFail($kelasId);
+        PondokLokasi::ensureRecordLokasiAllowed($kelas->lokasi_pondok, Auth::user(), 'kelas pengajian', false);
+
+        return $kelas;
+    }
+
     public function targetIndex(Request $request)
     {
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi(Auth::user());
+
         if (MasterKelasPengajian::count() === 0) {
             MasterKelasPengajian::seedStandar();
         }
 
-        $kelasList   = MasterKelasPengajian::orderBy('id')->get();
+        $kelasList   = MasterKelasPengajian::forLokasiPondok($activeLokasi)->orderBy('id')->get();
         $materiList  = PondokMateri::where('is_active', true)->orderBy('kategori')->orderBy('id')->get();
         $daftarSurat = MushafMadinah::daftarSurat();
         $sesiList    = MushafMadinah::daftarSesiPengajian();
 
         $query = PondokTargetPengajian::with(['kelasPengajian', 'materi', 'jurnals']);
+        if ($activeLokasi !== null) {
+            $query->whereHas('kelasPengajian', fn ($qk) => $qk->forLokasiPondok($activeLokasi));
+        }
 
         if ($request->filled('tanggal')) {
             $query->whereDate('tanggal', $request->tanggal);
@@ -392,6 +406,8 @@ class PondokPengajianController extends Controller
 
     public function updateTarget(Request $request, PondokTargetPengajian $target)
     {
+        $this->ensureKelasPengajianInScope((int) $target->kelas_pengajian_id);
+
         $validated = $request->validate([
             'tanggal'            => ['required', 'date'],
             'sesi_pengajian'     => ['nullable', 'string', 'max:40'],
@@ -411,6 +427,8 @@ class PondokPengajianController extends Controller
             'baris_akhir'        => ['nullable', 'integer', 'min:1'],
             'keterangan'         => ['nullable', 'string', 'max:1000'],
         ]);
+
+        $this->ensureKelasPengajianInScope((int) $validated['kelas_pengajian_id']);
 
         $materi = PondokMateri::findOrFail($validated['pondok_materi_id']);
 
@@ -602,6 +620,7 @@ class PondokPengajianController extends Controller
 
     public function destroyTarget(PondokTargetPengajian $target)
     {
+        $this->ensureKelasPengajianInScope((int) $target->kelas_pengajian_id);
         $target->delete();
 
         return redirect()->route('pondok.target.index')
@@ -624,18 +643,25 @@ class PondokPengajianController extends Controller
 
     protected function renderJurnalPage(Request $request, bool $isRekapPage = false)
     {
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi(Auth::user());
+
         if (MasterKelasPengajian::count() === 0) {
             MasterKelasPengajian::seedStandar();
         }
 
-        $kelasList    = MasterKelasPengajian::orderBy('id')->get();
+        $kelasList    = MasterKelasPengajian::forLokasiPondok($activeLokasi)->orderBy('id')->get();
         $materiList   = PondokMateri::where('is_active', true)->orderBy('kategori')->orderBy('id')->get();
-        $targetList   = PondokTargetPengajian::with(['kelasPengajian', 'materi'])
+        $targetListQuery = PondokTargetPengajian::with(['kelasPengajian', 'materi']);
+        if ($activeLokasi !== null) {
+            $targetListQuery->whereHas('kelasPengajian', fn ($qk) => $qk->forLokasiPondok($activeLokasi));
+        }
+        $targetList   = $targetListQuery
             ->orderByDesc('tanggal')
             ->orderBy('kelas_pengajian_id')
             ->get();
         $guruPondokList = User::where('is_active', true)
             ->where('is_guru_pondok', true)
+            ->forLokasiPondok($activeLokasi, true)
             ->orderBy('name')
             ->get();
 
@@ -645,13 +671,17 @@ class PondokPengajianController extends Controller
                 $pengajarList = $pengajarList->push(Auth::user())->sortBy('name')->values();
             }
         } else {
-            $pengajarList = User::where('is_active', true)->orderBy('name')->get();
+            $pengajarList = User::where('is_active', true)
+                ->forLokasiPondok($activeLokasi, true)
+                ->orderBy('name')
+                ->get();
         }
         $daftarSurat  = MushafMadinah::daftarSurat();
         $sesiList     = MushafMadinah::daftarSesiPengajian();
 
-        // Ambil daftar santri aktif dikelompokkan per kelas_pengajian_id untuk form absensi pengajian
+        // Ambil daftar santri boarding aktif sesuai lokasi pondok untuk form absensi pengajian
         $activeSiswas = Siswa::with('pendaftaran')
+            ->forLokasiPondok($activeLokasi ?: PondokLokasi::SEMUA)
             ->where(function ($q) {
                 $q->whereNull('status')
                   ->orWhere('status', '')
@@ -729,16 +759,26 @@ class PondokPengajianController extends Controller
             foreach ($activeSiswas as $sw) {
                 $jenjangSw = strtolower(trim((string) ($sw->jenjang ?: ($sw->pendaftaran?->jenjang ?: ''))));
                 $kamarSw   = strtolower(trim((string) $sw->kamar));
+                $swLokasi  = PondokLokasi::lokasiForSiswa($sw);
+                $klsLokasi = $kls->lokasi_pondok ?: PondokLokasi::PONDOK;
+
+                if ($swLokasi !== $klsLokasi) {
+                    continue;
+                }
 
                 if ($isReguler) {
                     $matchReg = str_contains($jenjangSw, 'reguler')
                         || str_contains($kamarSw, 'reguler')
-                        || (!str_contains($jenjangSw, 'smp') && !str_contains($jenjangSw, 'sma') && empty($sw->kelas_pengajian_id));
+                        || ($jenjangSw === '' && empty($sw->kelas_pengajian_id));
                     if ($matchReg) {
                         $santriByKelas[$kls->id][] = $formatSantriItem($sw);
                     }
                 } elseif ($jenjangKls === 'smp' && empty($sw->kelas_pengajian_id)) {
-                    if (str_contains($jenjangSw, 'smp') || !empty($sw->kelas)) {
+                    if (str_contains($jenjangSw, 'smp')) {
+                        $santriByKelas[$kls->id][] = $formatSantriItem($sw);
+                    }
+                } elseif ($jenjangKls === 'sma' && empty($sw->kelas_pengajian_id)) {
+                    if (str_contains($jenjangSw, 'sma')) {
                         $santriByKelas[$kls->id][] = $formatSantriItem($sw);
                     }
                 }
@@ -746,6 +786,9 @@ class PondokPengajianController extends Controller
         }
 
         $query = PondokJurnalMengaji::with(['kelasPengajian', 'materi', 'targetPengajian', 'pengajar', 'absensis.siswa']);
+        if ($activeLokasi !== null) {
+            $query->whereHas('kelasPengajian', fn ($qk) => $qk->forLokasiPondok($activeLokasi));
+        }
 
         if ($request->filled('tanggal')) {
             $query->whereDate('tanggal', $request->tanggal);
@@ -781,7 +824,7 @@ class PondokPengajianController extends Controller
 
         $jurnals = $query->orderByDesc('tanggal')->orderByDesc('id')->get();
 
-        $latestCapaianByKelasMateri = $this->buildLatestCapaianByKelasMateri();
+        $latestCapaianByKelasMateri = $this->buildLatestCapaianByKelasMateri($activeLokasi);
 
         $stats = [
             'total'      => $jurnals->count(),
@@ -811,9 +854,13 @@ class PondokPengajianController extends Controller
      *
      * @return array<string, array<string, mixed>>
      */
-    protected function buildLatestCapaianByKelasMateri(): array
+    protected function buildLatestCapaianByKelasMateri(?string $activeLokasi = null): array
     {
-        $rows = PondokJurnalMengaji::with('materi:id,kategori')
+        $rowsQuery = PondokJurnalMengaji::with('materi:id,kategori');
+        if ($activeLokasi !== null) {
+            $rowsQuery->whereHas('kelasPengajian', fn ($qk) => $qk->forLokasiPondok($activeLokasi));
+        }
+        $rows = $rowsQuery
             ->orderByDesc('tanggal')
             ->orderByDesc('id')
             ->get([
@@ -950,6 +997,8 @@ class PondokPengajianController extends Controller
             'kelas_pengajian_id.required' => 'Kelas pengajian wajib dipilih.',
             'pondok_materi_id.required'   => 'Materi pengajian wajib dipilih.',
         ]);
+
+        $this->ensureKelasPengajianInScope((int) $validated['kelas_pengajian_id']);
 
         $materi = PondokMateri::findOrFail($validated['pondok_materi_id']);
 
@@ -1136,6 +1185,8 @@ class PondokPengajianController extends Controller
 
     public function updateJurnal(Request $request, PondokJurnalMengaji $jurnal)
     {
+        $this->ensureKelasPengajianInScope((int) $jurnal->kelas_pengajian_id);
+
         $validated = $request->validate([
             'tanggal'                   => ['required', 'date'],
             'sesi_pengajian'            => ['nullable', 'string', 'max:40'],
@@ -1174,6 +1225,8 @@ class PondokPengajianController extends Controller
             'absensi'                   => ['nullable', 'array'],
             'absensi.*'                 => ['nullable', 'string', Rule::in(['hadir', 'terlambat', 'izin', 'sakit', 'alpa'])],
         ]);
+
+        $this->ensureKelasPengajianInScope((int) $validated['kelas_pengajian_id']);
 
         $materi = PondokMateri::findOrFail($validated['pondok_materi_id']);
         $materiChanged = (int) $jurnal->pondok_materi_id !== (int) $validated['pondok_materi_id'];
@@ -1459,6 +1512,7 @@ class PondokPengajianController extends Controller
 
     public function destroyJurnal(PondokJurnalMengaji $jurnal)
     {
+        $this->ensureKelasPengajianInScope((int) $jurnal->kelas_pengajian_id);
         $jurnal->delete();
 
         return redirect()->route('pondok.jurnal.index')

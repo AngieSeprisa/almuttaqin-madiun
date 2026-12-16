@@ -376,7 +376,30 @@
                 </div>
                 @endif
 
-                @if(request('search') || request('role') || request('lembaga_id') || request('status'))
+                @if($isYayasanUser || !auth()->user()?->lockedPondokLokasi())
+                {{-- Filter Lokasi Pondok --}}
+                <div class="filter-select-wrap">
+                    <div class="filter-select-icon-left">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                    </div>
+                    <select name="lokasi_pondok" id="filter_pengguna_lokasi" class="form-select filter-select" onchange="this.form.submit()">
+                        <option value="">Semua Lokasi Pondok</option>
+                        <option value="pondok" {{ request('lokasi_pondok') === 'pondok' ? 'selected' : '' }}>Pondok (SMP &amp; Reguler)</option>
+                        <option value="rusun" {{ request('lokasi_pondok') === 'rusun' ? 'selected' : '' }}>Rusun Santri (SMA)</option>
+                        <option value="semua" {{ request('lokasi_pondok') === 'semua' ? 'selected' : '' }}>Lintas Lokasi (Belum Dikunci)</option>
+                    </select>
+                    <div class="filter-select-icon-right">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </div>
+                </div>
+                @endif
+
+                @if(request('search') || request('role') || request('lembaga_id') || request('status') || request('lokasi_pondok'))
                     <a href="{{ route('pengguna.index') }}" class="btn btn-sm btn-secondary filter-btn-reset" title="Reset Filter">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;">
                             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -473,6 +496,11 @@
                                     @empty
                                         <span style="font-size:12px; color:var(--text-muted);">-</span>
                                     @endforelse
+                                    @if($user->hasAccessToLembaga('pondok') && $user->lockedPondokLokasi())
+                                        <span style="display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:700; {{ $user->lockedPondokLokasi() === 'rusun' ? 'background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;' : 'background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;' }}">
+                                            {{ \App\Support\PondokLokasi::shortLabel($user->lockedPondokLokasi()) }}
+                                        </span>
+                                    @endif
                                 @endif
                             </div>
                         </td>
@@ -713,6 +741,16 @@
                     </label>
                     @endforeach
                 </div>
+            </div>
+
+            <div class="clean-input-group" style="margin-bottom:14px;">
+                <label for="approveLokasiSelect" class="clean-input-label">Lokasi Asrama Pondok (Jika Akses Pondok Dipilih)</label>
+                <select name="lokasi_pondok" id="approveLokasiSelect" class="clean-input-control">
+                    <option value="">Ikuti Template / Semua Lokasi</option>
+                    <option value="pondok">Pondok (SMP &amp; Reguler)</option>
+                    <option value="rusun">Rusun Santri (SMA)</option>
+                    <option value="semua">Semua Lokasi (Pondok &amp; Rusun)</option>
+                </select>
             </div>
 
             <div class="clean-input-group" style="margin-bottom:16px;">

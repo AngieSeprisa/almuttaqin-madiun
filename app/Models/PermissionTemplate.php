@@ -13,6 +13,7 @@ class PermissionTemplate extends Model
         'nama',
         'default_role',
         'lembaga_ids',
+        'lokasi_pondok',
         'permissions',
         'created_by',
     ];
