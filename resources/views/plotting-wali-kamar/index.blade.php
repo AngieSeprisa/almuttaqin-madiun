@@ -2,27 +2,21 @@
 
 @section('title', 'Plotting Wali Kamar')
 
+@section('header-actions')
+<div class="pwk-stats">
+    <div class="pwk-stat-pill">
+        <span class="pwk-stat-label">Total Kamar</span>
+        <strong class="pwk-stat-val">{{ $kamars->count() }}</strong>
+    </div>
+    <div class="pwk-stat-pill pwk-stat-pill-ok">
+        <span class="pwk-stat-label">Sudah Ada Wali</span>
+        <strong class="pwk-stat-val" id="pwkCountPlotted">{{ $totalTerplotting }}</strong>
+    </div>
+</div>
+@endsection
+
 @section('content')
 <div class="pwk-page">
-    <div class="pwk-header">
-        <div>
-            <div class="pwk-breadcrumb">Pengaturan Pondok &rsaquo; Plotting Wali Kamar</div>
-            <h1 class="pwk-title">Plotting Wali Kamar / Pamong</h1>
-            <p class="pwk-subtitle">
-                Tetapkan akun Pamong / Wali Kamar dan label jabatan tanda tangan pada tiap kamar. Wali kamar yang ditunjuk hanya dapat mengakses &amp; mengisi Rapor Pondok untuk santri di kamarnya sendiri.
-            </p>
-        </div>
-        <div class="pwk-stats">
-            <div class="pwk-stat-pill">
-                <span class="pwk-stat-label">Total Kamar</span>
-                <strong class="pwk-stat-val">{{ $kamars->count() }}</strong>
-            </div>
-            <div class="pwk-stat-pill pwk-stat-pill-ok">
-                <span class="pwk-stat-label">Sudah Ada Wali</span>
-                <strong class="pwk-stat-val" id="pwkCountPlotted">{{ $totalTerplotting }}</strong>
-            </div>
-        </div>
-    </div>
 
     <div class="pwk-card">
         <div class="pwk-toolbar">
@@ -123,16 +117,12 @@
 </div>
 
 <style>
-    .pwk-page { max-width: 1260px; margin: 0 auto; }
-    .pwk-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
-    .pwk-breadcrumb { font-size: 12.5px; color: var(--text-muted); margin-bottom: 4px; }
-    .pwk-title { font-size: 22px; font-weight: 800; color: var(--text-primary); margin: 0; }
-    .pwk-subtitle { font-size: 13px; color: var(--text-secondary); margin: 6px 0 0; max-width: 720px; line-height: 1.5; }
+    .pwk-page { width: 100%; max-width: none; margin: 0; }
     .pwk-stats { display: flex; gap: 10px; flex-wrap: wrap; }
-    .pwk-stat-pill { background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: 12px; padding: 8px 14px; display: flex; flex-direction: column; min-width: 112px; }
+    .pwk-stat-pill { background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: 10px; padding: 5px 12px; display: flex; align-items: center; gap: 8px; }
     .pwk-stat-pill-ok { border-color: #bbf7d0; background: #f0fdf4; }
-    .pwk-stat-label { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-    .pwk-stat-val { font-size: 18px; font-weight: 800; color: var(--text-primary); }
+    .pwk-stat-label { font-size: 11px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+    .pwk-stat-val { font-size: 15px; font-weight: 800; color: var(--text-primary); }
     .pwk-card { background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); }
     .pwk-toolbar { padding: 14px 18px; border-bottom: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
     .pwk-search-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: 1; min-width: 240px; }

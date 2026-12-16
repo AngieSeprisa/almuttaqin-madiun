@@ -2,25 +2,19 @@
 
 @section('title', 'Rapor Pondok')
 
+@section('header-actions')
+<div class="pr-header-actions">
+    @if($isAdmin && auth()->user()->canDo('kurikulum_pengajian', 'view'))
+        <a href="{{ route('kurikulum-pengajian.index') }}" class="btn btn-secondary btn-sm">Atur Kurikulum Pengajian</a>
+    @endif
+    @if($isAdmin && auth()->user()->canDo('plotting_wali_kamar', 'view'))
+        <a href="{{ route('plotting-wali-kamar.index') }}" class="btn btn-secondary btn-sm">Plotting Wali Kamar</a>
+    @endif
+</div>
+@endsection
+
 @section('content')
 <div class="pr-page">
-    <div class="pr-header">
-        <div>
-            <div class="pr-breadcrumb">Pondok &rsaquo; Rapor Pondok</div>
-            <h1 class="pr-title">Rapor Pondok — Laporan Hasil Belajar Santri</h1>
-            <p class="pr-subtitle">
-                Kelola capaian materi makna, nilai kemampuan (angka &amp; terbilang otomatis), catatan pamong, serta cetak Laporan Hasil Belajar Santri format A4.
-            </p>
-        </div>
-        <div class="pr-header-actions">
-            @if($isAdmin && auth()->user()->canDo('kurikulum_pengajian', 'view'))
-                <a href="{{ route('kurikulum-pengajian.index') }}" class="btn btn-secondary btn-sm">Atur Kurikulum Pengajian</a>
-            @endif
-            @if($isAdmin && auth()->user()->canDo('plotting_wali_kamar', 'view'))
-                <a href="{{ route('plotting-wali-kamar.index') }}" class="btn btn-secondary btn-sm">Plotting Wali Kamar</a>
-            @endif
-        </div>
-    </div>
 
     {{-- Tab Switcher (untuk Admin ada 2 tab; Wali Kamar langsung ke Input & Cetak) --}}
     @if($isAdmin)
@@ -414,11 +408,7 @@
 </div>
 
 <style>
-    .pr-page { max-width: 1240px; margin: 0 auto; }
-    .pr-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
-    .pr-breadcrumb { font-size: 12.5px; color: var(--text-muted); margin-bottom: 4px; }
-    .pr-title { font-size: 22px; font-weight: 800; color: var(--text-primary); margin: 0; }
-    .pr-subtitle { font-size: 13px; color: var(--text-secondary); margin: 6px 0 0; max-width: 700px; line-height: 1.5; }
+    .pr-page { width: 100%; max-width: none; margin: 0; }
     .pr-header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .pr-tabs-wrap { display: flex; justify-content: center; margin-bottom: 16px; }
     .pr-tabs { display: inline-flex; gap: 6px; padding: 5px; background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: 999px; }

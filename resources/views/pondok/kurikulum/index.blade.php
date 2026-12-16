@@ -2,30 +2,24 @@
 
 @section('title', 'Kurikulum Pengajian')
 
+@section('header-actions')
+@if($selectedKelas)
+<div class="pk-header-actions">
+    <form method="POST" action="{{ route('kurikulum-pengajian.seed-lambatan') }}" style="margin:0;" onsubmit="return confirm('Tambahkan 13 materi contoh standar (Al-Qur\'an Juz 18-30, kitab hadist & materi pendukung) ke {{ $selectedKelas->nama_kelas }}?');">
+        @csrf
+        <input type="hidden" name="kelas_pengajian_id" value="{{ $selectedKelas->id }}">
+        <button type="submit" class="btn btn-secondary btn-sm">Muat Template Standar</button>
+    </form>
+    @if($kelasList->count() > 1)
+        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('pkCopyModal').style.display='flex'">Salin dari Kelas Lain</button>
+    @endif
+    <button type="button" class="btn btn-primary btn-sm" onclick="openKurikulumModal()">+ Tambah Materi</button>
+</div>
+@endif
+@endsection
+
 @section('content')
 <div class="pk-page">
-    <div class="pk-header">
-        <div>
-            <div class="pk-breadcrumb">Pengaturan Pondok &rsaquo; Kurikulum Pengajian</div>
-            <h1 class="pk-title">Kurikulum Materi per Kelas Pengajian</h1>
-            <p class="pk-subtitle">
-                Susun daftar kitab Al-Hadist, rentang Al-Qur'an (Juz/Halaman), serta materi khusus untuk tiap kelas pengajian. Daftar ini akan tampil otomatis pada bagian <strong>1. Materi Makna</strong> di Rapor Pondok.
-            </p>
-        </div>
-        <div class="pk-header-actions">
-            @if($selectedKelas)
-                <form method="POST" action="{{ route('kurikulum-pengajian.seed-lambatan') }}" style="margin:0;" onsubmit="return confirm('Tambahkan 13 materi contoh standar (Al-Qur\'an Juz 18-30, kitab hadist & materi pendukung) ke {{ $selectedKelas->nama_kelas }}?');">
-                    @csrf
-                    <input type="hidden" name="kelas_pengajian_id" value="{{ $selectedKelas->id }}">
-                    <button type="submit" class="btn btn-secondary btn-sm">Muat Template Standar</button>
-                </form>
-                @if($kelasList->count() > 1)
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('pkCopyModal').style.display='flex'">Salin dari Kelas Lain</button>
-                @endif
-                <button type="button" class="btn btn-primary btn-sm" onclick="openKurikulumModal()">+ Tambah Materi</button>
-            @endif
-        </div>
-    </div>
 
     {{-- Tab Pill Pilih Kelas Pengajian --}}
     <div class="pk-kelas-pills">
@@ -248,11 +242,7 @@
 @endif
 
 <style>
-    .pk-page { max-width: 1180px; margin: 0 auto; }
-    .pk-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
-    .pk-breadcrumb { font-size: 12.5px; color: var(--text-muted); margin-bottom: 4px; }
-    .pk-title { font-size: 22px; font-weight: 800; color: var(--text-primary); margin: 0; }
-    .pk-subtitle { font-size: 13px; color: var(--text-secondary); margin: 6px 0 0; max-width: 680px; line-height: 1.5; }
+    .pk-page { width: 100%; max-width: none; margin: 0; }
     .pk-header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .pk-kelas-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; background: var(--bg-surface); padding: 8px; border-radius: 14px; border: 1px solid var(--border-light); }
     .pk-kelas-pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--text-secondary); text-decoration: none; border: 1px solid transparent; transition: all .15s; }
