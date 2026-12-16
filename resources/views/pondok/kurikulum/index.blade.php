@@ -138,7 +138,52 @@
                     </select>
                 </div>
 
-                <div class="pk-field" id="pkHadistPickerWrap">
+                @php
+                    $existingMateriIds = $kurikulumItems->pluck('pondok_materi_id')->filter()->map(fn($v) => (int) $v)->all();
+                @endphp
+
+                {{-- Mode TAMBAH: Multi-select checklist Kitab Al-Hadist --}}
+                <div class="pk-field" id="pkHadistMultiWrap">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                        <label style="margin:0;">Pilih Kitab Al-Hadist (Bisa pilih lebih dari 1)</label>
+                        <span id="pkHadistSelectedBadge" class="pk-badge pk-badge-blue">0 kitab dipilih</span>
+                    </div>
+                    <div class="pk-multi-toolbar">
+                        <input type="text" id="pkHadistSearch" class="pk-input" style="padding:6px 10px; font-size:13px;" placeholder="Cari nama kitab..." oninput="filterHadistChecklist()">
+                        <button type="button" class="pk-mini-btn" onclick="toggleAllVisibleHadist(true)">Pilih Semua</button>
+                        <button type="button" class="pk-mini-btn" onclick="toggleAllVisibleHadist(false)">Bersihkan</button>
+                    </div>
+                    <div class="pk-checklist-box" id="pkHadistChecklist">
+                        @forelse($materiHadistList as $mh)
+                            @php $alreadyIn = in_array((int) $mh->id, $existingMateriIds, true); @endphp
+                            <label class="pk-check-row {{ $alreadyIn ? 'is-existing' : '' }}" data-search="{{ mb_strtolower($mh->nama_materi) }}">
+                                <input type="checkbox"
+                                       name="pondok_materi_ids[]"
+                                       value="{{ $mh->id }}"
+                                       class="js-hadist-cb"
+                                       data-nama="{{ $mh->nama_materi }}"
+                                       data-hal="{{ $mh->jumlah_halaman }}"
+                                       data-existing="{{ $alreadyIn ? '1' : '0' }}"
+                                       onchange="syncHadistMultiState()">
+                                <span class="pk-check-name">{{ $mh->nama_materi }}</span>
+                                <span class="pk-check-meta">
+                                    {{ $mh->jumlah_halaman }} hal
+                                    @if($alreadyIn)
+                                        <em class="pk-existing-tag">Sudah ada</em>
+                                    @endif
+                                </span>
+                            </label>
+                        @empty
+                            <div style="padding:12px; text-align:center; font-size:12.5px; color:var(--text-muted);">
+                                Belum ada kitab Al-Hadist di Daftar Materi.
+                            </div>
+                        @endforelse
+                    </div>
+                    <div id="pkMultiInfoBanner" class="pk-multi-info" style="display:none;"></div>
+                </div>
+
+                {{-- Mode EDIT: Single dropdown Kitab Al-Hadist --}}
+                <div class="pk-field" id="pkHadistSingleWrap" style="display:none;">
                     <label>Pilih Kitab Al-Hadist (dari Daftar Materi)</label>
                     <select id="pkHadistPicker" class="pk-input" onchange="applyPickedHadist()">
                         <option value="">-- Pilih kitab (atau biarkan kosong) --</option>
@@ -179,26 +224,28 @@
 
                 <input type="hidden" name="pondok_materi_id" id="pkPondokMateriId" value="">
 
-                <div class="pk-field">
-                    <label>Nama Materi yang Tampil di Rapor <span style="color:#dc2626;">*</span></label>
-                    <input type="text" name="nama_materi_tampil" id="pkNamaMateri" required maxlength="180" class="pk-input" placeholder="cth: Al Quran : Juz 18-30 / K. Sholah / Tata Krama">
-                </div>
-
-                <div class="pk-grid-2">
-                    <div class="pk-field">
-                        <label>Jumlah Halaman <span style="color:#dc2626;">*</span></label>
-                        <input type="number" name="jumlah_halaman" id="pkJumlahHalaman" required min="1" max="5000" value="100" class="pk-input">
+                <div id="pkSingleMetaFields">
+                    <div class="pk-field" style="margin-bottom:12px;">
+                        <label>Nama Materi yang Tampil di Rapor <span style="color:#dc2626;">*</span></label>
+                        <input type="text" name="nama_materi_tampil" id="pkNamaMateri" required maxlength="180" class="pk-input" placeholder="cth: Al Quran : Juz 18-30 / K. Sholah / Tata Krama">
                     </div>
-                    <div class="pk-field">
-                        <label>Nomor Urut</label>
-                        <input type="number" name="urutan" id="pkUrutan" min="1" max="999" value="{{ $kurikulumItems->count() + 1 }}" class="pk-input">
+
+                    <div class="pk-grid-2">
+                        <div class="pk-field">
+                            <label>Jumlah Halaman <span style="color:#dc2626;">*</span></label>
+                            <input type="number" name="jumlah_halaman" id="pkJumlahHalaman" required min="1" max="5000" value="100" class="pk-input">
+                        </div>
+                        <div class="pk-field">
+                            <label>Nomor Urut</label>
+                            <input type="number" name="urutan" id="pkUrutan" min="1" max="999" value="{{ $kurikulumItems->count() + 1 }}" class="pk-input">
+                        </div>
                     </div>
                 </div>
             </div>
 
             <div class="pk-modal-foot">
                 <button type="button" class="btn btn-secondary btn-sm" onclick="closeKurikulumModal()">Batal</button>
-                <button type="submit" class="btn btn-primary btn-sm">Simpan Materi</button>
+                <button type="submit" class="btn btn-primary btn-sm" id="pkSubmitBtn">Simpan Materi</button>
             </div>
         </form>
     </div>
@@ -263,15 +310,27 @@
     .pk-badge-blue { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
     .pk-badge-slate { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
     .pk-modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.52); z-index: 1200; align-items: center; justify-content: center; padding: 16px; }
-    .pk-modal { background: var(--bg-surface, #fff); border-radius: 16px; width: 100%; max-width: 520px; overflow: hidden; box-shadow: 0 20px 50px rgba(15,23,42,0.28); }
+    .pk-modal { background: var(--bg-surface, #fff); border-radius: 16px; width: 100%; max-width: 580px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(15,23,42,0.28); }
     .pk-modal-head { padding: 14px 18px; border-bottom: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; }
     .pk-modal-head h3 { margin: 0; font-size: 16px; font-weight: 800; }
     .pk-modal-close { border: none; background: none; font-size: 22px; color: var(--text-muted); cursor: pointer; }
-    .pk-modal-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .pk-modal-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
     .pk-modal-foot { padding: 12px 18px; border-top: 1px solid var(--border-light); display: flex; justify-content: flex-end; gap: 8px; }
     .pk-field label { display: block; font-size: 12.5px; font-weight: 700; color: var(--text-secondary); margin-bottom: 5px; }
     .pk-input { width: 100%; padding: 8px 11px; border: 1px solid var(--border-light); border-radius: 9px; font-size: 14px; background: var(--bg-surface); color: var(--text-primary); }
     .pk-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .pk-multi-toolbar { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+    .pk-mini-btn { padding: 6px 10px; font-size: 12px; font-weight: 700; border-radius: 8px; border: 1px solid var(--border-light); background: #fff; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+    .pk-mini-btn:hover { background: #eff6ff; border-color: #3b82f6; color: #1d4ed8; }
+    .pk-checklist-box { border: 1px solid var(--border-light); border-radius: 10px; max-height: 220px; overflow-y: auto; background: #fafcff; }
+    .pk-check-row { display: flex !important; align-items: center; gap: 9px; padding: 8px 11px; margin: 0 !important; border-bottom: 1px solid #eef2f7; cursor: pointer; font-weight: 500 !important; }
+    .pk-check-row:last-child { border-bottom: none; }
+    .pk-check-row:hover { background: #eff6ff; }
+    .pk-check-row.is-existing { opacity: 0.7; background: #f8fafc; }
+    .pk-check-name { flex: 1; font-size: 13px; color: var(--text-primary); font-weight: 600; }
+    .pk-check-meta { font-size: 12px; color: var(--text-muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+    .pk-existing-tag { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #e2e8f0; color: #475569; }
+    .pk-multi-info { margin-top: 8px; padding: 9px 12px; border-radius: 9px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 12.5px; line-height: 1.45; }
     @media (max-width: 768px) { .pk-input { font-size: 16px; } }
 </style>
 
@@ -280,12 +339,73 @@ const storeUrl = @json(route('kurikulum-pengajian.store'));
 const updateUrlTpl = @json(route('kurikulum-pengajian.update', ['kurikulum' => '__ID__']));
 const defaultNextUrutan = {{ $kurikulumItems->count() + 1 }};
 
+let pkIsEditMode = false;
+
 function syncSumberFields() {
     const val = document.getElementById('pkSumberSelect').value;
-    document.getElementById('pkHadistPickerWrap').style.display = val === 'hadist' ? 'block' : 'none';
+    document.getElementById('pkHadistMultiWrap').style.display = (val === 'hadist' && !pkIsEditMode) ? 'block' : 'none';
+    document.getElementById('pkHadistSingleWrap').style.display = (val === 'hadist' && pkIsEditMode) ? 'block' : 'none';
     document.getElementById('pkQuranPickerWrap').style.display = val === 'quran_juz_range' ? 'block' : 'none';
     if (val === 'manual') {
         document.getElementById('pkPondokMateriId').value = '';
+    }
+    syncHadistMultiState();
+}
+
+function filterHadistChecklist() {
+    const q = (document.getElementById('pkHadistSearch')?.value || '').trim().toLowerCase();
+    document.querySelectorAll('#pkHadistChecklist .pk-check-row').forEach(function (row) {
+        const hay = row.getAttribute('data-search') || '';
+        row.style.display = (!q || hay.includes(q)) ? 'flex' : 'none';
+    });
+}
+
+function toggleAllVisibleHadist(checked) {
+    document.querySelectorAll('#pkHadistChecklist .pk-check-row').forEach(function (row) {
+        if (row.style.display === 'none') return;
+        const cb = row.querySelector('.js-hadist-cb');
+        if (!cb) return;
+        if (checked && cb.getAttribute('data-existing') === '1') return;
+        cb.checked = checked;
+    });
+    syncHadistMultiState();
+}
+
+function syncHadistMultiState() {
+    const val = document.getElementById('pkSumberSelect').value;
+    const isMultiMode = (val === 'hadist' && !pkIsEditMode);
+    const checked = isMultiMode ? Array.from(document.querySelectorAll('#pkHadistChecklist .js-hadist-cb:checked')) : [];
+    const badge = document.getElementById('pkHadistSelectedBadge');
+    const info = document.getElementById('pkMultiInfoBanner');
+    const singleWrap = document.getElementById('pkSingleMetaFields');
+    const namaInput = document.getElementById('pkNamaMateri');
+    const halInput = document.getElementById('pkJumlahHalaman');
+    const submitBtn = document.getElementById('pkSubmitBtn');
+
+    if (badge) badge.textContent = checked.length + ' kitab dipilih';
+
+    if (isMultiMode && checked.length >= 2) {
+        if (singleWrap) singleWrap.style.display = 'none';
+        if (namaInput) namaInput.required = false;
+        if (halInput) halInput.required = false;
+        if (info) {
+            info.style.display = 'block';
+            info.innerHTML = '<strong>' + checked.length + ' kitab Al-Hadist dipilih.</strong> Nama kitab dan jumlah halaman akan diisi otomatis sesuai Daftar Materi lalu ditambahkan berurutan sekaligus.';
+        }
+        if (submitBtn) submitBtn.textContent = 'Simpan ' + checked.length + ' Kitab';
+    } else {
+        if (singleWrap) singleWrap.style.display = 'block';
+        if (namaInput) namaInput.required = true;
+        if (halInput) halInput.required = true;
+        if (info) info.style.display = 'none';
+        if (submitBtn) submitBtn.textContent = 'Simpan Materi';
+
+        if (isMultiMode && checked.length === 1) {
+            const cb = checked[0];
+            document.getElementById('pkPondokMateriId').value = cb.value;
+            if (namaInput) namaInput.value = cb.getAttribute('data-nama') || '';
+            if (halInput) halInput.value = cb.getAttribute('data-hal') || 100;
+        }
     }
 }
 
@@ -344,9 +464,11 @@ function openKurikulumModal(item = null) {
     const methodEl = document.getElementById('pkFormMethod');
 
     if (item) {
+        pkIsEditMode = true;
         title.textContent = 'Edit Materi Kurikulum';
         form.action = updateUrlTpl.replace('__ID__', String(item.id));
         methodEl.value = 'PUT';
+        document.querySelectorAll('#pkHadistChecklist .js-hadist-cb').forEach(cb => cb.checked = false);
         document.getElementById('pkSumberSelect').value = item.sumber_capaian || 'manual';
         document.getElementById('pkPondokMateriId').value = item.pondok_materi_id || '';
         document.getElementById('pkHadistPicker').value = item.sumber_capaian === 'hadist' ? (item.pondok_materi_id || '') : '';
@@ -357,9 +479,13 @@ function openKurikulumModal(item = null) {
         document.getElementById('pkJumlahHalaman').value = item.jumlah_halaman || 1;
         document.getElementById('pkUrutan').value = item.urutan || 1;
     } else {
+        pkIsEditMode = false;
         title.textContent = 'Tambah Materi Kurikulum';
         form.action = storeUrl;
         methodEl.value = 'POST';
+        document.querySelectorAll('#pkHadistChecklist .js-hadist-cb').forEach(cb => cb.checked = false);
+        const searchEl = document.getElementById('pkHadistSearch');
+        if (searchEl) { searchEl.value = ''; filterHadistChecklist(); }
         document.getElementById('pkSumberSelect').value = 'hadist';
         document.getElementById('pkPondokMateriId').value = '';
         document.getElementById('pkHadistPicker').value = '';
@@ -371,6 +497,7 @@ function openKurikulumModal(item = null) {
         document.getElementById('pkUrutan').value = defaultNextUrutan;
     }
 
+    document.getElementById('pkSumberSelect').dispatchEvent(new Event('change', { bubbles: true }));
     syncSumberFields();
     document.getElementById('pkItemModal').style.display = 'flex';
 }

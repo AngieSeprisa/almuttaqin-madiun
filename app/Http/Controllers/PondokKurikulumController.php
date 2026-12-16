@@ -66,22 +66,89 @@ class PondokKurikulumController extends Controller
 
     public function store(Request $request)
     {
+        $isMultiHadist = $request->input('sumber_capaian') === PondokRaporKurikulum::SUMBER_HADIST
+            && is_array($request->input('pondok_materi_ids'))
+            && count(array_filter($request->input('pondok_materi_ids'))) > 0;
+
         $validated = $request->validate([
-            'kelas_pengajian_id' => 'required|integer|exists:master_kelas_pengajians,id',
-            'sumber_capaian'     => 'required|in:quran_juz_range,hadist,manual',
-            'pondok_materi_id'   => 'nullable|integer|exists:pondok_materis,id',
-            'nama_materi_tampil' => 'required|string|max:180',
-            'jumlah_halaman'     => 'required|integer|min:1|max:5000',
-            'juz_awal'           => 'nullable|integer|min:1|max:30',
-            'juz_akhir'          => 'nullable|integer|min:1|max:30',
-            'urutan'             => 'nullable|integer|min:1|max:999',
+            'kelas_pengajian_id'  => 'required|integer|exists:master_kelas_pengajians,id',
+            'sumber_capaian'      => 'required|in:quran_juz_range,hadist,manual',
+            'pondok_materi_id'    => 'nullable|integer|exists:pondok_materis,id',
+            'pondok_materi_ids'   => 'nullable|array',
+            'pondok_materi_ids.*' => 'integer|exists:pondok_materis,id',
+            'nama_materi_tampil'  => [$isMultiHadist ? 'nullable' : 'required', 'string', 'max:180'],
+            'jumlah_halaman'      => [$isMultiHadist ? 'nullable' : 'required', 'integer', 'min:1', 'max:5000'],
+            'juz_awal'            => 'nullable|integer|min:1|max:30',
+            'juz_akhir'           => 'nullable|integer|min:1|max:30',
+            'urutan'              => 'nullable|integer|min:1|max:999',
         ]);
 
         $kelas = MasterKelasPengajian::findOrFail($validated['kelas_pengajian_id']);
         PondokLokasi::ensureRecordLokasiAllowed($kelas->lokasi_pondok, auth()->user(), 'kelas pengajian', false);
 
-        $urutan = $validated['urutan']
+        $nextUrutan = $validated['urutan']
             ?? ((int) PondokRaporKurikulum::where('kelas_pengajian_id', $kelas->id)->max('urutan') + 1);
+
+        // Mode pilih banyak kitab Al-Hadist sekaligus
+        if ($isMultiHadist) {
+            $pickedIds = array_values(array_unique(array_map('intval', $validated['pondok_materi_ids'])));
+            $materiList = PondokMateri::whereIn('id', $pickedIds)
+                ->orderBy('nama_materi')
+                ->get();
+
+            // Jika hanya memilih 1 kitab dan user mengisi nama/halaman custom, gunakan nilai custom tersebut
+            if ($materiList->count() === 1 && !empty(trim((string) ($validated['nama_materi_tampil'] ?? '')))) {
+                $m = $materiList->first();
+                PondokRaporKurikulum::create([
+                    'kelas_pengajian_id' => $kelas->id,
+                    'urutan'             => $nextUrutan,
+                    'pondok_materi_id'   => $m->id,
+                    'nama_materi_tampil' => trim((string) $validated['nama_materi_tampil']),
+                    'jumlah_halaman'     => (int) ($validated['jumlah_halaman'] ?: $m->jumlah_halaman),
+                    'sumber_capaian'     => PondokRaporKurikulum::SUMBER_HADIST,
+                    'is_active'          => true,
+                ]);
+
+                return redirect()->route('kurikulum-pengajian.index', ['kelas_pengajian_id' => $kelas->id])
+                    ->with('success', 'Materi kurikulum berhasil ditambahkan ke ' . $kelas->nama_kelas . '.');
+            }
+
+            $existingMateriIds = PondokRaporKurikulum::where('kelas_pengajian_id', $kelas->id)
+                ->whereNotNull('pondok_materi_id')
+                ->pluck('pondok_materi_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            $added = 0;
+            $skipped = 0;
+            foreach ($materiList as $m) {
+                if (in_array((int) $m->id, $existingMateriIds, true)) {
+                    $skipped++;
+                    continue;
+                }
+
+                PondokRaporKurikulum::create([
+                    'kelas_pengajian_id' => $kelas->id,
+                    'urutan'             => $nextUrutan++,
+                    'pondok_materi_id'   => $m->id,
+                    'nama_materi_tampil' => trim((string) $m->nama_materi),
+                    'jumlah_halaman'     => max(1, (int) $m->jumlah_halaman),
+                    'sumber_capaian'     => PondokRaporKurikulum::SUMBER_HADIST,
+                    'is_active'          => true,
+                ]);
+                $added++;
+            }
+
+            $msg = $added > 0
+                ? "{$added} kitab Al-Hadist berhasil ditambahkan ke {$kelas->nama_kelas}."
+                : "Semua kitab yang dipilih sudah ada di {$kelas->nama_kelas}.";
+            if ($added > 0 && $skipped > 0) {
+                $msg .= " ({$skipped} kitab dilewati karena sudah terdaftar.)";
+            }
+
+            return redirect()->route('kurikulum-pengajian.index', ['kelas_pengajian_id' => $kelas->id])
+                ->with($added > 0 ? 'success' : 'error', $msg);
+        }
 
         $juzAwal = $validated['sumber_capaian'] === PondokRaporKurikulum::SUMBER_QURAN_JUZ
             ? ($validated['juz_awal'] ?? 1)
@@ -96,9 +163,9 @@ class PondokKurikulumController extends Controller
 
         PondokRaporKurikulum::create([
             'kelas_pengajian_id' => $kelas->id,
-            'urutan'             => $urutan,
+            'urutan'             => $nextUrutan,
             'pondok_materi_id'   => $materiId,
-            'nama_materi_tampil' => trim($validated['nama_materi_tampil']),
+            'nama_materi_tampil' => trim((string) $validated['nama_materi_tampil']),
             'jumlah_halaman'     => (int) $validated['jumlah_halaman'],
             'sumber_capaian'     => $validated['sumber_capaian'],
             'juz_awal'           => $juzAwal,

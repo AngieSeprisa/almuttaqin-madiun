@@ -223,6 +223,33 @@ class PondokRaporTest extends TestCase
 
         $this->assertSame(13, PondokRaporKurikulum::where('kelas_pengajian_id', $this->kelasCepatan->id)->count());
 
+        // Tambah banyak kitab Al-Hadist sekaligus (multi-select pondok_materi_ids[])
+        $m1 = PondokMateri::create(['kode_materi' => 'HAD-M1', 'nama_materi' => 'Kitabu Adab', 'kategori' => PondokMateri::KATEGORI_AL_HADIST, 'jumlah_halaman' => 96, 'is_active' => true]);
+        $m2 = PondokMateri::create(['kode_materi' => 'HAD-M2', 'nama_materi' => 'Kitabu Janaiz', 'kategori' => PondokMateri::KATEGORI_AL_HADIST, 'jumlah_halaman' => 79, 'is_active' => true]);
+        $m3 = PondokMateri::create(['kode_materi' => 'HAD-M3', 'nama_materi' => 'Kitabu Ahkam', 'kategori' => PondokMateri::KATEGORI_AL_HADIST, 'jumlah_halaman' => 124, 'is_active' => true]);
+
+        $this->post(route('kurikulum-pengajian.store'), [
+            'kelas_pengajian_id' => $this->kelasCepatan->id,
+            'sumber_capaian'     => 'hadist',
+            'pondok_materi_ids'  => [$m1->id, $m2->id, $m3->id],
+        ])->assertRedirect();
+
+        $this->assertSame(16, PondokRaporKurikulum::where('kelas_pengajian_id', $this->kelasCepatan->id)->count());
+        $this->assertDatabaseHas('pondok_rapor_kurikulums', [
+            'kelas_pengajian_id' => $this->kelasCepatan->id,
+            'pondok_materi_id'   => $m3->id,
+            'nama_materi_tampil' => 'Kitabu Ahkam',
+            'jumlah_halaman'     => 124,
+        ]);
+
+        // Kirim ulang kitab yang sama tidak membuat duplikat
+        $this->post(route('kurikulum-pengajian.store'), [
+            'kelas_pengajian_id' => $this->kelasCepatan->id,
+            'sumber_capaian'     => 'hadist',
+            'pondok_materi_ids'  => [$m1->id, $m2->id],
+        ])->assertRedirect();
+        $this->assertSame(16, PondokRaporKurikulum::where('kelas_pengajian_id', $this->kelasCepatan->id)->count());
+
         // Ditolak 403 bila Pondok mencoba tambah kurikulum untuk kelas Rusun Santri
         $this->post(route('kurikulum-pengajian.store'), [
             'kelas_pengajian_id' => $this->kelasRusun->id,
