@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use App\Support\MushafMadinah;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +11,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PondokTargetPengajian extends Model
 {
-    use HasFactory;
+    use HasFactory, NormalizesTextAttributes;
+
+    protected array $sentenceCaseAttributes = ['keterangan'];
 
     protected $table = 'pondok_target_pengajians';
 

@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Model;
 
 class MasterDevice extends Model
 {
+    use NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = ['nama_lokasi'];
     protected $table = 'master_devices';
 
     protected $fillable = [

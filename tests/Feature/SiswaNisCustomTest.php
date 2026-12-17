@@ -131,12 +131,12 @@ class SiswaNisCustomTest extends TestCase
         // 2. Pencarian di halaman Siswa mendukung NIS custom maupun No. Pendaftaran
         $this->actingAs($this->admin)->get(route('siswa', ['search' => '2026.SMP.043']))
             ->assertOk()
-            ->assertSee("MAR'ATINA")
+            ->assertSee("Mar'atina")
             ->assertSee('2026.SMP.043');
 
         $this->actingAs($this->admin)->get(route('siswa', ['search' => 'PSB-2026-0243']))
             ->assertOk()
-            ->assertSee("MAR'ATINA");
+            ->assertSee("Mar'atina");
 
         // 3. Mengosongkan NIS tidak menghapus nomor pendaftaran
         $this->actingAs($this->admin)->postJson(route('siswa.updateNis', $siswa->id), [

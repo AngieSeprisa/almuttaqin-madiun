@@ -2,11 +2,29 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Siswa extends Model
 {
+    use NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = [
+        'nama_lengkap',
+        'kamar',
+        'agama',
+        'status_dalam_keluarga',
+        'wali_nama',
+        'wali_pekerjaan',
+        'wali_alamat',
+        'tujuan_mutasi',
+    ];
+
+    protected array $sentenceCaseAttributes = [
+        'keterangan_status',
+    ];
+
     protected $fillable = [
         'rfid_uid',
         'nis',

@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class MataPelajaran extends Model
 {
-    use HasFactory;
+    use HasFactory, NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = ['mata_pelajaran'];
 
     protected $table = 'mata_pelajarans';
 

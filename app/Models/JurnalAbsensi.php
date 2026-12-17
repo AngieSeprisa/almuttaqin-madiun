@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class JurnalAbsensi extends Model
 {
-    use HasFactory;
+    use HasFactory, NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = ['nama_siswa'];
+    protected array $sentenceCaseAttributes = ['keterangan'];
 
     protected $fillable = [
         'jurnal_id',

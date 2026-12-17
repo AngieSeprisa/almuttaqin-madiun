@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use App\Support\MushafMadinah;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -9,7 +10,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PondokMateri extends Model
 {
-    use HasFactory;
+    use HasFactory, NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = ['nama_materi'];
+    protected array $sentenceCaseAttributes = ['keterangan'];
 
     public const KATEGORI_AL_QURAN = 'al_quran';
     public const KATEGORI_AL_HADIST = 'al_hadist';

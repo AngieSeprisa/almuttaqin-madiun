@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PondokJurnalAbsensi extends Model
 {
-    use HasFactory;
+    use HasFactory, NormalizesTextAttributes;
+
+    protected array $sentenceCaseAttributes = ['keterangan'];
 
     public const STATUS_HADIR     = 'hadir';
     public const STATUS_TERLAMBAT = 'terlambat';

@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class UjianBeritaAcara extends Model
 {
-    use HasFactory;
+    use HasFactory, NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = ['ruang', 'pengawas_1_nama', 'pengawas_2_nama'];
+    protected array $sentenceCaseAttributes = ['catatan_kejadian'];
 
     protected $table = 'ujian_berita_acaras';
 

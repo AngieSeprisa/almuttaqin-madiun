@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TextNormalizer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,6 +10,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class EraporTujuanPembelajaran extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $model): void {
+            if (is_string($model->deskripsi) && trim($model->deskripsi) !== '') {
+                $model->deskripsi = self::normalizeDeskripsi($model->deskripsi);
+            }
+        });
+    }
 
     protected $table = 'erapor_tujuan_pembelajarans';
 
@@ -45,23 +55,11 @@ class EraporTujuanPembelajaran extends Model
 
     /**
      * Normalisasi teks TP sesuai Panduan e-Rapor SMP v2025.2:
-     * hapus awalan "Peserta didik dapat/mampu", awali huruf kecil, buang titik akhir ganda.
+     * hapus awalan "Peserta didik dapat/mampu", awali huruf kecil, buang titik akhir ganda,
+     * serta turunkan teks ALL CAPS sambil mempertahankan akronim (NKRI, IPA, UUD, dll.).
      */
     public static function normalizeDeskripsi(string $raw): string
     {
-        $text = trim(preg_replace('/\s+/u', ' ', $raw));
-        $text = preg_replace('/^(peserta\s+didik|siswa|murid)\s+(dapat|mampu|bisa)\s+/iu', '', $text);
-        $text = rtrim(trim((string) $text), '. ;,');
-
-        if ($text !== '') {
-            $first = mb_substr($text, 0, 1, 'UTF-8');
-            $rest = mb_substr($text, 1, null, 'UTF-8');
-            // Pertahankan akronim huruf besar semua di awal kata (mis. "NKRI", "IPA", "UUD")
-            if (!preg_match('/^[A-Z]{2,}/u', $text)) {
-                $text = mb_strtolower($first, 'UTF-8') . $rest;
-            }
-        }
-
-        return $text;
+        return TextNormalizer::tpClause($raw);
     }
 }

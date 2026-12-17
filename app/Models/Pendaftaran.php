@@ -2,12 +2,25 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Pendaftaran extends Model
 {
-    use HasFactory;
+    use HasFactory, NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = [
+        'nama_lengkap', 'nama_panggilan', 'tempat_lahir', 'tinggal_bersama',
+        'alamat_jalan', 'desa_kelurahan', 'kecamatan', 'kab_kota', 'provinsi', 'warga_negara',
+        'kelompok', 'desa', 'daerah', 'nama_sekolah_asal', 'jurusan', 'pj_biaya_nama',
+        'ayah_nama', 'ayah_pekerjaan', 'ayah_alamat', 'ayah_daerah', 'ayah_desa', 'ayah_kelompok',
+        'ibu_nama', 'ibu_pekerjaan', 'ibu_alamat', 'ibu_daerah', 'ibu_desa', 'ibu_kelompok',
+    ];
+
+    protected array $sentenceCaseAttributes = [
+        'penyakit_diderita', 'alergi', 'keahlian_prestasi',
+    ];
 
     /**
      * Pemetaan kolom foto berkas => [kolom checklist, label].

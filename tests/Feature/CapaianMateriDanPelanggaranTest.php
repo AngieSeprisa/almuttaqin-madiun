@@ -351,13 +351,13 @@ class CapaianMateriDanPelanggaranTest extends TestCase
             ->assertSee('Asrama Putra 1')
             ->assertSee('Kamar Reguler Putri')
             ->assertDontSee('Semua Kelas')
-            ->assertDontSee('ZERI KENCANA MELATI');
+            ->assertDontSee('Zeri Kencana Melati');
 
         // Filter berdasarkan kamar langsung menyaring santri di kamar tersebut
         $this->actingAs($this->yayasanUser)
             ->get(route('pondok.capaian.index', ['kamar' => 'Kamar Reguler Putri']))
             ->assertOk()
-            ->assertSee('ZERI KENCANA MELATI')
+            ->assertSee('Zeri Kencana Melati')
             ->assertDontSee('A01 Santri Contoh');
 
         // Pencarian server (yang kini dipicu otomatis oleh live AJAX search di halaman 1) langsung menemukan Zeri
@@ -366,7 +366,7 @@ class CapaianMateriDanPelanggaranTest extends TestCase
         $this->actingAs($this->yayasanUser)
             ->get(route('pondok.capaian.index', ['search' => 'zer']))
             ->assertOk()
-            ->assertSee('ZERI KENCANA MELATI')
+            ->assertSee('Zeri Kencana Melati')
             ->assertSee('Kamar Reguler Putri');
 
         // Pastikan SQL tidak pernah menanyakan kolom siswas.nisn yang tidak ada di MySQL
@@ -379,7 +379,7 @@ class CapaianMateriDanPelanggaranTest extends TestCase
         $this->actingAs($this->yayasanUser)
             ->get(route('pondok.capaian.index', ['search' => 'Kelas Reguler']))
             ->assertOk()
-            ->assertSee('ZERI KENCANA MELATI');
+            ->assertSee('Zeri Kencana Melati');
 
         // Pencarian tidak cocok menampilkan pesan yang jelas
         $this->actingAs($this->yayasanUser)
@@ -411,7 +411,7 @@ class CapaianMateriDanPelanggaranTest extends TestCase
             ->assertOk()
             ->assertSee('Santri Baru Belum Diplot')
             ->assertSee('Belum diplot')
-            ->assertDontSee('ZERI KENCANA MELATI');
+            ->assertDontSee('Zeri Kencana Melati');
 
         $santriRegulerPolos = Siswa::create([
             'nama_lengkap' => 'Santri Legacy Reguler Polos',
@@ -426,7 +426,7 @@ class CapaianMateriDanPelanggaranTest extends TestCase
         $migration->up();
 
         $this->assertDatabaseMissing('kamars', ['nama_kamar' => 'Reguler']);
-        $this->assertSame('Kamar Reguler Putri', Siswa::where('nama_lengkap', 'ZERI KENCANA MELATI')->value('kamar'));
+        $this->assertSame('Kamar Reguler Putri', Siswa::where('nama_lengkap', 'Zeri Kencana Melati')->value('kamar'));
         $this->assertSame('Abu Bakar', $this->siswaSmp->fresh()->kamar);
         $this->assertNull($santriRegulerPolos->fresh()->kamar);
         $this->assertNull($santriBaru->fresh()->kamar);

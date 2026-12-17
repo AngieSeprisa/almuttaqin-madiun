@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EraporNilai extends Model
 {
-    use HasFactory;
+    use HasFactory, NormalizesTextAttributes;
+
+    protected array $sentenceCaseAttributes = ['deskripsi_optimal', 'deskripsi_perlu_peningkatan'];
 
     protected $table = 'erapor_nilais';
 

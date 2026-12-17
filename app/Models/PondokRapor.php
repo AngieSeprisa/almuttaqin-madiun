@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use App\Support\Terbilang;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +11,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PondokRapor extends Model
 {
-    use HasFactory;
+    use HasFactory, NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = ['nama_kelas_tampil', 'pamong_nama', 'pamong_jabatan'];
+    protected array $sentenceCaseAttributes = ['catatan_pamong'];
 
     protected $table = 'pondok_rapors';
 

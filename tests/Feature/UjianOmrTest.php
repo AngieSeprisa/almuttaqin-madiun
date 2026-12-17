@@ -831,7 +831,7 @@ class UjianOmrTest extends TestCase
         $scanRes->assertStatus(200)
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.rincian.0.siswa_id', $siswaNova->id)
-            ->assertJsonPath('data.rincian.0.nama_siswa', 'NOVA ABDUL MUTTHALIB');
+            ->assertJsonPath('data.rincian.0.nama_siswa', 'Nova Abdul Mutthalib');
     }
 
     public function test_ujian_pg_dan_essay_bobot_persen_dan_validasi(): void

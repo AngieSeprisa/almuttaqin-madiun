@@ -98,7 +98,7 @@ class JurnalGuruSekolahTest extends TestCase
 
         // Pastikan data mapel ter-render di atribut opsi
         $response->assertSee('Adi Kara Prabowo, S.Pd.');
-        $response->assertSee('PENDIDIKAN PANCASILA');
+        $response->assertSee('Pendidikan Pancasila');
         $response->assertSee('Anggun Wahyu Setyorini, M.Pd.');
         $response->assertSee('Matematika, Informatika');
     }

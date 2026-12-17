@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 class PerizinanHaid extends Model
 {
+    use NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = ['nama', 'kamar'];
+    protected array $sentenceCaseAttributes = ['keterangan'];
     protected $fillable = [
         'siswa_id',
         'nama',

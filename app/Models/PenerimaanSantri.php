@@ -2,13 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 class PenerimaanSantri extends Model
 {
-    use HasFactory;
+    use HasFactory, NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = ['judul', 'lokasi_seleksi'];
+    protected array $sentenceCaseAttributes = ['catatan_syarat'];
 
     public const DOKUMEN_DEFAULTS = [
         'berkas_akta'             => 'opsional',

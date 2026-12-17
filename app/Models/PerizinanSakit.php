@@ -2,10 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Model;
 
 class PerizinanSakit extends Model
 {
+    use NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = ['nama', 'kamar'];
+    protected array $sentenceCaseAttributes = ['sakit', 'keterangan'];
     protected $fillable = [
         'siswa_id',
         'nama',

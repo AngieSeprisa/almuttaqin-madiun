@@ -194,7 +194,7 @@ class PondokRaporTest extends TestCase
         $this->assertDatabaseHas('kamars', [
             'id'                 => $this->kamarAbuBakar->id,
             'wali_kamar_user_id' => $this->waliKamarA->id,
-            'wali_kamar'         => 'RUSDI NURMANAKIB',
+            'wali_kamar'         => 'Rusdi Nurmanakib',
             'jabatan_wali_kamar' => 'Pamong Kelas 7',
         ]);
 
@@ -357,7 +357,7 @@ class PondokRaporTest extends TestCase
         // 2. Buka & Tarik Capaian Materi untuk Robertino (santri kamarnya sendiri)
         $showResp = $this->getJson(route('pondok.rapor.santri.show', ['siswa' => $this->santriKamarA->id, 'periode_id' => $periode->id]));
         $showResp->assertStatus(200);
-        $showResp->assertJsonPath('rapor.pamong_nama', 'RUSDI NURMANAKIB');
+        $showResp->assertJsonPath('rapor.pamong_nama', 'Rusdi Nurmanakib');
         $showResp->assertJsonPath('rapor.pamong_jabatan', 'Pamong Kelas 7');
         $showResp->assertJsonPath('materis.0.halaman_terisi', 12);
         $showResp->assertJsonPath('materis.0.keterangan_tampil', '12 dari 100 halaman terisi');
@@ -390,7 +390,7 @@ class PondokRaporTest extends TestCase
         $cetakResp->assertStatus(200);
         $cetakResp->assertSee('LAPORAN HASIL BELAJAR SANTRI');
         $cetakResp->assertSee('Robertino Albar Juliant');
-        $cetakResp->assertSee('lambatan');
+        $cetakResp->assertSee('Lambatan');
         $cetakResp->assertSee('12 dari 100 halaman terisi');
         $cetakResp->assertSee('Khatam');
         $cetakResp->assertSee('Belum dikaji');
@@ -398,7 +398,7 @@ class PondokRaporTest extends TestCase
         $cetakResp->assertSee('Pertahankan kedisiplinan mengaji dan sholat berjamaah.');
         $cetakResp->assertSee('Wali Murid');
         $cetakResp->assertSee('Pamong Kelas 7');
-        $cetakResp->assertSee('RUSDI NURMANAKIB');
+        $cetakResp->assertSee('Rusdi Nurmanakib');
 
         // 5. Cetak Massal untuk Wali Kamar A hanya mencetak santri kamarnya sendiri
         $massalResp = $this->get(route('pondok.rapor.cetak-massal', ['periode_id' => $periode->id]));

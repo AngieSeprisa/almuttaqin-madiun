@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -9,7 +10,9 @@ use Illuminate\Support\Facades\Schema;
 
 class Kamar extends Model
 {
-    use HasFactory;
+    use HasFactory, NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = ['nama_kamar', 'wali_kamar', 'jabatan_wali_kamar'];
 
     protected $table = 'kamars';
 

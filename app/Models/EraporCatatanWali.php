@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EraporCatatanWali extends Model
 {
-    use HasFactory;
+    use HasFactory, NormalizesTextAttributes;
+
+    protected array $sentenceCaseAttributes = ['catatan_wali', 'kokurikuler_deskripsi'];
 
     protected $table = 'erapor_catatan_walis';
 

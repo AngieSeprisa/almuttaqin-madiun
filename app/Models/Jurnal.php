@@ -2,13 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Jurnal extends Model
 {
-    use HasFactory;
+    use HasFactory, NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = ['nama_guru', 'mata_pelajaran'];
+    protected array $sentenceCaseAttributes = ['materi', 'catatan'];
 
     protected $fillable = [
         'lembaga_id',

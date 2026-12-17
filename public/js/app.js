@@ -4203,4 +4203,189 @@ document.addEventListener('DOMContentLoaded', function () {
 
   window.initFilamentSelects = initFilamentSelects;
   initFilamentSelects();
+
+  // =========================================================================
+  // AUTO-NORMALISASI KAPITALISASI TEKS SAAT INPUT SELESAI DIKETIK (BLUR)
+  // - Nama / Judul / Entitas -> Title Case cerdas (pertahankan akronim/gelar/Romawi/apostrof)
+  // - Deskripsi / Catatan / Textarea -> Sentence Case cerdas (awal kalimat kapital)
+  // =========================================================================
+  (function initGlobalTextAutoCase() {
+    var PROTECTED_TITLE = {
+      smp: 'SMP', sma: 'SMA', smk: 'SMK', sd: 'SD', sdit: 'SDIT', it: 'IT', ra: 'RA', tk: 'TK', mi: 'MI', min: 'MIN',
+      mts: 'MTs', mtsn: 'MTsN', ma: 'MA', man: 'MAN', sdn: 'SDN', smpn: 'SMPN', sman: 'SMAN', smkn: 'SMKN',
+      paud: 'PAUD', tpq: 'TPQ', tpa: 'TPA', ipa: 'IPA', ips: 'IPS', pai: 'PAI',
+      pjok: 'PJOK', ppkn: 'PPKn', pkn: 'PKn', tik: 'TIK', bk: 'BK', osis: 'OSIS', pmr: 'PMR', pks: 'PKS',
+      lkbb: 'LKBB', pbb: 'PBB', mtq: 'MTQ', bta: 'BTA', btq: 'BTQ', spmb: 'SPMB', psb: 'PSB', ppdb: 'PPDB',
+      nis: 'NIS', nisn: 'NISN', nik: 'NIK', nip: 'NIP', kip: 'KIP', kk: 'KK', ktp: 'KTP', rt: 'RT', rw: 'RW',
+      wib: 'WIB', wita: 'WITA', wit: 'WIT', rfid: 'RFID', nfc: 'NFC', usb: 'USB', esp32: 'ESP32', qr: 'QR', pdf: 'PDF',
+      pns: 'PNS', asn: 'ASN', tni: 'TNI', polri: 'POLRI', bumn: 'BUMN', nkri: 'NKRI', ri: 'RI', uud: 'UUD',
+      wni: 'WNI', wna: 'WNA', qs: 'QS', hr: 'HR', swt: 'SWT', saw: 'SAW', cbt: 'CBT', ljk: 'LJK',
+      pts: 'PTS', pas: 'PAS', pat: 'PAT', uas: 'UAS', uts: 'UTS', anbk: 'ANBK', akm: 'AKM',
+      i: 'I', ii: 'II', iii: 'III', iv: 'IV', v: 'V', vi: 'VI', vii: 'VII', viii: 'VIII', ix: 'IX', x: 'X', xi: 'XI', xii: 'XII'
+    };
+
+    var DEGREES = {
+      's.pd': 'S.Pd', 's.pd.i': 'S.Pd.I', 's.pdi': 'S.Pd.I', 'm.pd': 'M.Pd', 'm.pd.i': 'M.Pd.I',
+      's.ag': 'S.Ag', 'm.ag': 'M.Ag', 's.kom': 'S.Kom', 'm.kom': 'M.Kom', 's.e': 'S.E', 's.h': 'S.H',
+      'm.h': 'M.H', 's.si': 'S.Si', 'm.si': 'M.Si', 's.t': 'S.T', 'm.t': 'M.T', 's.sos': 'S.Sos',
+      's.psi': 'S.Psi', 's.km': 'S.KM', 's.farm': 'S.Farm', 's.kep': 'S.Kep', 's.ak': 'S.Ak',
+      'm.m': 'M.M', 'm.a': 'M.A', 'b.a': 'B.A', 'a.md': 'A.Md', 'ph.d': 'Ph.D',
+      dr: 'Dr', drs: 'Drs', dra: 'Dra', prof: 'Prof', kh: 'KH', 'k.h': 'K.H', hj: 'Hj', lc: 'Lc', gr: 'Gr', apt: 'Apt'
+    };
+
+    var SENTENCE_PROTECTED = {
+      smp: 'SMP', sma: 'SMA', smk: 'SMK', sdit: 'SDIT', mts: 'MTs', paud: 'PAUD', tpq: 'TPQ', tpa: 'TPA',
+      ipa: 'IPA', ips: 'IPS', pai: 'PAI', pjok: 'PJOK', ppkn: 'PPKn', pkn: 'PKn', tik: 'TIK', osis: 'OSIS',
+      pmr: 'PMR', pks: 'PKS', lkbb: 'LKBB', pbb: 'PBB', mtq: 'MTQ', bta: 'BTA', btq: 'BTQ', spmb: 'SPMB',
+      psb: 'PSB', ppdb: 'PPDB', nis: 'NIS', nisn: 'NISN', nik: 'NIK', nip: 'NIP', kip: 'KIP', ktp: 'KTP',
+      wib: 'WIB', rfid: 'RFID', nfc: 'NFC', esp32: 'ESP32', pdf: 'PDF', nkri: 'NKRI', uud: 'UUD',
+      pns: 'PNS', asn: 'ASN', tni: 'TNI', polri: 'POLRI', bumn: 'BUMN', swt: 'SWT', saw: 'SAW',
+      allah: 'Allah', "al-qur'an": "Al-Qur'an", 'al-quran': 'Al-Quran', "qur'an": "Qur'an",
+      'al-hadist': 'Al-Hadist', 'al-hadits': 'Al-Hadits', 'al-muttaqin': 'Al-Muttaqin',
+      indonesia: 'Indonesia', madiun: 'Madiun', microsoft: 'Microsoft', word: 'Word', excel: 'Excel', powerpoint: 'PowerPoint'
+    };
+
+    var NON_END_ABBR = ['dll','dsb','dst','dkk','no','hal','tgl','dr','drs','dra','prof','h','hj','kh','k','jl','jln','kab','kec','kel','ds','s.d','qs','hr'];
+
+    function ucfirstLower(w) {
+      var l = w.toLowerCase();
+      return l ? l.charAt(0).toUpperCase() + l.slice(1) : '';
+    }
+
+    function formatTitleToken(tok) {
+      if (!tok) return '';
+      var m = tok.match(/^([(\["'“‘]*)(.+?)([)\],"'”’!?;:]*)$/);
+      if (!m) return tok;
+      var prefix = m[1], core = m[2], suffix = m[3];
+      var trailingDot = core.endsWith('.') ? '.' : '';
+      var coreNoDot = trailingDot ? core.slice(0, -1) : core;
+      var lowerCore = core.toLowerCase();
+      var lowerNoDot = coreNoDot.toLowerCase();
+
+      if (DEGREES[lowerCore]) return prefix + DEGREES[lowerCore] + suffix;
+      if (lowerNoDot && DEGREES[lowerNoDot]) return prefix + DEGREES[lowerNoDot] + trailingDot + suffix;
+      if (PROTECTED_TITLE[lowerNoDot]) return prefix + PROTECTED_TITLE[lowerNoDot] + trailingDot + suffix;
+      if (/^(?=.*\d)(?=.*[a-z])[a-z0-9]+$/i.test(coreNoDot)) return prefix + coreNoDot.toUpperCase() + trailingDot + suffix;
+      if (coreNoDot.indexOf('/') !== -1) {
+        return prefix + coreNoDot.split('/').map(formatTitleToken).join('/') + trailingDot + suffix;
+      }
+      if (coreNoDot.indexOf('-') !== -1) {
+        return prefix + coreNoDot.split('-').map(formatTitleToken).join('-') + trailingDot + suffix;
+      }
+      if (/['’]/.test(coreNoDot)) {
+        var q = coreNoDot.indexOf('’') !== -1 ? '’' : "'";
+        var doneFirst = false;
+        var parts = coreNoDot.split(/['’]/).map(function (p) {
+          if (!p) return '';
+          if (!doneFirst) { doneFirst = true; return ucfirstLower(p); }
+          return p.toLowerCase();
+        });
+        return prefix + parts.join(q) + trailingDot + suffix;
+      }
+      return prefix + ucfirstLower(coreNoDot) + trailingDot + suffix;
+    }
+
+    function titleCase(str) {
+      if (typeof str !== 'string') return str;
+      var trimmed = str.replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').trim();
+      if (!trimmed || trimmed === '-') return trimmed;
+      return trimmed.split('\n').map(function (line) {
+        var l = line.replace(/\s+/g, ' ').trim();
+        return l ? l.split(' ').map(formatTitleToken).join(' ') : '';
+      }).join('\n');
+    }
+
+    function sentenceCase(str) {
+      if (typeof str !== 'string') return str;
+      var text = str.replace(/\r\n?/g, '\n').split('\n').map(function (l) {
+        return l.replace(/[ \t]+/g, ' ').trim();
+      }).join('\n').trim();
+      if (!text || text === '-') return text;
+
+      var letters = text.match(/[A-Za-zÀ-ÖØ-öø-ÿ]/g) || [];
+      if (!letters.length) return text;
+      var uppers = letters.filter(function (c) { return c === c.toUpperCase() && c !== c.toLowerCase(); }).length;
+      var isAllCaps = letters.length >= 4 && (uppers / letters.length) >= 0.8;
+
+      var words = text.match(/\b[A-Za-zÀ-ÖØ-öø-ÿ]{2,}\b/g) || [];
+      var titleWords = words.filter(function (w) {
+        return w.charAt(0) === w.charAt(0).toUpperCase() && w.slice(1) === w.slice(1).toLowerCase();
+      }).length;
+      var isForcedTitle = !isAllCaps && words.length >= 4 && (titleWords / words.length) >= 0.75;
+
+      if (isAllCaps || isForcedTitle) {
+        text = text.toLowerCase();
+      }
+
+      text = text.split('\n').map(function (line) {
+        if (!line) return '';
+        line = line.replace(/^([\s\-\*•\d\.\)\(]*)([a-zà-öø-ÿ])/, function (_, a, b) {
+          return a + b.toUpperCase();
+        });
+        line = line.replace(/(\b[A-Za-zÀ-ÖØ-öø-ÿ\.]+)?([.!?])(\s+)([(\["'“‘]*)([a-zà-öø-ÿ])/g, function (full, prev, p, sp, openQ, ch) {
+          var prevClean = (prev || '').replace(/\.$/, '').toLowerCase();
+          if (p === '.' && prevClean && NON_END_ABBR.indexOf(prevClean) !== -1) return full;
+          return (prev || '') + p + sp + openQ + ch.toUpperCase();
+        });
+        return line;
+      }).join('\n');
+
+      text = text
+        .replace(/\bsd\s+it\b/gi, 'SD IT')
+        .replace(/\bal\s+muttaqin\b/gi, 'Al Muttaqin')
+        .replace(/\bal\s+qur'an\b/gi, "Al Qur'an")
+        .replace(/\bal\s+quran\b/gi, 'Al Quran')
+        .replace(/\bbahasa\s+indonesia\b/gi, 'Bahasa Indonesia')
+        .replace(/\bbahasa\s+inggris\b/gi, 'Bahasa Inggris')
+        .replace(/\bbahasa\s+arab\b/gi, 'Bahasa Arab')
+        .replace(/\bbahasa\s+jawa\b/gi, 'Bahasa Jawa')
+        .replace(/\bkota\s+madiun\b/gi, 'Kota Madiun')
+        .replace(/\bjawa\s+timur\b/gi, 'Jawa Timur');
+
+      text = text.replace(/(?<![A-Za-z0-9À-ÖØ-öø-ÿ])([A-Za-z0-9À-ÖØ-öø-ÿ\-']+)(?![A-Za-z0-9À-ÖØ-öø-ÿ])/g, function (tok) {
+        return SENTENCE_PROTECTED[tok.toLowerCase()] || tok;
+      });
+
+      return text;
+    }
+
+    window.AlMuttaqinText = { titleCase: titleCase, sentenceCase: sentenceCase };
+
+    var EXCLUDE_RE = /(search|cari|filter|username|email|password|kode|code|nis|nisn|nik|nip|nuptk|npsn|rfid|uid|token|slug|url|website|device|ip_|hp|telp|telepon|whatsapp|wa_|pertanyaan|opsi_|jawaban|pedoman|tahun|kunci|jam_|waktu)/i;
+    var TITLE_RE = /(^name$|nama|alamat|wali_kamar|jabatan|tempat|pamong|penulis|penerbit|judul|kamar|mata_pelajaran|ekskul|peran|ruang|pengawas|pekerjaan|kelurahan|kecamatan|kab_kota|provinsi|daerah|desa|kelompok|agama|jurusan|sesi|gelombang)/i;
+    var SENTENCE_RE = /(deskripsi|catatan|keterangan|pelanggaran|sakit|alergi|penyakit|keahlian|peraturan)/i;
+
+    function detectMode(el) {
+      if (!el || el.readOnly || el.disabled || el.hasAttribute('data-no-autocase')) return null;
+      var explicit = el.getAttribute('data-text-case');
+      if (explicit === 'title' || explicit === 'sentence') return explicit;
+      if (explicit === 'none') return null;
+
+      var tag = el.tagName;
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA') return null;
+      if (tag === 'INPUT' && (el.type || 'text').toLowerCase() !== 'text') return null;
+
+      // Lewati form GET (pencarian & filter)
+      if (el.form && (el.form.method || '').toLowerCase() === 'get') return null;
+
+      var key = ((el.name || '') + ' ' + (el.id || '')).trim();
+      if (key && EXCLUDE_RE.test(key)) return null;
+
+      if (tag === 'TEXTAREA') return 'sentence';
+      if (key && SENTENCE_RE.test(key)) return 'sentence';
+      if (key && TITLE_RE.test(key)) return 'title';
+      return null;
+    }
+
+    document.addEventListener('blur', function (e) {
+      var el = e.target;
+      var mode = detectMode(el);
+      if (!mode || !el.value) return;
+      var formatted = mode === 'title' ? titleCase(el.value) : sentenceCase(el.value);
+      if (formatted !== el.value) {
+        el.value = formatted;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }, true);
+  })();
 });

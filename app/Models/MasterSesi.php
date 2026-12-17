@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Model;
 
 class MasterSesi extends Model
 {
+    use NormalizesTextAttributes;
+
+    protected array $titleCaseAttributes = ['nama_sesi'];
     protected $table = 'master_sesis';
 
     protected $fillable = [

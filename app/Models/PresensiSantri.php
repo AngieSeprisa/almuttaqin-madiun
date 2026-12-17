@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesTextAttributes;
 use Illuminate\Database\Eloquent\Model;
 
 class PresensiSantri extends Model
 {
+    use NormalizesTextAttributes;
+
+    protected array $sentenceCaseAttributes = ['keterangan'];
     protected $table = 'presensi_santris';
 
     protected $fillable = [

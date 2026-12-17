@@ -194,7 +194,7 @@ class GuruPondokTest extends TestCase
 
         $res = $this->actingAs($staff)->get(route('guru-pondok.index'));
         $res->assertStatus(200);
-        $res->assertSee('Ustadz Target ViewOnly');
+        $res->assertSee('Ustadz Target Viewonly');
         $res->assertDontSee('onclick="bukaModalTambahGuruPondok()"', false);
         $res->assertDontSee('id="modalTambahGuruPondok"', false);
         $res->assertDontSee('id="modalUbahGuruPondok"', false);
