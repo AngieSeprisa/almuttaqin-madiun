@@ -74,7 +74,7 @@
                                         <option value="{{ $u->id }}"
                                                 data-user-name="{{ $u->name }}"
                                                 {{ (int) $kamar->wali_kamar_user_id === (int) $u->id ? 'selected' : '' }}>
-                                            {{ $u->name }} ({{ $u->username }})
+                                            {{ $u->name }} ({{ $u->email }})
                                         </option>
                                     @endforeach
                                 </select>

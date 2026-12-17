@@ -183,6 +183,7 @@ class PondokRaporTest extends TestCase
         $this->get(route('plotting-wali-kamar.index'))
             ->assertStatus(200)
             ->assertSee('Kamar Abu Bakar')
+            ->assertSee($this->waliKamarA->email)
             ->assertDontSee('Kamar Rusun 101');
 
         $this->postJson(route('plotting-wali-kamar.update', $this->kamarAbuBakar), [

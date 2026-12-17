@@ -54,7 +54,7 @@ class PlottingWaliKamarController extends Controller
             $kandidatQuery->forLokasiPondok($activeLokasi, true);
         }
 
-        $kandidatUsers = $kandidatQuery->orderBy('name')->get(['id', 'name', 'username', 'role', 'lokasi_pondok']);
+        $kandidatUsers = $kandidatQuery->orderBy('name')->get(['id', 'name', 'email', 'role', 'lokasi_pondok']);
 
         $totalTerplotting = $kamars->filter(fn (Kamar $k) => $k->resolved_wali_nama !== '')->count();
 
