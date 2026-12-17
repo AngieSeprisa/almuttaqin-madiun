@@ -276,15 +276,22 @@
                                     <div class="pk-kelas-name-wrap">
                                         <span class="pk-kelas-name">{{ $item->nama_kamar_display }}</span>
                                         <div class="pk-kelas-sub-mobile">
-                                            Asrama {{ $item->kategori_asrama }}{{ $item->wali_kamar ? ' • ' . $item->wali_kamar : '' }}
+                                            {{ $item->lokasi_label ?? 'Pondok' }} • Asrama {{ $item->kategori_asrama }}{{ $item->wali_kamar ? ' • ' . $item->wali_kamar : '' }}
                                         </div>
                                     </div>
                                 </div>
                             </td>
                             <td class="pk-td-asrama">
-                                <span class="pk-asrama-pill pk-asrama-pill-{{ $katLower }}">
-                                    Asrama {{ $item->kategori_asrama }}
-                                </span>
+                                <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                    <span class="pk-asrama-pill pk-asrama-pill-{{ $katLower }}">
+                                        Asrama {{ $item->kategori_asrama }}
+                                    </span>
+                                    @if(empty($activeLokasi))
+                                        <span style="display:inline-flex; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; {{ ($item->lokasi_pondok ?? 'pondok') === 'rusun' ? 'background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;' : 'background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;' }}">
+                                            {{ $item->lokasi_label ?? 'Pondok' }}
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
                             <td class="pk-td-wali">
                                 <span class="pk-tingkat-text">{{ $item->wali_kamar ?: '-' }}</span>
@@ -314,7 +321,7 @@
                                     <button type="button"
                                             class="fi-ta-act-link fi-ta-act-edit"
                                             title="Edit {{ $item->nama_kamar_display }}"
-                                            onclick="openEditKamarModal({{ $item->id }}, '{{ addslashes($item->nama_kamar) }}', '{{ addslashes($item->kategori_asrama) }}', '{{ $item->kapasitas ?? '' }}', '{{ addslashes($item->wali_kamar ?? '') }}', '{{ $item->urutan ?? 1 }}')">
+                                            onclick="openEditKamarModal({{ $item->id }}, '{{ addslashes($item->nama_kamar) }}', '{{ addslashes($item->kategori_asrama) }}', '{{ $item->kapasitas ?? '' }}', '{{ addslashes($item->wali_kamar ?? '') }}', '{{ $item->urutan ?? 1 }}', '{{ $item->lokasi_pondok ?? 'pondok' }}')">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                                             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
@@ -1776,11 +1783,20 @@ function closeTambahKamarModal() {
     if (window.closeAllFiSelects) window.closeAllFiSelects();
 }
 
-function openEditKamarModal(id, namaKamar, kategoriAsrama, kapasitas, waliKamar, urutan) {
+function openEditKamarModal(id, namaKamar, kategoriAsrama, kapasitas, waliKamar, urutan, lokasiPondok) {
     const form = document.getElementById('formEditKamar');
     form.action = `/plotting-kamar/kamar/${id}`;
     document.getElementById('editNamaKamar').value = namaKamar;
-    document.getElementById('editKategoriAsrama').value = kategoriAsrama || 'Putra';
+    const lokasiEl = document.getElementById('editLokasiKamar');
+    if (lokasiEl) {
+        lokasiEl.value = (lokasiPondok === 'rusun') ? 'rusun' : 'pondok';
+        lokasiEl.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const katEl = document.getElementById('editKategoriAsrama');
+    if (katEl) {
+        katEl.value = kategoriAsrama || 'Putra';
+        katEl.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     document.getElementById('editKapasitas').value = kapasitas || '';
     document.getElementById('editWaliKamar').value = waliKamar || '';
     document.getElementById('editUrutan').value = urutan || '';

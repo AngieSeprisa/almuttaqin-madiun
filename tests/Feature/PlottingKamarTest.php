@@ -304,5 +304,33 @@ class PlottingKamarTest extends TestCase
         $sesiPageRes->assertSee('Hapus terpilih');
         $sesiPageRes->assertSee('Terapkan filter');
     }
+
+    public function test_ubah_lokasi_asrama_kamar_ke_rusun_tersimpan_dan_tampil_kembali_di_modal_edit(): void
+    {
+        $yayasan = User::factory()->create(['role' => 'yayasan', 'is_active' => true]);
+        $kamar = Kamar::create([
+            'lokasi_pondok'   => 'pondok',
+            'nama_kamar'      => 'Kelas 12 Putra',
+            'kategori_asrama' => 'Putra',
+            'kapasitas'       => 30,
+            'urutan'          => 13,
+            'is_active'       => true,
+        ]);
+
+        $this->actingAs($yayasan)->put(route('plotting-kamar.update-kamar', $kamar->id), [
+            'nama_kamar'      => 'Kelas 12 Putra',
+            'lokasi_pondok'   => 'rusun',
+            'kategori_asrama' => 'Putra',
+            'kapasitas'       => 30,
+            'urutan'          => 13,
+        ])->assertRedirect();
+
+        $this->assertSame('rusun', $kamar->fresh()->lokasi_pondok);
+
+        $page = $this->actingAs($yayasan)->get(route('plotting-kamar.index'));
+        $page->assertStatus(200);
+        $page->assertSee('Rusun Santri');
+        $page->assertSee("openEditKamarModal({$kamar->id}, 'Kelas 12 Putra', 'Putra', '30', '', '13', 'rusun')", false);
+    }
 }
 
