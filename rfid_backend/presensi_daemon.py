@@ -99,6 +99,11 @@ session_snapshot_cache = {
     "sesis": [],
     "allocations_by_sesi": {},
 }
+perizinan_event_cache = {
+    "fetched_at": 0.0,
+    "dirty_mtime": 0.0,
+    "events": [],
+}
 last_broadcast_state = {}  # {device_id: (signature_tuple, published_at)}
 _cleared_global_retained = False
 
@@ -535,6 +540,148 @@ def get_active_sesi(cursor, device_id: str, current_time: str, strict: bool = Tr
     )
 
 
+def _parse_event_datetime(val):
+    """Konversi nilai datetime/string MySQL menjadi naive datetime WIB untuk komparasi."""
+    if val is None or val == "":
+        return None
+    if isinstance(val, datetime):
+        return val.replace(tzinfo=None)
+    s = str(val).strip()
+    if not s:
+        return None
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M"):
+        try:
+            return datetime.strptime(s[:19], fmt)
+        except Exception:
+            continue
+    return None
+
+
+def _parse_event_date_str(val, fallback: str) -> str:
+    if val is None or val == "":
+        return fallback
+    if hasattr(val, "strftime"):
+        return val.strftime("%Y-%m-%d")
+    return str(val).strip()[:10] or fallback
+
+
+def lokasi_for_jenjang(jenjang: str):
+    """
+    Samakan aturan lokasi asrama dengan App\\Support\\PondokLokasi::lokasiForJenjang():
+    - SMA -> 'rusun'
+    - SMP / Reguler / Pondok / Tahfidz / kosong -> 'pondok'
+    - SD IT / RA / lainnya -> None (bukan santri asrama)
+    """
+    clean = str(jenjang or "").strip().lower()
+    if not clean:
+        return "pondok"
+    if re.search(r"(?<![a-z0-9])sma(?![a-z0-9])", clean):
+        return "rusun"
+    if re.search(r"(?<![a-z0-9])(smp|reguler|pondok|tahfidz)(?![a-z0-9])", clean):
+        return "pondok"
+    return None
+
+
+def load_active_perizinan_events(cursor, force_refresh: bool = False) -> list:
+    """
+    Muat daftar event perizinan massal aktif dengan cache cepat (3 detik / dirty signal).
+    Aman jika tabel belum dimigrasi.
+    """
+    dirty_mtime = get_dirty_signal_mtime()
+    now_ts = time.time()
+
+    with _state_lock:
+        cache_valid = (
+            not force_refresh
+            and (now_ts - perizinan_event_cache["fetched_at"]) < SESSION_CACHE_TTL
+            and dirty_mtime <= perizinan_event_cache["dirty_mtime"]
+        )
+        if cache_valid:
+            return list(perizinan_event_cache["events"])
+
+    parsed_events = []
+    try:
+        cursor.execute(
+            """
+            SELECT id, nama_event, keterangan, lokasi_pondok, tanggal_mulai, tanggal_kembali,
+                   mode_tap, is_active, waktu_mulai_tap, waktu_selesai_tap, device_ids, updated_at
+            FROM perizinan_sambang_events
+            WHERE is_active = 1
+            ORDER BY updated_at DESC, id DESC
+            """
+        )
+        rows = cursor.fetchall() or []
+        for row in rows:
+            raw_devs = row.get("device_ids")
+            dev_list = []
+            if isinstance(raw_devs, list):
+                dev_list = [str(d).strip() for d in raw_devs if d is not None and str(d).strip()]
+            elif isinstance(raw_devs, (str, bytes)) and raw_devs:
+                try:
+                    decoded = json.loads(raw_devs.decode("utf-8") if isinstance(raw_devs, bytes) else raw_devs)
+                    if isinstance(decoded, list):
+                        dev_list = [str(d).strip() for d in decoded if d is not None and str(d).strip()]
+                except Exception:
+                    dev_list = []
+
+            norm_devs = {normalize_device_id(d) for d in dev_list if normalize_device_id(d)}
+            ev = dict(row)
+            ev["raw_device_ids"] = dev_list
+            ev["norm_device_ids"] = norm_devs
+            ev["waktu_mulai_dt"] = _parse_event_datetime(row.get("waktu_mulai_tap"))
+            ev["waktu_selesai_dt"] = _parse_event_datetime(row.get("waktu_selesai_tap"))
+            parsed_events.append(ev)
+    except Exception as ex:
+        # Tabel mungkin belum dibuat sebelum migrasi; jangan ganggu presensi reguler
+        if "doesn't exist" not in str(ex).lower() and "1146" not in str(ex):
+            logging.warning(f"[EVENT CACHE] Gagal memuat perizinan_sambang_events: {ex}")
+        return []
+
+    with _state_lock:
+        perizinan_event_cache["fetched_at"] = now_ts
+        perizinan_event_cache["dirty_mtime"] = dirty_mtime
+        perizinan_event_cache["events"] = parsed_events
+
+    return list(parsed_events)
+
+
+def resolve_active_perizinan_event_for_device(events: list, device_id: str, now_dt: datetime = None):
+    """Cari event perizinan massal aktif yang menautkan device_id ini dan masih dalam rentang waktu tap."""
+    norm_dev = normalize_device_id(device_id)
+    if not norm_dev or not events:
+        return None
+
+    curr = now_dt or now_wib()
+    for ev in events:
+        norm_devs = ev.get("norm_device_ids") or set()
+        if norm_dev not in norm_devs:
+            continue
+
+        start_dt = ev.get("waktu_mulai_dt")
+        end_dt = ev.get("waktu_selesai_dt")
+        if start_dt and curr < start_dt:
+            continue
+        if end_dt and curr > end_dt:
+            continue
+
+        return ev
+
+    return None
+
+
+def build_perizinan_event_sesi(event: dict) -> dict:
+    """Bangun struktur sesi virtual untuk layar LCD ESP32 saat perangkat masuk mode Event Perizinan Massal."""
+    mode = str(event.get("mode_tap") or "pulang").strip().lower()
+    label = "IZIN KEMBALI" if mode == "kembali" else "IZIN PULANG"
+    return {
+        "id": 0,
+        "nama_sesi": label,
+        "kategori": "Perizinan",
+        "alloc_target_kategori": "perizinan_event",
+        "alloc_target_gender": "ALL",
+    }
+
+
 def build_compact_sesi_payload(device_id: str, sesi: dict = None) -> tuple:
     """Membangun payload JSON ringkas (< 170 byte) agar selalu muat di buffer PubSubClient ESP32."""
     dev_str = str(device_id).strip()
@@ -602,8 +749,14 @@ def broadcast_device_session(client, db, device_id: str, publish_global_legacy: 
         return
     try:
         cur = db.cursor(dictionary=True)
-        now_time = now_wib().strftime("%H:%M:%S")
-        sesi = get_active_sesi(cur, device_id, now_time, strict=True, force_refresh=force_refresh)
+        now_dt = now_wib()
+        now_time = now_dt.strftime("%H:%M:%S")
+        perizinan_events = load_active_perizinan_events(cur, force_refresh=force_refresh)
+        active_event = resolve_active_perizinan_event_for_device(perizinan_events, device_id, now_dt)
+        if active_event:
+            sesi = build_perizinan_event_sesi(active_event)
+        else:
+            sesi = get_active_sesi(cur, device_id, now_time, strict=True, force_refresh=force_refresh)
         cur.close()
         publish_compact_sesi(client, device_id, sesi, publish_global_legacy=publish_global_legacy)
     except Exception as ex:
@@ -619,6 +772,7 @@ def broadcast_all_devices(client, db, force_publish: bool = False):
 
     cur = db.cursor(dictionary=True)
     sesis, allocations_by_sesi = load_session_snapshot(cur, force_refresh=True)
+    perizinan_events = load_active_perizinan_events(cur, force_refresh=True)
 
     cur.execute("SELECT device_id FROM master_devices WHERE status_aktif = 1")
     rows = cur.fetchall() or []
@@ -640,19 +794,31 @@ def broadcast_all_devices(client, db, force_publish: bool = False):
                 register_device_alias(dev)
                 canonical_by_norm.setdefault(norm, dev)
 
+    for ev in perizinan_events:
+        for dev in ev.get("raw_device_ids") or []:
+            norm = normalize_device_id(dev)
+            if norm and norm not in ("all", "semua"):
+                register_device_alias(dev)
+                canonical_by_norm.setdefault(norm, dev)
+
     with _state_lock:
         for norm, aliases in seen_device_aliases.items():
             if norm not in canonical_by_norm and aliases:
                 canonical_by_norm[norm] = sorted(aliases)[0]
 
-    now_time = now_wib().strftime("%H:%M:%S")
+    now_dt = now_wib()
+    now_time = now_dt.strftime("%H:%M:%S")
     now_ts = time.time()
     prepared = []
     unique_signatures = set()
 
     for norm_id in sorted(canonical_by_norm.keys()):
         dev_id = canonical_by_norm[norm_id]
-        sesi = resolve_active_sesi_from_snapshot(sesis, allocations_by_sesi, dev_id, now_time, strict=True)
+        active_event = resolve_active_perizinan_event_for_device(perizinan_events, dev_id, now_dt)
+        if active_event:
+            sesi = build_perizinan_event_sesi(active_event)
+        else:
+            sesi = resolve_active_sesi_from_snapshot(sesis, allocations_by_sesi, dev_id, now_time, strict=True)
         payload, _, _ = build_compact_sesi_payload(dev_id, sesi)
         sig = (payload["ada_sesi"], payload["kategori"], payload["nama_sesi"])
         prepared.append((norm_id, dev_id, sesi, sig))
@@ -887,6 +1053,8 @@ def _format_santri_entity(santri: dict, clean_uid: str) -> dict:
         "sub": santri.get("kamar") or "Santri",
         "kamar": santri.get("kamar") or "",
         "jenjang": santri.get("jenjang") or "",
+        "pendaftaran_jenjang": santri.get("pendaftaran_jenjang") or "",
+        "status": santri.get("status") or "",
         "jenis_kelamin": final_gender,
         "kelas_pengajian": santri.get("nama_kelas_pengajian") or ""
     }
@@ -919,6 +1087,7 @@ def find_entity_by_uid(cursor, clean_uid: str, all_candidates: list = None):
         cursor.execute(
             f"""
             SELECT s.id, s.nama_lengkap, s.kamar, s.jenjang, s.status, s.rfid_uid, s.kelas_pengajian_id,
+                   COALESCE(p.jenjang, '') as pendaftaran_jenjang,
                    COALESCE({jk_col}, p.jenis_kelamin, '') as jenis_kelamin,
                    kp.nama_kelas as nama_kelas_pengajian
             FROM siswas s
@@ -971,6 +1140,7 @@ def find_entity_by_uid(cursor, clean_uid: str, all_candidates: list = None):
         cursor.execute(
             f"""
             SELECT s.id, s.nama_lengkap, s.kamar, s.jenjang, s.status, s.rfid_uid, s.kelas_pengajian_id,
+                   COALESCE(p.jenjang, '') as pendaftaran_jenjang,
                    COALESCE({jk_col}, p.jenis_kelamin, '') as jenis_kelamin,
                    kp.nama_kelas as nama_kelas_pengajian
             FROM siswas s
@@ -1262,6 +1432,179 @@ def process_tap(db, uid: str, device_id: str, ip_addr: str = "", all_candidates:
                 "kode": "ERROR",
                 "sesi": "Presensi Guru"
             }
+
+    # 2c. Mode Event Perizinan Massal (Pulang / Kembali Serentak via ESP32 tertaut)
+    if entity_type == "santri":
+        perizinan_events = load_active_perizinan_events(cursor, force_refresh=False)
+        active_event = resolve_active_perizinan_event_for_device(perizinan_events, device_id, now)
+        if active_event:
+            ev_id = active_event["id"]
+            ev_mode = str(active_event.get("mode_tap") or "pulang").strip().lower()
+            ev_sesi_label = "IZIN KEMBALI" if ev_mode == "kembali" else "IZIN PULANG"
+            ev_lokasi = str(active_event.get("lokasi_pondok") or "semua").strip().lower()
+
+            santri_status = str(entity.get("status") or "").strip().lower()
+            if santri_status in ("lulus", "mutasi", "keluar", "alumni", "nonaktif", "ditolak"):
+                cursor.close()
+                logging.warning(f"[EVENT REJECT STATUS] '{entity_name}' berstatus '{santri_status}' ditolak di event #{ev_id}.")
+                return {
+                    "device_id": device_id,
+                    "nama": lcd_name,
+                    "status": "STATUS NONAKTIF",
+                    "pesan": "STATUS NONAKTIF",
+                    "kode": "WRONG_LEVEL",
+                    "sesi": ev_sesi_label,
+                }
+
+            raw_jenjang = str(entity.get("jenjang") or "").strip() or str(entity.get("pendaftaran_jenjang") or "").strip()
+            santri_lokasi = lokasi_for_jenjang(raw_jenjang)
+            if santri_lokasi is None:
+                cursor.close()
+                logging.warning(f"[EVENT REJECT NON-BOARDING] '{entity_name}' (jenjang='{raw_jenjang}') bukan santri asrama.")
+                return {
+                    "device_id": device_id,
+                    "nama": lcd_name,
+                    "status": "BUKAN ASRAMA",
+                    "pesan": "BUKAN ASRAMA",
+                    "kode": "WRONG_LEVEL",
+                    "sesi": ev_sesi_label,
+                }
+
+            if ev_lokasi not in ("", "semua", "all") and santri_lokasi != ev_lokasi:
+                cursor.close()
+                logging.warning(f"[EVENT REJECT LOKASI] '{entity_name}' ({santri_lokasi}) != event #{ev_id} ({ev_lokasi}).")
+                return {
+                    "device_id": device_id,
+                    "nama": lcd_name,
+                    "status": "BUKAN LOKASI INI",
+                    "pesan": "BUKAN LOKASI INI",
+                    "kode": "WRONG_LEVEL",
+                    "sesi": ev_sesi_label,
+                }
+
+            try:
+                if ev_mode == "pulang":
+                    cursor.execute(
+                        "SELECT id FROM perizinan_sambangs WHERE event_id = %s AND siswa_id = %s LIMIT 1",
+                        (ev_id, entity_id),
+                    )
+                    if cursor.fetchone():
+                        cursor.close()
+                        logging.info(f"[EVENT DUPLICATE PULANG] '{entity_name}' sudah tercatat di event #{ev_id}.")
+                        return {
+                            "device_id": device_id,
+                            "nama": lcd_name,
+                            "status": "SUDAH IZIN",
+                            "pesan": "SUDAH IZIN",
+                            "kode": "DUPLICATE",
+                            "sesi": ev_sesi_label,
+                        }
+
+                    tgl_mulai = _parse_event_date_str(active_event.get("tanggal_mulai"), today_date)
+                    tgl_kembali = _parse_event_date_str(active_event.get("tanggal_kembali"), today_date)
+                    ev_ket = str(active_event.get("keterangan") or active_event.get("nama_event") or "Izin pulang massal").strip()
+                    santri_kamar = str(entity.get("kamar") or "-").strip() or "-"
+
+                    cursor.execute(
+                        """
+                        INSERT INTO perizinan_sambangs
+                            (event_id, siswa_id, nama, kamar, tanggal_mulai, tanggal_kembali, keterangan,
+                             status, tap_pulang_at, tap_source, tap_device_id, created_at, updated_at)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, 'sambang', %s, 'esp32', %s, %s, %s)
+                        """,
+                        (ev_id, entity_id, entity_name, santri_kamar, tgl_mulai, tgl_kembali, ev_ket, now_full, device_id, now_full, now_full),
+                    )
+                    cursor.execute(
+                        "UPDATE siswas SET status = 'pulang', updated_at = %s WHERE id = %s",
+                        (now_full, entity_id),
+                    )
+                    cursor.close()
+                    logging.info(f"[EVENT PULANG OK] '{entity_name}' tercatat izin pulang via '{device_id}' (event #{ev_id}).")
+                    return {
+                        "device_id": device_id,
+                        "nama": lcd_name,
+                        "status": "IZIN PULANG OK",
+                        "pesan": "IZIN PULANG OK",
+                        "kode": "SUCCESS",
+                        "sesi": ev_sesi_label,
+                    }
+
+                # Mode: kembali
+                cursor.execute(
+                    """
+                    SELECT id FROM perizinan_sambangs
+                    WHERE siswa_id = %s AND status != 'sudah_kembali'
+                    ORDER BY (event_id = %s) DESC, id DESC
+                    LIMIT 1
+                    """,
+                    (entity_id, ev_id),
+                )
+                active_izin = cursor.fetchone()
+                if active_izin:
+                    cursor.execute(
+                        """
+                        UPDATE perizinan_sambangs
+                        SET status = 'sudah_kembali', tap_kembali_at = %s, updated_at = %s
+                        WHERE id = %s
+                        """,
+                        (now_full, now_full, active_izin["id"]),
+                    )
+                    cursor.execute(
+                        "UPDATE siswas SET status = 'aktif', updated_at = %s WHERE id = %s",
+                        (now_full, entity_id),
+                    )
+                    cursor.close()
+                    logging.info(f"[EVENT KEMBALI OK] '{entity_name}' tercatat sudah kembali via '{device_id}' (event #{ev_id}).")
+                    return {
+                        "device_id": device_id,
+                        "nama": lcd_name,
+                        "status": "SUDAH KEMBALI",
+                        "pesan": "SUDAH KEMBALI",
+                        "kode": "SUCCESS",
+                        "sesi": ev_sesi_label,
+                    }
+
+                cursor.execute(
+                    """
+                    SELECT id FROM perizinan_sambangs
+                    WHERE event_id = %s AND siswa_id = %s AND status = 'sudah_kembali'
+                    LIMIT 1
+                    """,
+                    (ev_id, entity_id),
+                )
+                if cursor.fetchone():
+                    cursor.close()
+                    logging.info(f"[EVENT DUPLICATE KEMBALI] '{entity_name}' sudah kembali sebelumnya di event #{ev_id}.")
+                    return {
+                        "device_id": device_id,
+                        "nama": lcd_name,
+                        "status": "SUDAH KEMBALI",
+                        "pesan": "SUDAH KEMBALI",
+                        "kode": "DUPLICATE",
+                        "sesi": ev_sesi_label,
+                    }
+
+                cursor.close()
+                logging.info(f"[EVENT NO ACTIVE IZIN] '{entity_name}' tidak punya izin pulang aktif saat tap kembali.")
+                return {
+                    "device_id": device_id,
+                    "nama": lcd_name,
+                    "status": "TIDAK ADA IZIN",
+                    "pesan": "TIDAK ADA IZIN",
+                    "kode": "NO_SESSION",
+                    "sesi": ev_sesi_label,
+                }
+            except Exception as ex_ev:
+                logging.error(f"[ERROR EVENT PERIZINAN] Gagal memproses tap event #{ev_id} untuk '{entity_name}': {ex_ev}")
+                cursor.close()
+                return {
+                    "device_id": device_id,
+                    "nama": lcd_name,
+                    "status": "GAGAL SIMPAN",
+                    "pesan": "SYSTEM ERROR",
+                    "kode": "ERROR",
+                    "sesi": ev_sesi_label,
+                }
 
     # 3. Penentuan Sesi Dinamis (menggunakan cache cepat WIB)
     sesi = get_active_sesi(cursor, device_id, current_time, strict=True, force_refresh=False)

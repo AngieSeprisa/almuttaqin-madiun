@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Lembaga;
 use App\Models\PerizinanSakit;
 use App\Models\PerizinanSambang;
+use App\Models\PerizinanSambangEvent;
 use App\Models\Siswa;
 use App\Support\PondokLokasi;
 use Carbon\Carbon;
@@ -35,7 +36,8 @@ class PerizinanController extends Controller
     public function sambang(Request $request)
     {
         $needsScope = $this->shouldScopeSiswa();
-        $query = PerizinanSambang::query()->with('siswa');
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi(auth()->user());
+        $query = PerizinanSambang::query()->with(['siswa', 'event']);
         if ($needsScope) {
             $query->whereHas('siswa', fn ($s) => $s->forActiveContext(auth()->user()));
         }
@@ -67,7 +69,23 @@ class PerizinanController extends Controller
             $query->where('kamar', $request->kamar);
         }
 
+        if ($request->filled('event_id')) {
+            if ($request->event_id === '__regular__') {
+                $query->whereNull('event_id');
+            } else {
+                $query->where('event_id', (int) $request->event_id);
+            }
+        }
+
         $perizinan = $query->latest('id')->get();
+
+        // Daftar Event Perizinan Massal sesuai lokasi aktif (untuk tombol header & filter)
+        $events = PerizinanSambangEvent::query()
+            ->forLokasiPondok($activeLokasi)
+            ->orderByDesc('is_active')
+            ->latest('id')
+            ->get();
+        $activeEventCount = $events->where('is_active', true)->count();
 
         // Ambil daftar kamar unik (discope ke room & lokasi aktif)
         $kamarsQuery = PerizinanSambang::whereNotNull('kamar')->where('kamar', '!=', '');
@@ -81,7 +99,7 @@ class PerizinanController extends Controller
             ->forActiveContext(auth()->user())
             ->get(['id', 'nama_lengkap', 'kamar', 'status']);
 
-        return view('perizinan.sambang', compact('perizinan', 'daftarSiswa', 'today', 'kamars'));
+        return view('perizinan.sambang', compact('perizinan', 'daftarSiswa', 'today', 'kamars', 'events', 'activeEventCount'));
     }
 
     /**

@@ -27,6 +27,7 @@ use App\Models\PenerimaanSantri;
 use App\Models\PerizinanHaid;
 use App\Models\PerizinanSakit;
 use App\Models\PerizinanSambang;
+use App\Models\PerizinanSambangEvent;
 use App\Models\PermissionTemplate;
 use App\Models\PerpustakaanBuku;
 use App\Models\PerpustakaanPeminjaman;
@@ -93,6 +94,7 @@ class DatabaseTextNormalizationService
             PondokRaporMateri::class,
             PondokRaporPeriode::class,
             PerizinanSambang::class,
+            PerizinanSambangEvent::class,
             PerizinanSakit::class,
             PerizinanHaid::class,
             Pelanggaran::class,

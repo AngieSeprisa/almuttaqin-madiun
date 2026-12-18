@@ -3,15 +3,34 @@
 @section('title', 'Perizinan Sambang')
 
 @section('header-actions')
-@if(!auth()->check() || auth()->user()->canDo('perizinan_sambang', 'create'))
-<a href="{{ route('perizinan.sambang.create') }}" class="btn btn-primary">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
-        <line x1="12" y1="5" x2="12" y2="19"></line>
-        <line x1="5" y1="12" x2="19" y2="12"></line>
-    </svg>
-    Input Perizinan
-</a>
-@endif
+<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+    <a href="{{ route('perizinan.sambang.event.index') }}" class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:7px; border:1px solid #bfdbfe; background:#eff6ff; color:#1d4ed8;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+            <path d="M9 16l2 2 4-4"></path>
+        </svg>
+        <span>Event Massal</span>
+        @if(($activeEventCount ?? 0) > 0)
+            <span style="display:inline-flex; align-items:center; gap:4px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:700; background:#10b981; color:#ffffff;">
+                <span style="width:6px; height:6px; border-radius:50%; background:#ffffff; display:inline-block;"></span>
+                {{ $activeEventCount }} Aktif
+            </span>
+        @endif
+    </a>
+
+    @if(!auth()->check() || auth()->user()->canDo('perizinan_sambang', 'create'))
+    <a href="{{ route('perizinan.sambang.create') }}" class="btn btn-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        Input Perizinan
+    </a>
+    @endif
+</div>
 @endsection
 
 @section('content')
@@ -94,7 +113,35 @@
                 </div>
                 @endif
 
-                @if(request('status') || request('kamar') || request('search'))
+                {{-- Filter Event Massal --}}
+                @if(isset($events) && count($events) > 0)
+                <div class="filter-select-wrap">
+                    <div class="filter-select-icon-left">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                        </svg>
+                    </div>
+                    <select name="event_id" id="filter_event_id" class="form-select filter-select" onchange="this.form.submit()">
+                        <option value="">Semua Event &amp; Reguler</option>
+                        <option value="__regular__" {{ request('event_id') === '__regular__' ? 'selected' : '' }}>Izin Perorangan (Non-Event)</option>
+                        @foreach($events as $ev)
+                            <option value="{{ $ev->id }}" {{ (string) request('event_id') === (string) $ev->id ? 'selected' : '' }}>
+                                Event: {{ $ev->nama_event }}{{ $ev->is_active ? ' (Aktif)' : '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <div class="filter-select-icon-right">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </div>
+                </div>
+                @endif
+
+                @if(request('status') || request('kamar') || request('event_id') || request('search'))
                     <a href="{{ route('perizinan.sambang') }}" class="btn btn-sm btn-secondary filter-btn-reset" title="Reset Filter">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;">
                             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -139,7 +186,14 @@
                     @endphp
                     <tr>
                         <td class="cell-nama">
-                            <div style="font-weight:600; color:var(--text-primary);">{{ $item->nama }}</div>
+                            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                <span style="font-weight:600; color:var(--text-primary);">{{ $item->nama }}</span>
+                                @if($item->event)
+                                    <a href="{{ route('perizinan.sambang.event.show', $item->event) }}" style="display:inline-flex; align-items:center; gap:4px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:600; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; text-decoration:none;">
+                                        Event: {{ $item->event->nama_event }}
+                                    </a>
+                                @endif
+                            </div>
                             @if($item->keterangan)
                                 <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">{{ $item->keterangan }}</div>
                             @endif
@@ -313,6 +367,9 @@
             <div class="mobile-card-info">
                 <div class="mobile-card-title-wrap">
                     <span class="mobile-card-title">{{ $item->nama }}</span>
+                    @if($item->event)
+                        <span style="display:inline-flex; align-items:center; padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:600; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; margin-left:4px;">{{ $item->event->nama_event }}</span>
+                    @endif
                 </div>
 
                 <div class="mobile-card-subtitle">
@@ -342,6 +399,7 @@
                     @if($effectiveStatus !== 'sudah_kembali' && (!auth()->check() || auth()->user()->canDo('perizinan_sambang', 'edit')))
                     <form action="{{ route('perizinan.sambang.kembali', $item->id) }}" method="POST" style="display:inline; margin:0;">
                         @csrf
+                        @method('PATCH')
                         <button type="submit" class="mobile-btn-pastel mobile-btn-success" title="Tandai Sudah Kembali" aria-label="Tandai Kembali {{ $item->nama }}">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="20 6 9 17 4 12"></polyline>
@@ -380,9 +438,6 @@
                         </button>
                     </form>
                     @endif
-                            </svg>
-                        </button>
-                    </form>
                 </div>
             </div>
         </div>

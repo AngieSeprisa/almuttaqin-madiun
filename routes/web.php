@@ -27,6 +27,7 @@ use App\Http\Controllers\PlottingKelasController;
 use App\Http\Controllers\PlottingKelasPengajianController;
 use App\Http\Controllers\PlottingMapelController;
 use App\Http\Controllers\PerizinanController;
+use App\Http\Controllers\PerizinanEventController;
 use App\Http\Controllers\PerizinanHaidController;
 use App\Http\Controllers\PerpustakaanController;
 use App\Http\Controllers\PlottingEkskulController;
@@ -230,22 +231,42 @@ Route::get('/siswa/{id}/cetak-identitas', [SiswaController::class, 'cetakIdentit
         ->middleware('permission:pendaftaran,delete')
         ->name('pendaftaran.destroy');
 
-    // Menu Perizinan: Sambang
+    // Menu Perizinan: Sambang & Event Perizinan Massal
     Route::middleware('permission:perizinan_sambang,view')->prefix('perizinan')->name('perizinan.')->group(function () {
         Route::get('/sambang', [PerizinanController::class, 'sambang'])->name('sambang');
+        Route::get('/sambang/event', [PerizinanEventController::class, 'index'])->name('sambang.event.index');
+        Route::get('/sambang/event/{event}', [PerizinanEventController::class, 'show'])->whereNumber('event')->name('sambang.event.show');
+        Route::get('/sambang/event/{event}/live', [PerizinanEventController::class, 'liveData'])->whereNumber('event')->name('sambang.event.live');
     });
 
     Route::middleware('permission:perizinan_sambang,create')->prefix('perizinan')->name('perizinan.')->group(function () {
         Route::get('/sambang/create', [PerizinanController::class, 'createSambang'])->name('sambang.create');
         Route::post('/sambang', [PerizinanController::class, 'storeSambang'])->name('sambang.store');
+        Route::post('/sambang/event', [PerizinanEventController::class, 'store'])->name('sambang.event.store');
+        Route::post('/sambang/event/{event}/tap', [PerizinanEventController::class, 'tap'])->whereNumber('event')->name('sambang.event.tap');
     });
 
     Route::middleware('permission:perizinan_sambang,edit')->prefix('perizinan')->name('perizinan.')->group(function () {
-        Route::patch('/sambang/{id}/kembali', [PerizinanController::class, 'kembaliSambang'])->name('sambang.kembali');
-        Route::put('/sambang/{id}', [PerizinanController::class, 'updateSambang'])->name('sambang.update');
+        Route::put('/sambang/event/{event}', [PerizinanEventController::class, 'update'])->whereNumber('event')->name('sambang.event.update');
+        Route::patch('/sambang/event/{event}/toggle', [PerizinanEventController::class, 'toggleActive'])->whereNumber('event')->name('sambang.event.toggle');
+        Route::patch('/sambang/event/{event}/mode', [PerizinanEventController::class, 'switchMode'])->whereNumber('event')->name('sambang.event.mode');
+        Route::post('/sambang/event/{event}/mass-kembali', [PerizinanEventController::class, 'massKembali'])->whereNumber('event')->name('sambang.event.massKembali');
+        Route::patch('/sambang/{id}/kembali', [PerizinanController::class, 'kembaliSambang'])->whereNumber('id')->name('sambang.kembali');
+        Route::put('/sambang/{id}', [PerizinanController::class, 'updateSambang'])->whereNumber('id')->name('sambang.update');
     });
 
+    Route::delete('/perizinan/sambang/event/{event}', [PerizinanEventController::class, 'destroy'])
+        ->whereNumber('event')
+        ->middleware('permission:perizinan_sambang,delete')
+        ->name('perizinan.sambang.event.destroy');
+
+    Route::delete('/perizinan/sambang/event/{event}/record/{perizinan}', [PerizinanEventController::class, 'destroyRecord'])
+        ->whereNumber(['event', 'perizinan'])
+        ->middleware('permission:perizinan_sambang,delete')
+        ->name('perizinan.sambang.event.record.destroy');
+
     Route::delete('/perizinan/sambang/{id}', [PerizinanController::class, 'destroySambang'])
+        ->whereNumber('id')
         ->middleware('permission:perizinan_sambang,delete')
         ->name('perizinan.sambang.destroy');
 
