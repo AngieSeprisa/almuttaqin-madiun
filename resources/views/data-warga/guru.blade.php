@@ -239,7 +239,7 @@
             </table>
         </div>
 
-        @if($gurus->hasPages())
+        @if($gurus->total() > 0)
         <div style="padding:12px 16px; border-top:1px solid var(--border-subtle);">
             {{ $gurus->links() }}
         </div>
@@ -394,7 +394,7 @@
             </div>
         @endforelse
 
-        @if($gurus->hasPages())
+        @if($gurus->total() > 0)
             <div style="padding:4px 0 8px;">{{ $gurus->links() }}</div>
         @endif
     </div>

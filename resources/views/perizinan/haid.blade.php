@@ -364,14 +364,9 @@
         </div>
 
         {{-- Filament Pagination Footer --}}
-        @if(method_exists($perizinan, 'hasPages') && $perizinan->hasPages())
-        <div style="padding:12px 18px; border-top:1px solid var(--border-subtle, #f1f5f9); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; background:var(--bg-surface, #ffffff);">
-            <div style="font-size:12.5px; color:var(--text-muted, #64748b);">
-                Menampilkan {{ $perizinan->firstItem() }} - {{ $perizinan->lastItem() }} dari {{ $perizinan->total() }} santriwati
-            </div>
-            <div>
-                {{ $perizinan->links() }}
-            </div>
+        @if(method_exists($perizinan, 'total') && $perizinan->total() > 0)
+        <div style="padding:12px 18px; border-top:1px solid var(--border-subtle, #f1f5f9); background:var(--bg-surface, #ffffff);">
+            {{ $perizinan->links() }}
         </div>
         @endif
 

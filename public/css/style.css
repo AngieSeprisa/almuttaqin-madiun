@@ -4060,12 +4060,49 @@ html.dark-mode .modal-icon-badge.danger-badge {
 }
 
 .custom-pagination-nav {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
+}
+
+.custom-pagination-nav .pagination-info {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.custom-pagination-nav .pagination-perpage-wrap {
+  grid-column: 2;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+}
+
+.custom-pagination-nav .pagination-pages-wrap {
+  grid-column: 3;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (max-width: 768px) {
+  .custom-pagination-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .custom-pagination-nav .pagination-info {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .custom-pagination-nav .pagination-perpage-wrap,
+  .custom-pagination-nav .pagination-pages-wrap {
+    justify-self: center;
+  }
 }
 
 .pagination-info {

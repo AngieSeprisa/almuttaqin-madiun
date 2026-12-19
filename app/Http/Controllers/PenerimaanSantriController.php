@@ -56,7 +56,7 @@ class PenerimaanSantriController extends Controller
             });
         }
 
-        $penerimaans = $query->paginate(12)->withQueryString();
+        $penerimaans = \App\Support\TablePagination::paginate($query, $request);
 
         $allEvents = PenerimaanSantri::query();
         $this->applyRoomScope($allEvents, $activeRoom);

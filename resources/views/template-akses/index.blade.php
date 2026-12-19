@@ -125,7 +125,7 @@
             </table>
         </div>
 
-        @if($templates->hasPages())
+        @if($templates->total() > 0)
         <div style="padding:16px 20px; border-top:1px solid var(--border-light);">
             {{ $templates->links() }}
         </div>

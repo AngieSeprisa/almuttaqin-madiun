@@ -232,7 +232,7 @@ class UjianController extends Controller
             $query->where('mapel_id', $request->mapel_id);
         }
 
-        $ujians = $query->latest('tanggal_ujian')->paginate(12)->withQueryString();
+        $ujians = \App\Support\TablePagination::paginate($query->latest('tanggal_ujian'), $request);
         $kelases = $this->scopedKelases();
         $mapels = $this->scopedMapels();
 

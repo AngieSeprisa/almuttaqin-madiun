@@ -152,7 +152,7 @@ class PelanggaranController extends Controller
             });
         }
 
-        $pelanggarans = $query->latest('created_at')->latest('id')->paginate(20)->withQueryString();
+        $pelanggarans = \App\Support\TablePagination::paginate($query->latest('created_at')->latest('id'), $request);
 
         return view('pelanggaran.rekap', compact('pelanggarans', 'kelasList'));
     }

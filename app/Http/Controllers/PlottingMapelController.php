@@ -115,10 +115,10 @@ class PlottingMapelController extends Controller
         ];
 
         // Daftar Mata Pelajaran Terurut
-        $mataPelajarans = $query->orderBy('lembaga_id')
-            ->orderBy('mata_pelajaran')
-            ->paginate(15)
-            ->withQueryString();
+        $mataPelajarans = \App\Support\TablePagination::paginate(
+            $query->orderBy('lembaga_id')->orderBy('mata_pelajaran'),
+            $request
+        );
 
         return view('plotting-mapel.index', [
             'mataPelajarans'     => $mataPelajarans,

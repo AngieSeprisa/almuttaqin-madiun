@@ -19,7 +19,7 @@ class PermissionTemplateController extends Controller
             $query->where('nama', 'like', "%{$search}%");
         }
 
-        $templates = $query->paginate(15)->withQueryString();
+        $templates = \App\Support\TablePagination::paginate($query, $request);
         $lembagaMap = Lembaga::orderBy('urutan')->get()->keyBy('id');
 
         return view('template-akses.index', compact('templates', 'lembagaMap'));

@@ -338,7 +338,7 @@
             </table>
         </div>
 
-        @if ($pendaftarans->hasPages())
+        @if ($pendaftarans->total() > 0)
         <div style="padding:16px 20px; border-top:1px solid var(--border-light);">
             {{ $pendaftarans->links() }}
         </div>
@@ -425,7 +425,7 @@
         </div>
         @endforelse
 
-        @if ($pendaftarans->hasPages())
+        @if ($pendaftarans->total() > 0)
         <div style="padding:10px 0;">
             {{ $pendaftarans->links() }}
         </div>

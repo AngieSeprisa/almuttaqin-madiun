@@ -101,10 +101,7 @@ class GuruPondokController extends Controller
             'materi_diampu'    => count($coveredMateris),
         ];
 
-        $perPage = (int) $request->get('per_page', 15);
-        if (!in_array($perPage, [10, 15, 25, 50, 100], true)) {
-            $perPage = 15;
-        }
+        $perPage = \App\Support\TablePagination::resolvePerPage($request);
 
         $users = $query->orderBy('name')
             ->paginate($perPage)

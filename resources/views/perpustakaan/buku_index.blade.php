@@ -294,7 +294,7 @@
             </table>
         </div>
 
-        @if($bukus->hasPages())
+        @if($bukus->total() > 0)
         <div style="padding:12px 16px; border-top:1px solid var(--border-subtle);">
             {{ $bukus->links() }}
         </div>

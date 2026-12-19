@@ -703,14 +703,9 @@
         </div>
 
         {{-- Pagination --}}
-        @if($mataPelajarans->hasPages())
-        <div style="padding:12px 18px; border-top:1px solid var(--border-light); background:var(--bg-surface); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; box-sizing:border-box;">
-            <div style="font-size:12px; color:var(--text-secondary);">
-                Menampilkan {{ $mataPelajarans->firstItem() }} - {{ $mataPelajarans->lastItem() }} dari {{ $mataPelajarans->total() }} mata pelajaran
-            </div>
-            <div>
-                {{ $mataPelajarans->links() }}
-            </div>
+        @if($mataPelajarans->total() > 0)
+        <div style="padding:12px 18px; border-top:1px solid var(--border-light); background:var(--bg-surface); box-sizing:border-box;">
+            {{ $mataPelajarans->links() }}
         </div>
         @endif
     </div>

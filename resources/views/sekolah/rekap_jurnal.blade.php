@@ -918,69 +918,8 @@
 
     {{-- Pagination Ringkas / Status Teks Abu-abu Tipis di Tengah --}}
     @if($jurnals->total() > 0)
-        <div class="rj-pagination-footer">
-            @if($jurnals->hasPages())
-                @php
-                    $currentPage = $jurnals->currentPage();
-                    $lastPage = $jurnals->lastPage();
-                    $startPage = max(1, $currentPage - 1);
-                    $endPage = min($lastPage, $currentPage + 1);
-                @endphp
-                <nav aria-label="Navigasi Halaman Jurnal">
-                    <ul class="pagination-list">
-                        <li class="pagination-item {{ $jurnals->onFirstPage() ? 'disabled' : '' }}">
-                            @if($jurnals->onFirstPage())
-                                <span class="pagination-link" aria-disabled="true">&lsaquo;</span>
-                            @else
-                                <a href="{{ $jurnals->previousPageUrl() }}" class="pagination-link" rel="prev" aria-label="Sebelumnya">&lsaquo;</a>
-                            @endif
-                        </li>
-
-                        @if($startPage > 1)
-                            <li class="pagination-item">
-                                <a href="{{ $jurnals->url(1) }}" class="pagination-link">1</a>
-                            </li>
-                            @if($startPage > 2)
-                                <li class="pagination-item"><span class="pagination-link dots">&hellip;</span></li>
-                            @endif
-                        @endif
-
-                        @for($p = $startPage; $p <= $endPage; $p++)
-                            <li class="pagination-item {{ $p === $currentPage ? 'active' : '' }}">
-                                @if($p === $currentPage)
-                                    <span class="pagination-link" aria-current="page">{{ $p }}</span>
-                                @else
-                                    <a href="{{ $jurnals->url($p) }}" class="pagination-link">{{ $p }}</a>
-                                @endif
-                            </li>
-                        @endfor
-
-                        @if($endPage < $lastPage)
-                            @if($endPage < $lastPage - 1)
-                                <li class="pagination-item"><span class="pagination-link dots">&hellip;</span></li>
-                            @endif
-                            <li class="pagination-item">
-                                <a href="{{ $jurnals->url($lastPage) }}" class="pagination-link">{{ $lastPage }}</a>
-                            </li>
-                        @endif
-
-                        <li class="pagination-item {{ !$jurnals->hasMorePages() ? 'disabled' : '' }}">
-                            @if($jurnals->hasMorePages())
-                                <a href="{{ $jurnals->nextPageUrl() }}" class="pagination-link" rel="next" aria-label="Berikutnya">&rsaquo;</a>
-                            @else
-                                <span class="pagination-link" aria-disabled="true">&rsaquo;</span>
-                            @endif
-                        </li>
-                    </ul>
-                </nav>
-                <p class="rj-pagination-status">
-                    Menampilkan {{ $jurnals->firstItem() }}–{{ $jurnals->lastItem() }} dari {{ $jurnals->total() }} jurnal pembelajaran
-                </p>
-            @else
-                <p class="rj-pagination-status">
-                    Menampilkan {{ $jurnals->count() }} dari {{ $jurnals->total() }} jurnal pembelajaran
-                </p>
-            @endif
+        <div class="rj-pagination-footer" style="background:var(--card-bg, #ffffff); border:1px solid var(--border-light, #e2e8f0); border-radius:14px; padding:14px 18px;">
+            {{ $jurnals->links() }}
         </div>
     @endif
 

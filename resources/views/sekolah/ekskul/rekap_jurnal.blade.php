@@ -296,7 +296,7 @@
             </table>
         </div>
 
-        @if($jurnals->hasPages())
+        @if($jurnals->total() > 0)
         <div style="padding:16px 20px; border-top:1px solid var(--border-light);">
             {{ $jurnals->links() }}
         </div>

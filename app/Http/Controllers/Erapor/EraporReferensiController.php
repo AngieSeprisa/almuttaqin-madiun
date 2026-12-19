@@ -106,7 +106,7 @@ class EraporReferensiController extends Controller
                       });
                 });
             }
-            $siswas = $sq->orderBy('kelas')->orderBy('nama_lengkap')->paginate(20)->withQueryString();
+            $siswas = \App\Support\TablePagination::paginate($sq->orderBy('kelas')->orderBy('nama_lengkap'), $request);
         }
 
         return view('erapor.referensi', array_merge($context, [

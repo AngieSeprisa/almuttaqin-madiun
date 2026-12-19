@@ -2333,12 +2333,12 @@ document.addEventListener('DOMContentLoaded', function () {
         footer.innerHTML =
           '<div class="fi-ta-footer-info">Menampilkan 0 data</div>' +
           '<div class="fi-ta-perpage">' +
-            '<span class="fi-ta-perpage-label">per halaman</span>' +
+            '<span class="fi-ta-perpage-label">Per halaman</span>' +
             '<select class="fi-ta-perpage-select" aria-label="Per halaman">' +
               '<option value="10" selected>10</option>' +
               '<option value="25">25</option>' +
               '<option value="50">50</option>' +
-              '<option value="9999">Semua</option>' +
+              '<option value="99999">Semua</option>' +
             '</select>' +
           '</div>' +
           '<div class="fi-ta-pages"></div>';
@@ -4387,5 +4387,48 @@ document.addEventListener('DOMContentLoaded', function () {
         el.dispatchEvent(new Event('input', { bubbles: true }));
       }
     }, true);
+  })();
+
+  // =========================================================================
+  // GLOBAL SERVER-SIDE PER-PAGE DROPDOWN HANDLER (10, 25, 50, Semua)
+  // =========================================================================
+  (function initGlobalServerPerPage() {
+    document.addEventListener('change', function (e) {
+      var sel = e.target && e.target.closest ? e.target.closest('.js-server-perpage-select') : null;
+      if (!sel) return;
+      var val = (sel.value || '10').trim();
+      var pageName = sel.getAttribute('data-page-name') || 'page';
+      try {
+        var url = new URL(window.location.href);
+        url.searchParams.set('per_page', val);
+        url.searchParams.delete(pageName);
+        window.location.href = url.toString();
+      } catch (err) {
+        window.location.search = '?per_page=' + encodeURIComponent(val);
+      }
+    });
+
+    // Pertahankan ?per_page=... saat pengguna memakai form filter/pencarian GET
+    function syncPerPageIntoGetForms() {
+      try {
+        var curUrl = new URL(window.location.href);
+        var activePerPage = curUrl.searchParams.get('per_page');
+        if (!activePerPage) return;
+        var root = document.querySelector('main.app-content') || document.body;
+        root.querySelectorAll('form').forEach(function (form) {
+          var method = (form.getAttribute('method') || 'GET').toUpperCase();
+          if (method !== 'GET') return;
+          var existing = form.querySelector('input[name="per_page"], select[name="per_page"]');
+          if (existing) return;
+          var hidden = document.createElement('input');
+          hidden.type = 'hidden';
+          hidden.name = 'per_page';
+          hidden.value = activePerPage;
+          form.appendChild(hidden);
+        });
+      } catch (err) {}
+    }
+
+    syncPerPageIntoGetForms();
   })();
 });

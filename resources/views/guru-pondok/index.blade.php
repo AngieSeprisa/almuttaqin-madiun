@@ -330,14 +330,9 @@
             </table>
         </div>
 
-        @if($users->hasPages())
-        <div style="padding:12px 18px; border-top:1px solid var(--border-subtle, #f1f5f9); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
-            <div style="font-size:12.5px; color:var(--text-muted, #94a3b8);">
-                Menampilkan {{ $users->firstItem() }} sampai {{ $users->lastItem() }} dari {{ $users->total() }} hasil
-            </div>
-            <div>
-                {{ $users->links() }}
-            </div>
+        @if($users->total() > 0)
+        <div style="padding:12px 18px; border-top:1px solid var(--border-subtle, #f1f5f9);">
+            {{ $users->links() }}
         </div>
         @endif
     </div>

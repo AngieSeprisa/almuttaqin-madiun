@@ -529,7 +529,7 @@ class SekolahController extends Controller
             });
         }
 
-        $jurnals = $query->latest('tanggal')->latest('id')->paginate(15)->withQueryString();
+        $jurnals = \App\Support\TablePagination::paginate($query->latest('tanggal')->latest('id'), $request);
 
         try {
             $timeSlots = TimeSlot::active()->kbm()->orderBy('urutan')->get();

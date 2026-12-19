@@ -130,7 +130,7 @@ class DataWargaController extends Controller
             });
         }
 
-        $gurus = $query->orderBy('name')->paginate(20)->withQueryString();
+        $gurus = \App\Support\TablePagination::paginate($query->orderBy('name'), $request);
         $kelasPengajianMap = MasterKelasPengajian::pluck('nama_kelas', 'id')->all();
 
         $scopedStatQuery = fn () => $baseRegisteredQuery()->when(
@@ -228,7 +228,7 @@ class DataWargaController extends Controller
             });
         }
 
-        $siswaLulus = $query->latest('tanggal_lulus')->latest('id')->paginate(20)->withQueryString();
+        $siswaLulus = \App\Support\TablePagination::paginate($query->latest('tanggal_lulus')->latest('id'), $request);
 
         $totalLulus   = Siswa::forActiveContext(auth()->user())->where('status', 'lulus')->count();
         $lulusPondok  = Siswa::forActiveContext(auth()->user())->where('status', 'lulus')
@@ -363,7 +363,7 @@ class DataWargaController extends Controller
             });
         }
 
-        $siswaMutasi = $query->latest('tanggal_mutasi')->latest('id')->paginate(20)->withQueryString();
+        $siswaMutasi = \App\Support\TablePagination::paginate($query->latest('tanggal_mutasi')->latest('id'), $request);
 
         $totalMutasi   = Siswa::forActiveContext(auth()->user())->where('status', 'mutasi')->count();
         $mutasiSmp     = Siswa::forActiveContext(auth()->user())->where('status', 'mutasi')->where('jenjang', 'SMP')->count();

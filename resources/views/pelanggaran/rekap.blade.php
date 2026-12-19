@@ -133,7 +133,7 @@
             </table>
         </div>
 
-        @if($pelanggarans->hasPages())
+        @if($pelanggarans->total() > 0)
         <div style="padding:14px 18px; border-top:1px solid var(--border-light);">
             {{ $pelanggarans->links() }}
         </div>

@@ -587,7 +587,7 @@
             </table>
         </div>
 
-        @if($users->hasPages())
+        @if($users->total() > 0)
         <div style="padding:14px 22px; border-top:1px solid var(--border-light);">
             {{ $users->links() }}
         </div>
@@ -674,7 +674,7 @@
         </div>
         @endforelse
 
-        @if($users->hasPages())
+        @if($users->total() > 0)
         <div style="padding:10px 0;">
             {{ $users->links() }}
         </div>

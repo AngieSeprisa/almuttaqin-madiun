@@ -72,7 +72,7 @@ class PendaftaranController extends Controller
             });
         }
 
-        $pendaftarans = $query->paginate(10)->withQueryString();
+        $pendaftarans = \App\Support\TablePagination::paginate($query, $request);
 
         $baseStats = Pendaftaran::query()->forActiveContext(auth()->user());
         if ($request->filled('penerimaan_id')) {

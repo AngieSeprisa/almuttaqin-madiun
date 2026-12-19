@@ -865,7 +865,7 @@
             </table>
         </div>
 
-        @if($ujians->hasPages())
+        @if($ujians->total() > 0)
         <div style="padding:16px 20px; border-top:1px solid var(--border-light);">
             {{ $ujians->links() }}
         </div>
@@ -1049,7 +1049,7 @@
             </div>
         @endforelse
 
-        @if($ujians->hasPages())
+        @if($ujians->total() > 0)
             <div style="padding:4px 0 8px;">
                 {{ $ujians->links() }}
             </div>

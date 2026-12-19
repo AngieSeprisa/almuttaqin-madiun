@@ -468,7 +468,7 @@ class EkskulJurnalController extends Controller
             $query->whereDate('tanggal', $request->tanggal);
         }
 
-        $jurnals = $query->orderBy('tanggal', 'desc')->paginate(15)->withQueryString();
+        $jurnals = \App\Support\TablePagination::paginate($query->orderBy('tanggal', 'desc'), $request);
 
         // Ringkasan statistik
         $statsQuery = clone $query;

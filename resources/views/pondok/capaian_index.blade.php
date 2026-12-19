@@ -241,7 +241,7 @@
             </table>
         </div>
 
-        @if($siswas->hasPages())
+        @if($siswas->total() > 0)
         <div style="padding:14px 18px; border-top:1px solid var(--border-light);">
             {{ $siswas->links() }}
         </div>

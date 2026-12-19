@@ -148,7 +148,7 @@ class PondokCapaianMateriController extends Controller
             });
         }
 
-        $siswas = $baseQuery->orderBy('nama_lengkap')->paginate(20)->withQueryString();
+        $siswas = \App\Support\TablePagination::paginate($baseQuery->orderBy('nama_lengkap'), $request);
         $siswaIds = $siswas->pluck('id')->all();
 
         $juzList = MushafMadinah::daftarJuz();

@@ -332,7 +332,7 @@
             </table>
         </div>
 
-        @if ($peminjamans->hasPages())
+        @if ($peminjamans->total() > 0)
         <div style="padding:12px 16px; border-top:1px solid var(--border-subtle);">
             {{ $peminjamans->links() }}
         </div>

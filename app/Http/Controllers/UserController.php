@@ -265,7 +265,7 @@ class UserController extends Controller
             }
         }
 
-        $users = $query->latest('id')->paginate(15)->withQueryString();
+        $users = \App\Support\TablePagination::paginate($query->latest('id'), $request);
 
         $pendingUsers = collect();
         $yayasanCandidates = collect();

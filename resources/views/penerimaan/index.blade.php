@@ -279,7 +279,7 @@
             </table>
         </div>
 
-        @if ($penerimaans->hasPages())
+        @if ($penerimaans->total() > 0)
         <div style="padding:16px 20px; border-top:1px solid var(--border-light);">
             {{ $penerimaans->links() }}
         </div>

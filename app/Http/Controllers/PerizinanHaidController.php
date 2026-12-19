@@ -59,10 +59,7 @@ class PerizinanHaidController extends Controller
             $query->where('kamar', $request->kamar);
         }
 
-        $perPage = (int) $request->get('per_page', 15);
-        if (!in_array($perPage, [10, 15, 25, 50, 100])) {
-            $perPage = 15;
-        }
+        $perPage = \App\Support\TablePagination::resolvePerPage($request);
 
         $perizinan = $query->latest('id')->paginate($perPage)->withQueryString();
 

@@ -162,10 +162,7 @@ class GuruSekolahController extends Controller
             'sma'        => $smaLembaga ? User::where('is_guru_sekolah', true)->forLembagaModel($smaLembaga)->count() : 0,
         ];
 
-        $perPage = (int) $request->get('per_page', 15);
-        if (!in_array($perPage, [10, 15, 25, 50, 100])) {
-            $perPage = 15;
-        }
+        $perPage = \App\Support\TablePagination::resolvePerPage($request);
 
         // Urutkan: yang pending/menunggu approval ditaruh paling atas, kemudian alfabetis nama
         $users = $query->orderByRaw("CASE WHEN mapel_status = 'menunggu' THEN 0 ELSE 1 END")

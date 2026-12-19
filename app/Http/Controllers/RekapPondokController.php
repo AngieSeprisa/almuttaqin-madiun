@@ -448,10 +448,7 @@ class RekapPondokController extends Controller
             $tahun = (int) $tanggalCarbon->year;
         }
 
-        $perPage = (int) $request->get('per_page', 10);
-        if (!in_array($perPage, [10, 25, 50, 100], true)) {
-            $perPage = 10;
-        }
+        $perPage = \App\Support\TablePagination::resolvePerPage($request, 10);
         $currentPage = max(1, (int) $request->get('page', 1));
 
         // 2. Rentang Tanggal Evaluasi

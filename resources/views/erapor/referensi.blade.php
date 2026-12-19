@@ -879,8 +879,8 @@
                     </tbody>
                 </table>
             </div>
-            @if(method_exists($siswas, 'links'))
-                <div style="padding:14px 18px;">{{ $siswas->links() }}</div>
+            @if(method_exists($siswas, 'links') && $siswas->total() > 0)
+                <div style="padding:14px 18px; border-top:1px solid var(--border-light);">{{ $siswas->links() }}</div>
             @endif
         </div>
     </div>

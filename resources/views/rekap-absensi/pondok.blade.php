@@ -1374,7 +1374,7 @@
     <div class="fi-filter-card" id="panelFilterRekap" @if($isFilterCollapsedDefault) style="display:none;" @endif>
         <form action="{{ route(($routeBase ?? 'rekap.pondok') . '.index') }}" method="GET" id="formFilamentFilters">
             <input type="hidden" name="search" id="filterHiddenSearch" value="{{ $search }}">
-            <input type="hidden" name="per_page" value="{{ $perPage }}">
+            <input type="hidden" name="per_page" value="{{ $perPage >= 1000 ? 'all' : $perPage }}">
             @if(!empty($forcedKategori))
                 <input type="hidden" name="kategori" value="{{ $forcedKategori }}">
             @endif
@@ -1682,20 +1682,20 @@
                     $from = $paginatedRows->total() > 0 ? ($paginatedRows->currentPage() - 1) * $paginatedRows->perPage() + 1 : 0;
                     $to = min($paginatedRows->currentPage() * $paginatedRows->perPage(), $paginatedRows->total());
                 @endphp
-                Showing {{ $from }} to {{ $to }} of {{ $paginatedRows->total() }} results
+                Menampilkan {{ $from }} – {{ $to }} dari {{ $paginatedRows->total() }} data
             </div>
 
             <div class="rp-footer-controls" id="rpFooterControls" style="display:flex;align-items:center;gap:16px;">
                 {{-- Per Page Dropdown --}}
-                <div style="display:flex;align-items:center;gap:6px;">
-                    <span>Per page</span>
-                    <select class="fi-select"
-                            style="width:auto;height:32px;padding:4px 28px 4px 8px;font-size:12.5px;"
+                <div class="fi-ta-perpage">
+                    <span class="fi-ta-perpage-label">Per halaman</span>
+                    <select class="fi-ta-perpage-select"
+                            aria-label="Per halaman"
                             onchange="changePerPage(this.value)">
                         <option value="10" {{ $perPage == 10 ? 'selected' : '' }}>10</option>
                         <option value="25" {{ $perPage == 25 ? 'selected' : '' }}>25</option>
                         <option value="50" {{ $perPage == 50 ? 'selected' : '' }}>50</option>
-                        <option value="100" {{ $perPage == 100 ? 'selected' : '' }}>100</option>
+                        <option value="all" {{ $perPage >= 1000 ? 'selected' : '' }}>Semua</option>
                     </select>
                 </div>
 

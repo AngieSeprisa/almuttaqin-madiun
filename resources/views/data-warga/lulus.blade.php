@@ -234,7 +234,7 @@
             </table>
         </div>
 
-        @if($siswaLulus->hasPages())
+        @if($siswaLulus->total() > 0)
         <div style="padding:12px 16px; border-top:1px solid var(--border-subtle);">
             {{ $siswaLulus->links() }}
         </div>
@@ -400,7 +400,7 @@
             </div>
         @endforelse
 
-        @if($siswaLulus->hasPages())
+        @if($siswaLulus->total() > 0)
             <div style="padding:4px 0 8px;">{{ $siswaLulus->links() }}</div>
         @endif
     </div>
