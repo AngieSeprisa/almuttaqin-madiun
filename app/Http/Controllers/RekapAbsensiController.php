@@ -575,12 +575,12 @@ class RekapAbsensiController extends Controller
             $tapsQuery = Presensi::where('tipe_entitas', 'guru_pegawai');
 
             if ($startDate && $endDate) {
-                $tapsQuery->whereBetween('waktu_tap', [$startDate->copy()->startOfDay(), $endDate->copy()->endOfDay()]);
+                $tapsQuery->whereBetween('waktu_tap', [$startDate->copy()->startOfDay()->toDateTimeString(), $endDate->copy()->endOfDay()->toDateTimeString()]);
             } elseif ($tanggal) {
-                $tapsQuery->whereDate('waktu_tap', $tanggal);
+                $tapsQuery->whereBetween('waktu_tap', [Carbon::parse($tanggal)->startOfDay()->toDateTimeString(), Carbon::parse($tanggal)->endOfDay()->toDateTimeString()]);
             } else {
                 // Batasi sinkronisasi ke hari ini agar performa tetap ringan dan cepat
-                $tapsQuery->whereDate('waktu_tap', Carbon::today());
+                $tapsQuery->whereBetween('waktu_tap', [Carbon::today()->startOfDay()->toDateTimeString(), Carbon::today()->endOfDay()->toDateTimeString()]);
             }
 
             $taps = $tapsQuery->orderBy('waktu_tap', 'asc')->get();
@@ -595,13 +595,20 @@ class RekapAbsensiController extends Controller
                 return "{$tap->entitas_id}_{$date}";
             });
 
-            $fallbackLembaga = Lembaga::formalOptions()->first() ?: Lembaga::first();
+            // Batch-preload seluruh User dan valid Lembaga ID sekali sebelum loop (hindari ribuan query N+1)
+            $userIds = $taps->pluck('entitas_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
+            $usersById = User::with(['primaryLembaga', 'lembagas'])
+                ->whereIn('id', $userIds)
+                ->get()
+                ->keyBy('id');
+            $validLembagaIds = Lembaga::activeAll()->pluck('id')->flip();
+            $fallbackLembaga = Lembaga::formalOptions()->first() ?: Lembaga::activeAll()->first();
 
             foreach ($grouped as $key => $tapList) {
                 try {
                     $firstTap = $tapList->first();
                     $userId = (int) $firstTap->entitas_id;
-                    $user = User::find($userId);
+                    $user = $usersById->get($userId);
                     if (!$user) {
                         continue;
                     }
@@ -617,22 +624,14 @@ class RekapAbsensiController extends Controller
 
                     // Resolusi lembaga terdaftar guru secara cerdas (prioritaskan mapel, jabatan, dan relasi sekolah)
                     $schoolLembaga = $user->resolveSchoolLembaga($firstTap->device_id);
-                    $registeredLembagaId = $schoolLembaga ? $schoolLembaga->id : ($user->primary_lembaga_id ?: ($user->lembagas()->first()?->id ?: ($fallbackLembaga?->id ?? 1)));
+                    $registeredLembagaId = $schoolLembaga ? $schoolLembaga->id : ($user->primary_lembaga_id ?: ($user->lembagas->first()?->id ?: ($fallbackLembaga?->id ?? 1)));
 
-                    // Validasi lembaga_id ada di database untuk mencegah error foreign key
-                    if (!Lembaga::where('id', $registeredLembagaId)->exists()) {
+                    // Validasi lembaga_id ada di database (pakai cache memory)
+                    if (!$validLembagaIds->has($registeredLembagaId)) {
                         $registeredLembagaId = $fallbackLembaga?->id;
                     }
                     if (!$registeredLembagaId) {
                         continue;
-                    }
-
-                    // Jika guru sekolah teridentifikasi sebagai lembaga formal dan primary_lembaga_id belum sesuai, selaraskan
-                    if ($schoolLembaga && $schoolLembaga->isFormalSchool()) {
-                        if ($user->primary_lembaga_id !== $schoolLembaga->id && !$user->isYayasan()) {
-                            $user->primary_lembaga_id = $schoolLembaga->id;
-                            $user->save();
-                        }
                     }
 
                     // Jam pulang jika ada tap berikutnya yang berselisih waktu >= 3 menit

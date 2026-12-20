@@ -291,7 +291,7 @@
 
                                     {{-- Tombol Hapus --}}
                                     @if(!auth()->check() || auth()->user()->canDo('perizinan_haid', 'delete'))
-                                    <form action="{{ route('perizinan.haid.destroy', $item->id) }}" method="POST" style="display:inline; margin:0;" onsubmit="return confirm('Hapus catatan haid untuk {{ $item->nama }}?')">
+                                    <form action="{{ route('perizinan.haid.destroy', $item->id) }}" method="POST" style="display:inline; margin:0;" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Hapus catatan haid untuk ' . $item->nama . '?') }})">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn" title="Hapus"
@@ -421,7 +421,7 @@
                 <div class="mobile-card-actions">
                     <span class="mobile-card-action-title">Aksi</span>
                     <div class="mobile-card-action-buttons">
-                        @if($isSedangHaid)
+                        @if($isSedangHaid && (!auth()->check() || auth()->user()->canDo('perizinan_haid', 'edit')))
                         <form action="{{ route('perizinan.haid.suci', $item->id) }}" method="POST" style="display:inline; margin:0;">
                             @csrf
                             <button type="submit" class="mobile-btn-pastel mobile-btn-success" title="Tandai Suci">
@@ -432,13 +432,16 @@
                         </form>
                         @endif
 
+                        @if(!auth()->check() || auth()->user()->canDo('perizinan_haid', 'edit'))
                         <button type="button" class="mobile-btn-pastel mobile-btn-edit" onclick="openEditModal({{ $item->id }})" title="Edit">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                             </svg>
                         </button>
+                        @endif
 
+                        @if(!auth()->check() || auth()->user()->canDo('perizinan_haid', 'delete'))
                         <form action="{{ route('perizinan.haid.destroy', $item->id) }}" method="POST" style="display:inline; margin:0;" onsubmit="return confirm('Hapus catatan?')">
                             @csrf
                             @method('DELETE')
@@ -449,6 +452,7 @@
                                 </svg>
                             </button>
                         </form>
+                        @endif
                     </div>
                 </div>
             </div>

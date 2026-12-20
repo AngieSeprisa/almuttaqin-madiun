@@ -233,7 +233,7 @@ class ClassroomController extends Controller
     /**
      * Toggle status aktif ruang kelas
      */
-    public function toggleStatus(Classroom $kela)
+    public function toggleStatus(Classroom $classroom)
     {
         /** @var User $authUser */
         $authUser = Auth::user();
@@ -241,12 +241,12 @@ class ClassroomController extends Controller
             abort(403, 'Anda tidak memiliki izin mengubah status ruang kelas.');
         }
 
-        $this->ensureClassroomInRoom($authUser, $kela);
+        $this->ensureClassroomInRoom($authUser, $classroom);
 
-        $kela->update(['is_active' => !$kela->is_active]);
+        $classroom->update(['is_active' => !$classroom->is_active]);
 
-        $statusText = $kela->is_active ? 'diaktifkan' : 'dinonaktifkan';
-        return redirect()->back()->with('success', "Ruang kelas {$kela->nama_kelas} berhasil {$statusText}.");
+        $statusText = $classroom->is_active ? 'diaktifkan' : 'dinonaktifkan';
+        return redirect()->back()->with('success', "Ruang kelas {$classroom->nama_kelas} berhasil {$statusText}.");
     }
 
     /**

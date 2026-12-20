@@ -257,6 +257,9 @@ class EraporNilaiController extends Controller
         }
 
         $pb = $nilai->pembelajaran;
+        if (!$pb) {
+            abort(404, 'Data pembelajaran tidak ditemukan.');
+        }
         if (!$isAdmin && (int) $pb->guru_id !== (int) $authUser->id) {
             abort(403);
         }
@@ -309,6 +312,11 @@ class EraporNilaiController extends Controller
             ->where('periode_id', $periode->id)
             ->whereKey((int) $request->input('pembelajaran_id'))
             ->firstOrFail();
+
+        $authUser = $context['authUser'] ?? auth()->user();
+        if (!$context['isAdminErapor'] && (int) $pb->guru_id !== (int) $authUser->id) {
+            abort(403, 'Anda tidak memiliki akses ke pembelajaran mata pelajaran guru lain.');
+        }
 
         $students = $this->ctx->studentsForClassroom($periode, $pb->classroom);
         $tps = EraporTujuanPembelajaran::where('lembaga_id', $context['lembaga']->id)
@@ -630,6 +638,11 @@ class EraporNilaiController extends Controller
             ->where('periode_id', $periode->id)
             ->whereKey((int) $request->input('pembelajaran_id'))
             ->firstOrFail();
+
+        $authUser = $context['authUser'] ?? auth()->user();
+        if (!$context['isAdminErapor'] && (int) $pb->guru_id !== (int) $authUser->id) {
+            abort(403, 'Anda tidak memiliki akses mengekspor nilai pembelajaran guru lain.');
+        }
 
         $students = $this->ctx->studentsForClassroom($periode, $pb->classroom);
         $nilais = EraporNilai::where('pembelajaran_id', $pb->id)->get()->keyBy('siswa_id');

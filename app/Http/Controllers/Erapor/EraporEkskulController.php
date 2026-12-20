@@ -108,11 +108,31 @@ class EraporEkskulController extends Controller
             'rows'               => 'required|array',
         ]);
 
-        $ekskul = Ekstrakurikuler::findOrFail($validated['ekstrakurikuler_id']);
+        $ekskul = Ekstrakurikuler::where(function ($q) use ($context) {
+            $q->where('lembaga_id', $context['lembaga']->id)
+              ->orWhere(function ($sub) use ($context) {
+                  $sub->whereNull('lembaga_id')
+                      ->whereRaw("UPPER(TRIM(COALESCE(jenjang, ''))) IN (?, 'ALL')", [strtoupper($context['lembaga']->kode)]);
+              });
+        })->whereKey($validated['ekstrakurikuler_id'])->firstOrFail();
+
+        $isPembina = (int) $ekskul->pembina_id === (int) $authUser->id;
+        $hasWaliClass = !$isAdmin && !$isPembina
+            && \App\Models\Classroom::where('lembaga_id', $context['lembaga']->id)
+                ->where('wali_kelas_id', $authUser->id)
+                ->exists();
+        if (!$isAdmin && !$isPembina && !$hasWaliClass) {
+            abort(403, 'Anda tidak memiliki izin mengisi nilai ekstrakurikuler ini.');
+        }
+
+        $allowedSiswaIds = $ekskul->resolvedSiswaQuery($context['lembaga'])->pluck('siswas.id')->flip();
         $saved = 0;
 
         foreach ($validated['rows'] as $siswaId => $row) {
             $siswaId = (int) $siswaId;
+            if (!$allowedSiswaIds->has($siswaId)) {
+                continue;
+            }
             $predikat = trim((string) ($row['predikat'] ?? ''));
             $deskripsi = trim((string) ($row['deskripsi'] ?? ''));
 
@@ -156,8 +176,18 @@ class EraporEkskulController extends Controller
         if ((int) $nilaiEkskul->periode_id !== (int) $context['periode']->id) {
             abort(403);
         }
-        if (!$context['isAdminErapor'] && !$context['periode']->is_input_open) {
+        $authUser = $context['authUser'] ?? auth()->user();
+        $isAdmin = $context['isAdminErapor'];
+        if (!$isAdmin && !$context['periode']->is_input_open) {
             return redirect()->back()->with('error', 'Akses input nilai sedang ditutup.');
+        }
+        $ekskul = $nilaiEkskul->ekstrakurikuler;
+        $isPembina = $ekskul && (int) $ekskul->pembina_id === (int) $authUser->id;
+        $isWali = !$isAdmin && !$isPembina && \App\Models\Classroom::where('lembaga_id', $context['lembaga']->id)
+            ->where('wali_kelas_id', $authUser->id)
+            ->exists();
+        if (!$isAdmin && !$isPembina && !$isWali) {
+            abort(403, 'Anda tidak memiliki izin menghapus nilai ekstrakurikuler ini.');
         }
 
         $ekskulId = $nilaiEkskul->ekstrakurikuler_id;
@@ -179,7 +209,13 @@ class EraporEkskulController extends Controller
     {
         $context = $this->ctx->resolveContext($request);
         $periode = $context['periode'];
-        $ekskul = Ekstrakurikuler::findOrFail((int) $request->input('ekstrakurikuler_id'));
+        $ekskul = Ekstrakurikuler::where(function ($q) use ($context) {
+            $q->where('lembaga_id', $context['lembaga']->id)
+              ->orWhere(function ($sub) use ($context) {
+                  $sub->whereNull('lembaga_id')
+                      ->whereRaw("UPPER(TRIM(COALESCE(jenjang, ''))) IN (?, 'ALL')", [strtoupper($context['lembaga']->kode)]);
+              });
+        })->whereKey((int) $request->input('ekstrakurikuler_id'))->firstOrFail();
 
         $memberQuery = $ekskul->resolvedSiswaQuery($context['lembaga'])
             ->with('pendaftaran');
@@ -257,7 +293,23 @@ class EraporEkskulController extends Controller
             'file'               => 'required|file|mimes:xlsx,xls,csv|max:5120',
         ]);
 
-        $ekskul = Ekstrakurikuler::findOrFail($validated['ekstrakurikuler_id']);
+        $ekskul = Ekstrakurikuler::where(function ($q) use ($context) {
+            $q->where('lembaga_id', $context['lembaga']->id)
+              ->orWhere(function ($sub) use ($context) {
+                  $sub->whereNull('lembaga_id')
+                      ->whereRaw("UPPER(TRIM(COALESCE(jenjang, ''))) IN (?, 'ALL')", [strtoupper($context['lembaga']->kode)]);
+              });
+        })->whereKey($validated['ekstrakurikuler_id'])->firstOrFail();
+
+        $authUser = $context['authUser'] ?? auth()->user();
+        $isAdmin = $context['isAdminErapor'];
+        $isPembina = (int) $ekskul->pembina_id === (int) $authUser->id;
+        $isWali = !$isAdmin && !$isPembina && \App\Models\Classroom::where('lembaga_id', $context['lembaga']->id)
+            ->where('wali_kelas_id', $authUser->id)
+            ->exists();
+        if (!$isAdmin && !$isPembina && !$isWali) {
+            abort(403, 'Anda tidak memiliki izin mengimpor nilai ekstrakurikuler ini.');
+        }
 
         try {
             $rows = IOFactory::load($request->file('file')->getRealPath())

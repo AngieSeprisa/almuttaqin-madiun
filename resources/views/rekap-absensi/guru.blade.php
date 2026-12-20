@@ -1605,7 +1605,10 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         };
         updateLiveClock();
-        setInterval(updateLiveClock, 1000);
+        if (window._guruLiveClockTimer) clearInterval(window._guruLiveClockTimer);
+        window._guruLiveClockTimer = setInterval(function () {
+            if (!document.hidden) updateLiveClock();
+        }, 1000);
     }
 
     // Dropdown Download Excel (Per Minggu & Per Bulan)

@@ -1751,10 +1751,10 @@ function openAnggotaModal(kelasId, namaKelas) {
 
             const actionsHtml = canEditPengajian ? `
                 <div style="display:inline-flex; align-items:center; gap:6px;">
-                    <button type="button" class="fi-ta-act-link fi-ta-act-edit" onclick="openMutasiSingleModal(${s.id}, '${escapeHtml(s.nama_lengkap)}')">
+                    <button type="button" class="fi-ta-act-link fi-ta-act-edit" data-nama="${escapeHtml(s.nama_lengkap)}" onclick="openMutasiSingleModal(${Number(s.id)}, this.dataset.nama)">
                         Pindah
                     </button>
-                    <button type="button" class="fi-ta-act-link fi-ta-act-delete" onclick="unassignSingleModal(${s.id}, '${escapeHtml(s.nama_lengkap)}')">
+                    <button type="button" class="fi-ta-act-link fi-ta-act-delete" data-nama="${escapeHtml(s.nama_lengkap)}" onclick="unassignSingleModal(${Number(s.id)}, this.dataset.nama)">
                         Keluarkan
                     </button>
                 </div>
@@ -1983,11 +1983,14 @@ function resetColumns(tab) {
     });
 }
 
-// Initial Run on Load
-document.addEventListener('DOMContentLoaded', function() {
+// Initial Run on Load & re-init on live-swap
+function bootPlottingPengajianTables() {
+    if (!document.getElementById('tbodyKelas')) return;
     initColumnCustomizers();
     renderTable('kelas');
     renderTable('belum');
-});
+}
+document.addEventListener('DOMContentLoaded', bootPlottingPengajianTables);
+document.addEventListener('app:live-swapped', bootPlottingPengajianTables);
 </script>
 @endpush

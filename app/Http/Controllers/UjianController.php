@@ -42,12 +42,29 @@ class UjianController extends Controller
     }
 
     /**
-     * Pastikan ujian yang diakses berada di dalam room lembaga aktif.
+     * Pastikan ujian yang diakses berada di dalam room lembaga aktif atau lembaga formal milik user.
      */
     protected function ensureUjianInRoom(Ujian $ujian): void
     {
-        $scoped = $this->scopedFormal();
-        if ($scoped && !Ujian::forLembaga($scoped)->whereKey($ujian->id)->exists()) {
+        $allowedKodes = Lembaga::allowedFormalKodesForUser(Auth::user());
+        if ($allowedKodes === null) {
+            return;
+        }
+
+        if (empty($allowedKodes)) {
+            abort(403, 'Anda tidak memiliki akses ke data ujian lembaga formal.');
+        }
+
+        $allowed = false;
+        foreach ($allowedKodes as $kode) {
+            $lemb = Lembaga::resolveByKode($kode);
+            if ($lemb && Ujian::forLembaga($lemb)->whereKey($ujian->id)->exists()) {
+                $allowed = true;
+                break;
+            }
+        }
+
+        if (!$allowed) {
             abort(403, 'Anda tidak memiliki akses ke data ujian lembaga lain.');
         }
     }
@@ -579,7 +596,10 @@ class UjianController extends Controller
 
             // Jika ada file Word (.docx) diunggah langsung saat pembuatan
             if ($request->hasFile('file_word')) {
-                $this->processUploadedWordFile($request->file('file_word'), $ujian, $timerDefault, $timerEssayDefault);
+                $docxErr = $this->validateDocxFile($request->file('file_word'));
+                if ($docxErr === null) {
+                    $this->processUploadedWordFile($request->file('file_word'), $ujian, $timerDefault, $timerEssayDefault);
+                }
             }
 
             return $ujian;
@@ -2515,11 +2535,11 @@ class UjianController extends Controller
         }
 
         // Indeks siswa di kelas/room agar pencocokan cepat dan aman lintas lembaga
-        $allSiswaQuery = Siswa::query();
+        $allSiswaQuery = Siswa::with('pendaftaran:id,nisn');
         if ($scoped) {
             $allSiswaQuery->forLembaga($scoped->kode);
         }
-        $allSiswas = $allSiswaQuery->get(['id', 'nama_lengkap', 'nisn']);
+        $allSiswas = $allSiswaQuery->get(['id', 'nama_lengkap', 'pendaftaran_id']);
         $byId = $allSiswas->keyBy('id');
         $byNisn = [];
         $byNama = [];

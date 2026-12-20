@@ -40,15 +40,30 @@ class PlottingEkskulController extends Controller
      */
     protected function ensureEkskulInRoom(User $authUser, Ekstrakurikuler $ekskul): void
     {
-        $scopedFormal = Lembaga::activeScopedFormal($authUser);
-        if ($scopedFormal && !$authUser->isYayasan()) {
-            $aliasesLower = array_map('strtolower', Lembaga::jenjangAliasesForRoom($scopedFormal->kode));
-            $matches = (int) $ekskul->lembaga_id === (int) $scopedFormal->id
-                || strcasecmp((string) $ekskul->jenjang, 'ALL') === 0
-                || in_array(strtolower(trim((string) $ekskul->jenjang)), $aliasesLower, true);
-            if (!$matches) {
-                abort(403, 'Anda tidak memiliki akses untuk mengelola ekstrakurikuler lembaga lain.');
+        if ($authUser->isYayasan()) {
+            return;
+        }
+
+        $allowedKodes = Lembaga::allowedFormalKodesForUser($authUser);
+        if ($allowedKodes === null) {
+            return;
+        }
+
+        $matches = strcasecmp((string) $ekskul->jenjang, 'ALL') === 0;
+        if (!$matches) {
+            foreach ($allowedKodes as $kode) {
+                $lemb = Lembaga::resolveByKode($kode);
+                $aliasesLower = array_map('strtolower', Lembaga::jenjangAliasesForRoom($kode));
+                if (($lemb && (int) $ekskul->lembaga_id === (int) $lemb->id)
+                    || in_array(strtolower(trim((string) $ekskul->jenjang)), $aliasesLower, true)) {
+                    $matches = true;
+                    break;
+                }
             }
+        }
+
+        if (!$matches) {
+            abort(403, 'Anda tidak memiliki akses untuk mengelola ekstrakurikuler lembaga lain.');
         }
     }
 

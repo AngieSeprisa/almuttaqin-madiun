@@ -376,7 +376,7 @@ class DataWargaController extends Controller
                 $lembMatch = Lembaga::resolveByKode($jLabel);
                 $cnt = $lembMatch && $lembMatch->isFormalSchool()
                     ? Siswa::forActiveContext(auth()->user())->forLembaga($lembMatch->kode)->where('status', 'mutasi')->count()
-                    : Siswa::forActiveContext(auth()->user())->where('status', 'mutasi')->whereRaw('LOWER(TRIM(COALESCE(jenjang, ""))) = ?', [strtolower(trim($jLabel))])->count();
+                    : Siswa::forActiveContext(auth()->user())->where('status', 'mutasi')->whereRaw("LOWER(TRIM(COALESCE(jenjang, ''))) = ?", [strtolower(trim($jLabel))])->count();
                 $mutasiStats[] = [
                     'kode'  => strtolower($lembMatch?->kode ?? $jLabel),
                     'label' => 'Mutasi ' . $jLabel,

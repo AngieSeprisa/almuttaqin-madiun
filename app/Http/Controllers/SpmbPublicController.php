@@ -680,9 +680,7 @@ class SpmbPublicController extends Controller
                 'nama_lengkap'   => $existing->nama_lengkap,
                 'jenjang'        => $existing->jenjang,
                 'reason'         => $reason,
-                'bukti_url'      => $existing->public_token
-                    ? route('spmb.bukti', ['slug' => $penerimaan->slug, 'token' => $existing->public_token])
-                    : null,
+                'bukti_url'      => null,
                 'cek_status_url' => route('spmb.cek-status', ['slug' => $penerimaan->slug, 'kode' => $noReg]),
                 'wa_url'         => $penerimaan->waUrl($waMessage, $existing->jenjang),
             ]);

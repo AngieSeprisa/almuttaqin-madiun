@@ -166,20 +166,57 @@ class Lembaga extends Model
             || in_array($kode, ['smp', 'sma', 'smk', 'sdit', 'sd', 'ra', 'tk', 'mi', 'mts', 'ma'], true);
     }
 
+    protected static function booted(): void
+    {
+        static::saved(fn () => static::clearRequestCache());
+        static::deleted(fn () => static::clearRequestCache());
+    }
+
+    /**
+     * Bersihkan cache daftar lembaga dalam request/container aktif.
+     */
+    public static function clearRequestCache(): void
+    {
+        if (function_exists('app') && app()->bound('cache.lembagas.active')) {
+            app()->forgetInstance('cache.lembagas.active');
+        }
+        if (function_exists('app') && app()->bound('cache.lembagas.aliases')) {
+            app()->forgetInstance('cache.lembagas.aliases');
+        }
+    }
+
+    /**
+     * Daftar seluruh lembaga aktif yang di-memoize per-request di service container
+     * agar lookup PondokLokasi / resolveByKode tidak memicu ribuan query berulang.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, self>
+     */
+    public static function activeAll()
+    {
+        if (function_exists('app') && app()->bound('cache.lembagas.active')) {
+            return app()->make('cache.lembagas.active');
+        }
+
+        $items = static::where('is_active', true)
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->get();
+
+        if (function_exists('app')) {
+            app()->instance('cache.lembagas.active', $items);
+        }
+
+        return $items;
+    }
+
     /**
      * Daftar lembaga formal aktif yang terdaftar (SMP, SMA, SD IT, RA, dll).
      */
     public static function formalOptions()
     {
-        return static::where('is_active', true)
-            ->whereRaw("LOWER(kode) NOT IN ('yayasan', 'pondok')")
-            ->where(function ($q) {
-                $q->whereRaw("LOWER(COALESCE(kategori, '')) IN ('formal', 'sekolah')")
-                  ->orWhereRaw("LOWER(kode) IN ('smp', 'sma', 'smk', 'sdit', 'sd', 'ra', 'tk', 'mi', 'mts', 'ma')");
-            })
-            ->orderBy('urutan')
-            ->orderBy('id')
-            ->get();
+        return static::activeAll()
+            ->filter(fn (self $l) => $l->isFormalSchool())
+            ->values();
     }
 
     /**
@@ -194,7 +231,7 @@ class Lembaga extends Model
 
         $compact = preg_replace('/[\s_-]+/', '', $clean);
 
-        return static::where('is_active', true)->orderBy('urutan')->get()->first(function (self $l) use ($clean, $compact) {
+        return static::activeAll()->first(function (self $l) use ($clean, $compact) {
             $lKode = strtolower(trim((string) $l->kode));
             $lSingkat = strtolower(trim((string) $l->singkatan));
             $lKodeCompact = preg_replace('/[\s_-]+/', '', $lKode);
@@ -214,6 +251,14 @@ class Lembaga extends Model
         $clean = trim((string) $kodeLembaga);
         if ($clean === '' || static::isGlobalRoom($clean)) {
             return [];
+        }
+
+        $cacheKey = strtolower($clean);
+        $cache = (function_exists('app') && app()->bound('cache.lembagas.aliases'))
+            ? app()->make('cache.lembagas.aliases')
+            : [];
+        if (array_key_exists($cacheKey, $cache)) {
+            return $cache[$cacheKey];
         }
 
         $lembaga = static::resolveByKode($clean);
@@ -236,7 +281,13 @@ class Lembaga extends Model
             }
         }
 
-        return array_values(array_unique(array_filter($rawList, fn ($v) => trim((string) $v) !== '')));
+        $result = array_values(array_unique(array_filter($rawList, fn ($v) => trim((string) $v) !== '')));
+        if (function_exists('app')) {
+            $cache[$cacheKey] = $result;
+            app()->instance('cache.lembagas.aliases', $cache);
+        }
+
+        return $result;
     }
 
     /**
@@ -297,6 +348,59 @@ class Lembaga extends Model
         }
 
         return static::resolveByKode($activeKode);
+    }
+
+    /**
+     * Daftar ID lembaga formal yang boleh diakses user pada konteks aktif.
+     * - Mengembalikan null HANYA jika user adalah Yayasan di ruang global (bebas lintas lembaga).
+     * - Jika room formal aktif (mis. SMP), mengembalikan [id_smp].
+     * - Jika user non-Yayasan pindah ke ruang 'pondok', tetap dibatasi hanya ke lembaga formal miliknya (atau [] jika tidak punya).
+     *
+     * @return int[]|null
+     */
+    public static function allowedFormalIdsForUser(?User $user = null, ?string $roomKode = null): ?array
+    {
+        $authUser = $user ?? auth()->user();
+        $scopedFormal = static::activeScopedFormal($authUser, $roomKode);
+        if ($scopedFormal) {
+            return [(int) $scopedFormal->id];
+        }
+
+        if (!$authUser || $authUser->isYayasan()) {
+            return null;
+        }
+
+        return $authUser->accessibleLembagas()
+            ->filter(fn (self $l) => $l->isFormalSchool())
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Daftar kode lembaga formal yang boleh diakses user (null = bebas / Yayasan di ruang global).
+     *
+     * @return string[]|null
+     */
+    public static function allowedFormalKodesForUser(?User $user = null, ?string $roomKode = null): ?array
+    {
+        $authUser = $user ?? auth()->user();
+        $scopedFormal = static::activeScopedFormal($authUser, $roomKode);
+        if ($scopedFormal) {
+            return [$scopedFormal->kode];
+        }
+
+        if (!$authUser || $authUser->isYayasan()) {
+            return null;
+        }
+
+        return $authUser->accessibleLembagas()
+            ->filter(fn (self $l) => $l->isFormalSchool())
+            ->pluck('kode')
+            ->filter()
+            ->values()
+            ->all();
     }
 
     /**

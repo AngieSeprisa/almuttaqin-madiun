@@ -60,7 +60,7 @@ class MqttPresensiListener extends Command
 
                 $today = Carbon::today()->toDateString();
                 $nowTime = Carbon::now()->toTimeString();
-                $schoolLembaga = $user->resolveSchoolLembaga($deviceSerial);
+                $schoolLembaga = $user->resolveSchoolLembaga($deviceId);
                 $lembagaId = $schoolLembaga ? $schoolLembaga->id : ($user->primary_lembaga_id ?: ($user->lembagas()->first()?->id ?: 1));
 
                 $presensiGuru = \App\Models\PresensiGuru::firstOrNew([

@@ -329,6 +329,7 @@
                     @if($item->status !== 'sembuh' && (!auth()->check() || auth()->user()->canDo('perizinan_sakit', 'edit')))
                     <form action="{{ route('perizinan.sakit.sembuh', $item->id) }}" method="POST" style="display:inline; margin:0;">
                         @csrf
+                        @method('PATCH')
                         <button type="submit" class="mobile-btn-pastel mobile-btn-success" title="Tandai Sudah Sembuh" aria-label="Tandai Sembuh {{ $item->nama }}">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="20 6 9 17 4 12"></polyline>

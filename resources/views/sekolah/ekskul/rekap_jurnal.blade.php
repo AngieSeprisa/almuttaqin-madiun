@@ -456,30 +456,4 @@
     </div>
 </div>
 @endforeach
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Modal toggle handler
-    document.querySelectorAll('[data-modal-target]').forEach(btn => {
-        btn.addEventListener('click', function(e) {
-            e.preventDefault();
-            const targetId = this.getAttribute('data-modal-target');
-            const targetModal = document.getElementById(targetId);
-            if (targetModal) targetModal.classList.add('active');
-        });
-    });
-
-    document.querySelectorAll('[data-modal-close]').forEach(btn => {
-        btn.addEventListener('click', function() {
-            this.closest('.app-modal')?.classList.remove('active');
-        });
-    });
-
-    document.querySelectorAll('.app-modal').forEach(modal => {
-        modal.addEventListener('click', function(e) {
-            if (e.target === this) this.classList.remove('active');
-        });
-    });
-});
-</script>
 @endsection

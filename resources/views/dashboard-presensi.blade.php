@@ -686,12 +686,20 @@
             waitingList: [],
             hadirList: [],
             timerInterval: null,
+            fetchController: null,
 
             initApp() {
                 this.updateClock();
-                setInterval(() => this.updateClock(), 1000);
+                setInterval(() => {
+                    if (!document.hidden) this.updateClock();
+                }, 1000);
                 this.fetchData();
-                this.timerInterval = setInterval(() => this.fetchData(), 3000);
+                this.timerInterval = setInterval(() => {
+                    if (!document.hidden) this.fetchData();
+                }, 3000);
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden) this.fetchData();
+                });
             },
 
             updateClock() {
@@ -817,13 +825,19 @@
             },
 
             fetchData() {
+                if (this.fetchController) {
+                    try { this.fetchController.abort(); } catch (e) {}
+                }
+                this.fetchController = new AbortController();
                 const params = new URLSearchParams({
                     tab: this.currentTab,
                     sesi_id: this.selectedSesi,
                     kamar: this.selectedKamar
                 });
 
-                fetch('{{ route("dashboard-presensi.data") }}?' + params.toString())
+                fetch('{{ route("dashboard-presensi.data") }}?' + params.toString(), {
+                    signal: this.fetchController.signal
+                })
                     .then(res => res.json())
                     .then(data => {
                         this.currentDate = data.currentDate || '';
@@ -833,7 +847,10 @@
                         this.waitingList = data.waitingList || [];
                         this.hadirList = data.hadirList || [];
                     })
-                    .catch(err => console.error('Error fetching live NFC data:', err));
+                    .catch(err => {
+                        if (err && err.name === 'AbortError') return;
+                        console.error('Error fetching live NFC data:', err);
+                    });
             }
         };
     }

@@ -17,17 +17,14 @@
 
         /* ===== Topbar (Sticky iOS Liquid Glass) ===== */
         .spmb-topbar {
-            background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(248, 250, 252, 0.56) 100%);
-            backdrop-filter: blur(24px) saturate(210%) brightness(1.04);
-            -webkit-backdrop-filter: blur(24px) saturate(210%) brightness(1.04);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.75);
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.9);
             position: sticky;
             top: 0;
             z-index: 40;
-            box-shadow:
-                0 6px 24px rgba(15, 23, 42, 0.06),
-                0 1px 0 rgba(15, 23, 42, 0.05),
-                inset 0 1px 0 rgba(255, 255, 255, 0.9);
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
         }
         .spmb-topbar-inner {
             width: 100%;

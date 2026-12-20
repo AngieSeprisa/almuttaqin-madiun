@@ -8034,7 +8034,7 @@ html.dark-mode .fi-ta-page-btn[disabled] {
   inset: 0;
   background: rgba(15, 23, 42, 0.48);
   backdrop-filter: blur(2px);
-  z-index: 3000;
+  z-index: 10000015;
   display: none;
   align-items: center;
   justify-content: center;

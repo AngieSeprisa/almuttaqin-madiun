@@ -328,34 +328,35 @@
 
 @push('scripts')
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('.js-copy-link').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var url = this.getAttribute('data-url');
-            if (!url) return;
+if (!window._penerimaanCopyLinkBound) {
+    window._penerimaanCopyLinkBound = true;
+    document.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('.js-copy-link') : null;
+        if (!btn) return;
+        var url = btn.getAttribute('data-url');
+        if (!url) return;
 
-            var notify = function () {
-                if (window.Swal) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Link disalin',
-                        text: url,
-                        timer: 1800,
-                        showConfirmButton: false
-                    });
-                }
-            };
-
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(url).then(notify).catch(function () {
-                    window.prompt('Salin link:', url);
+        var notify = function () {
+            if (window.Swal) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Link disalin',
+                    text: url,
+                    timer: 1800,
+                    showConfirmButton: false
                 });
-            } else {
-                window.prompt('Salin link:', url);
             }
-        });
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(notify).catch(function () {
+                window.prompt('Salin link:', url);
+            });
+        } else {
+            window.prompt('Salin link:', url);
+        }
     });
-});
+}
 </script>
 @endpush
 @endsection

@@ -89,7 +89,7 @@
 
         <div id="pinjamScanFeedback" style="display:none; margin-bottom:16px; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:600;"></div>
 
-        <form action="{{ route('perpustakaan.pinjam.store') }}" method="POST" id="formPinjamBuku">
+        <form action="{{ route('perpustakaan.pinjam.store') }}" method="POST" id="formPinjamBuku" data-no-live="1">
             @csrf
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:18px; margin-bottom:18px;">

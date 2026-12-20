@@ -82,7 +82,9 @@ Route::prefix('spmb')->name('spmb.')->group(function () {
 |--------------------------------------------------------------------------
 */
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+Route::post('/login', [AuthController::class, 'login'])
+    ->middleware('throttle:15,1')
+    ->name('login.post');
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/register', [AuthController::class, 'register'])
     ->middleware('throttle:15,1')
@@ -313,8 +315,10 @@ Route::get('/siswa/{id}/cetak-identitas', [SiswaController::class, 'cetakIdentit
         Route::get('/', [PresensiController::class, 'index'])->name('index');
         Route::post('/scan', [PresensiController::class, 'scan'])->name('scan');
         Route::post('/izin', [PresensiController::class, 'izin'])->name('izin');
-        Route::get('/kiosk', [PresensiController::class, 'kiosk'])->name('kiosk');
-        Route::get('/kiosk-data', [PresensiController::class, 'kioskData'])->name('kiosk-data');
+        Route::middleware('permission:pengaturan_absensi|pengaturan_sesi|monitor_rfid,view')->group(function () {
+            Route::get('/kiosk', [PresensiController::class, 'kiosk'])->name('kiosk');
+            Route::get('/kiosk-data', [PresensiController::class, 'kioskData'])->name('kiosk-data');
+        });
     });
 
     // Dashboard Monitoring Real-Time Multi-Lokasi (Proyektor / TV Asrama)

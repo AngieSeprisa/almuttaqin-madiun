@@ -106,6 +106,9 @@ class JadwalPelajaranController extends Controller
         // Index matrix: [hari][jam_ke][classroom_id] => Schedule
         $matrix = [];
         foreach ($schedules as $sched) {
+            if (!$sched->timeSlot) {
+                continue;
+            }
             $matrix[$sched->timeSlot->hari][$sched->timeSlot->id][$sched->classroom_id] = $sched;
         }
 
@@ -206,8 +209,8 @@ class JadwalPelajaranController extends Controller
         // Urutkan berdasarkan hari & jam_ke
         $dayWeights = ['Senin' => 1, 'Selasa' => 2, 'Rabu' => 3, 'Kamis' => 4, 'Jumat' => 5];
         $mySchedules = $mySchedules->sortBy(function ($item) use ($dayWeights) {
-            $wHari = $dayWeights[$item->timeSlot->hari] ?? 99;
-            return ($wHari * 100) + $item->timeSlot->jam_ke;
+            $wHari = $dayWeights[$item->timeSlot?->hari ?? ''] ?? 99;
+            return ($wHari * 100) + (int) ($item->timeSlot?->jam_ke ?? 0);
         });
 
         // Hitung statistik guru
@@ -492,8 +495,8 @@ class JadwalPelajaranController extends Controller
                 ->first();
 
             if ($existingTeacherSchedule) {
-                $conflictingJenjang = $existingTeacherSchedule->classroom->jenjang;
-                $conflictingClass = $existingTeacherSchedule->classroom->nama_kelas;
+                $conflictingJenjang = $existingTeacherSchedule->classroom?->jenjang ?? '-';
+                $conflictingClass = $existingTeacherSchedule->classroom?->nama_kelas ?? '-';
                 $conflictingSubject = $existingTeacherSchedule->subject?->nama_pelajaran ?? 'Mata Pelajaran';
                 $conflictingTime = $existingTeacherSchedule->timeSlot?->rentang_waktu ?? '';
                 $msg = "Bentrok Jadwal Guru Lintas Jenjang: Anda sudah dijadwalkan mengajar {$conflictingSubject} di jenjang {$conflictingJenjang} (Kelas {$conflictingClass}) pada hari {$slot->hari} Jam ke-{$slot->jam_ke} ({$conflictingTime}). Anda tidak dapat mengambil jam yang sama di kelas {$classroom->nama_kelas}.";
@@ -537,9 +540,18 @@ class JadwalPelajaranController extends Controller
 
         $schedule = Schedule::with(['classroom', 'subject', 'timeSlot'])->findOrFail($id);
 
-        $scopedFormal = Lembaga::activeScopedFormal($authUser);
-        if ($scopedFormal && !Schedule::forJenjang($scopedFormal->kode)->whereKey($schedule->id)->exists()) {
-            abort(403, 'Anda tidak memiliki akses untuk menghapus jadwal lembaga lain.');
+        $allowedKodes = Lembaga::allowedFormalKodesForUser($authUser);
+        if ($allowedKodes !== null) {
+            $allowed = false;
+            foreach ($allowedKodes as $kode) {
+                if (Schedule::forJenjang($kode)->whereKey($schedule->id)->exists()) {
+                    $allowed = true;
+                    break;
+                }
+            }
+            if (!$allowed) {
+                abort(403, 'Anda tidak memiliki akses untuk menghapus jadwal lembaga lain.');
+            }
         }
 
         // Cek status kunci
@@ -653,6 +665,9 @@ class JadwalPelajaranController extends Controller
         $teacherLegends = [];
 
         foreach ($schedules as $sched) {
+            if (!$sched->timeSlot) {
+                continue;
+            }
             $matrix[$sched->timeSlot->hari][$sched->timeSlot->id][$sched->classroom_id] = $sched;
             if ($sched->teacher && $sched->subject) {
                 $teacherLegends[$sched->teacher_id] = [

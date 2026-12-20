@@ -334,7 +334,7 @@
 
                                 {{-- Tombol Hapus dari Guru Sekolah --}}
                                 @if(!auth()->check() || auth()->user()->canDo('guru_sekolah', 'delete'))
-                                <form action="{{ route('guru-sekolah.destroy', $guru->id) }}" method="POST" style="display:inline; margin:0;" onsubmit="return confirm('Hapus {{ $guru->name }} dari daftar Guru Sekolah?')">
+                                <form action="{{ route('guru-sekolah.destroy', $guru->id) }}" method="POST" style="display:inline; margin:0;" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Hapus ' . $guru->name . ' dari daftar Guru Sekolah?') }})">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="action-btn action-btn-delete" title="Hapus dari Guru Sekolah" aria-label="Hapus dari Guru Sekolah">

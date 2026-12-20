@@ -16,6 +16,7 @@ use App\Support\PondokLokasi;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class PondokPengajianController extends Controller
@@ -327,6 +328,7 @@ class PondokPengajianController extends Controller
             'pondok_materi_id.required'   => 'Materi pondok wajib dipilih.',
         ]);
 
+        $this->ensureKelasPengajianInScope((int) $validated['kelas_pengajian_id']);
         $materi = PondokMateri::findOrFail($validated['pondok_materi_id']);
 
         $suratNomor      = null;
@@ -1463,33 +1465,45 @@ class PondokPengajianController extends Controller
             $targetMap[$sId] = $status;
         }
 
-        // Juga dukung jika ada siswa_id yang dikirim langsung pada $absensiInput meskipun belum di-plot
+        // Juga dukung jika ada siswa_id yang dikirim langsung pada $absensiInput meskipun belum di-plot (wajib dalam lokasi aktif)
         if (is_array($absensiInput)) {
+            $extraIds = [];
             foreach ($absensiInput as $sIdKey => $rawSt) {
                 $sId = (int) $sIdKey;
-                if ($sId > 0 && !isset($targetMap[$sId]) && Siswa::where('id', $sId)->exists()) {
-                    $st = strtolower(trim((string) $rawSt));
+                if ($sId > 0 && !isset($targetMap[$sId])) {
+                    $extraIds[] = $sId;
+                }
+            }
+            if (!empty($extraIds)) {
+                $validExtraIds = Siswa::forActiveContext(Auth::user())
+                    ->whereIn('id', array_values(array_unique($extraIds)))
+                    ->pluck('id')
+                    ->all();
+                foreach ($validExtraIds as $sId) {
+                    $st = strtolower(trim((string) ($absensiInput[$sId] ?? $absensiInput[(string) $sId] ?? '')));
                     if (in_array($st, ['hadir', 'terlambat', 'izin', 'sakit', 'alpa'], true)) {
-                        $targetMap[$sId] = $st;
+                        $targetMap[(int) $sId] = $st;
                     }
                 }
             }
         }
-
-        $jurnal->absensis()->delete();
 
         $totalHadir     = 0;
         $totalTerlambat = 0;
         $totalIzin      = 0;
         $totalSakit     = 0;
         $totalAlpa      = 0;
+        $nowTs          = now();
+        $insertRows     = [];
 
         foreach ($targetMap as $sId => $status) {
-            PondokJurnalAbsensi::create([
+            $insertRows[] = [
                 'jurnal_mengaji_id' => $jurnal->id,
                 'siswa_id'          => $sId,
                 'status'            => $status,
-            ]);
+                'created_at'        => $nowTs,
+                'updated_at'        => $nowTs,
+            ];
 
             match ($status) {
                 'terlambat' => $totalTerlambat++,
@@ -1500,14 +1514,21 @@ class PondokPengajianController extends Controller
             };
         }
 
-        $jurnal->update([
-            'total_santri'    => count($targetMap),
-            'total_hadir'     => $totalHadir,
-            'total_terlambat' => $totalTerlambat,
-            'total_izin'      => $totalIzin,
-            'total_sakit'     => $totalSakit,
-            'total_alpa'      => $totalAlpa,
-        ]);
+        DB::transaction(function () use ($jurnal, $insertRows, $targetMap, $totalHadir, $totalTerlambat, $totalIzin, $totalSakit, $totalAlpa) {
+            $jurnal->absensis()->delete();
+            if (!empty($insertRows)) {
+                PondokJurnalAbsensi::insert($insertRows);
+            }
+
+            $jurnal->update([
+                'total_santri'    => count($targetMap),
+                'total_hadir'     => $totalHadir,
+                'total_terlambat' => $totalTerlambat,
+                'total_izin'      => $totalIzin,
+                'total_sakit'     => $totalSakit,
+                'total_alpa'      => $totalAlpa,
+            ]);
+        });
     }
 
     public function destroyJurnal(PondokJurnalMengaji $jurnal)

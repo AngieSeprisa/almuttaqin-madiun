@@ -1645,10 +1645,10 @@ document.addEventListener('DOMContentLoaded', function () {
             title: 'Pairing Kartu RFID',
             html: `
                 <div style="text-align:left; font-size:13px; line-height:1.6; color:var(--text-main);">
-                    <p style="margin-bottom:10px;">Santri: <strong>${nama}</strong></p>
+                    <p style="margin-bottom:10px;">Santri: <strong>${escapeHtmlSiswa(nama)}</strong></p>
                     <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">UID Kartu RFID:</label>
                     <div style="display:flex; gap:8px;">
-                        <input id="swal_rfid_uid" name="rfid_uid_kartu" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" data-lpignore="true" data-form-type="other" class="swal2-input" style="margin:0; flex:1; min-width:0; text-transform:uppercase; font-family:monospace; font-size:16px; font-weight:600;" placeholder="Contoh: C1F8EFA7" value="${currentUid}">
+                        <input id="swal_rfid_uid" name="rfid_uid_kartu" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" data-lpignore="true" data-form-type="other" class="swal2-input" style="margin:0; flex:1; min-width:0; text-transform:uppercase; font-family:monospace; font-size:16px; font-weight:600;" placeholder="Contoh: C1F8EFA7" value="${escapeHtmlSiswa(currentUid)}">
                         <button type="button" id="btn_detect_rfid" class="btn btn-secondary" style="font-size:12px; padding:0 12px; white-space:nowrap; border-radius:8px;" title="Ambil tap kartu terakhir di alat">
                             📡 Cek Tap Terakhir
                         </button>
@@ -1962,7 +1962,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 Swal.fire({
                     title: 'Konfirmasi Hapus Siswa?',
-                    html: `Apakah Anda yakin ingin menghapus data santri <strong>${delNama}</strong>?<br><div style='padding:12px 14px; background:var(--nav-hover-bg, #f1f5f9); border-radius:10px; border:1px solid var(--border-light, #e2e8f0); margin-top:12px; font-size:13px; text-align:left; line-height:1.6;'><div>Kamar: <strong>${delKamar}</strong></div><div>Status: <strong>${delStatus}</strong></div></div><div style='margin-top:10px; font-size:12.5px; color:#DC2626; font-weight:600;'>⚠️ Data yang sudah dihapus tidak dapat dipulihkan kembali.</div>`,
+                    html: `Apakah Anda yakin ingin menghapus data santri <strong>${escapeHtmlSiswa(delNama)}</strong>?<br><div style='padding:12px 14px; background:var(--nav-hover-bg, #f1f5f9); border-radius:10px; border:1px solid var(--border-light, #e2e8f0); margin-top:12px; font-size:13px; text-align:left; line-height:1.6;'><div>Kamar: <strong>${escapeHtmlSiswa(delKamar)}</strong></div><div>Status: <strong>${escapeHtmlSiswa(delStatus)}</strong></div></div><div style='margin-top:10px; font-size:12.5px; color:#DC2626; font-weight:600;'>⚠️ Data yang sudah dihapus tidak dapat dipulihkan kembali.</div>`,
                     icon: 'warning',
                     showCancelButton: true,
                     confirmButtonText: 'Ya, Hapus Data',

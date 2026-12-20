@@ -100,22 +100,14 @@ class PondokRaporController extends Controller
      *
      * @return array<int, array<string, mixed>>
      */
-    protected function buildMateriRowsForSiswa(Siswa $siswa, ?PondokRapor $rapor, bool $forceFromCapaian = false): array
-    {
-        $kurikulums = $siswa->kelas_pengajian_id
-            ? PondokRaporKurikulum::with('materi')
-                ->where('kelas_pengajian_id', $siswa->kelas_pengajian_id)
-                ->where('is_active', true)
-                ->orderBy('urutan')
-                ->orderBy('id')
-                ->get()
-            : collect();
-
-        $capaianByScope = PondokCapaianMateri::where('siswa_id', $siswa->id)
-            ->get()
-            ->keyBy('scope_key');
-
-        // Jika sudah ada baris tersimpan dan bukan force tarik ulang, pakai data tersimpan
+    protected function buildMateriRowsForSiswa(
+        Siswa $siswa,
+        ?PondokRapor $rapor,
+        bool $forceFromCapaian = false,
+        ?Collection $preloadedKurikulums = null,
+        ?Collection $preloadedCapaians = null
+    ): array {
+        // Jika sudah ada baris tersimpan dan bukan force tarik ulang, langsung pakai tanpa query tambahan
         if ($rapor && $rapor->materis->isNotEmpty() && !$forceFromCapaian) {
             return $rapor->materis->values()->map(function (PondokRaporMateri $m, int $idx) {
                 return [
@@ -129,6 +121,22 @@ class PondokRaporController extends Controller
                 ];
             })->all();
         }
+
+        $kurikulums = $preloadedKurikulums !== null
+            ? $preloadedKurikulums
+            : ($siswa->kelas_pengajian_id
+                ? PondokRaporKurikulum::with('materi')
+                    ->where('kelas_pengajian_id', $siswa->kelas_pengajian_id)
+                    ->where('is_active', true)
+                    ->orderBy('urutan')
+                    ->orderBy('id')
+                    ->get()
+                : collect());
+
+        $capaianByScope = ($preloadedCapaians !== null
+            ? $preloadedCapaians
+            : PondokCapaianMateri::where('siswa_id', $siswa->id)->get()
+        )->keyBy('scope_key');
 
         // Jika forceFromCapaian dan sudah ada baris tersimpan, perbarui baris yang tertaut ke kurikulum
         if ($rapor && $rapor->materis->isNotEmpty() && $forceFromCapaian) {
@@ -556,7 +564,41 @@ class PondokRaporController extends Controller
                 ->with('error', 'Tidak ada santri yang sesuai filter untuk dicetak.');
         }
 
-        $items = $santris->map(fn (Siswa $s) => $this->preparePrintPayload($s, $periode, $allKamars))->all();
+        // Batch-preload seluruh rapor, kurikulum, dan capaian dalam 3 query (hilangkan N+1 pada 400+ santri)
+        $siswaIds = $santris->pluck('id')->all();
+        $kelasIds = $santris->pluck('kelas_pengajian_id')->filter()->unique()->values()->all();
+
+        $raporBySiswa = PondokRapor::with('materis')
+            ->where('periode_id', $periode->id)
+            ->whereIn('siswa_id', $siswaIds)
+            ->get()
+            ->keyBy('siswa_id');
+
+        $kurikulumByKelas = !empty($kelasIds)
+            ? PondokRaporKurikulum::with('materi')
+                ->whereIn('kelas_pengajian_id', $kelasIds)
+                ->where('is_active', true)
+                ->orderBy('urutan')
+                ->orderBy('id')
+                ->get()
+                ->groupBy('kelas_pengajian_id')
+            : collect();
+
+        $capaianBySiswa = PondokCapaianMateri::whereIn('siswa_id', $siswaIds)
+            ->get()
+            ->groupBy('siswa_id');
+
+        $items = $santris->map(function (Siswa $s) use ($periode, $allKamars, $raporBySiswa, $kurikulumByKelas, $capaianBySiswa) {
+            return $this->preparePrintPayload(
+                $s,
+                $periode,
+                $allKamars,
+                $raporBySiswa->get($s->id),
+                $s->kelas_pengajian_id ? ($kurikulumByKelas->get($s->kelas_pengajian_id) ?? collect()) : collect(),
+                $capaianBySiswa->get($s->id) ?? collect(),
+                true
+            );
+        })->all();
 
         return view('pondok.rapor.cetak', [
             'periode'   => $periode,
@@ -570,15 +612,24 @@ class PondokRaporController extends Controller
      *
      * @return array<string, mixed>
      */
-    protected function preparePrintPayload(Siswa $siswa, PondokRaporPeriode $periode, Collection $kamars): array
-    {
-        $rapor = PondokRapor::with('materis')
-            ->where('periode_id', $periode->id)
-            ->where('siswa_id', $siswa->id)
-            ->first();
+    protected function preparePrintPayload(
+        Siswa $siswa,
+        PondokRaporPeriode $periode,
+        Collection $kamars,
+        ?PondokRapor $preloadedRapor = null,
+        ?Collection $preloadedKurikulums = null,
+        ?Collection $preloadedCapaians = null,
+        bool $raporPreloaded = false
+    ): array {
+        $rapor = $raporPreloaded
+            ? $preloadedRapor
+            : PondokRapor::with('materis')
+                ->where('periode_id', $periode->id)
+                ->where('siswa_id', $siswa->id)
+                ->first();
 
         $kamarObj = $this->resolveKamarForSiswa($siswa, $kamars);
-        $materis = $this->buildMateriRowsForSiswa($siswa, $rapor, false);
+        $materis = $this->buildMateriRowsForSiswa($siswa, $rapor, false, $preloadedKurikulums, $preloadedCapaians);
 
         $tglMasukRaw = $this->resolveTanggalMasuk($siswa, $rapor);
         $tglMasukLabel = $tglMasukRaw ? Carbon::parse($tglMasukRaw)->translatedFormat('d F Y') : '-';
@@ -668,7 +719,7 @@ class PondokRaporController extends Controller
             abort(403, 'Hanya Admin Pondok atau Yayasan yang dapat mengubah pengaturan rapor.');
         }
 
-        PondokLokasi::ensureRecordLokasiAllowed($periode->lokasi_pondok, auth()->user(), 'periode rapor', true);
+        PondokLokasi::ensureRecordLokasiAllowed($periode->lokasi_pondok, auth()->user(), 'periode rapor', false);
 
         $validated = $request->validate([
             'tempat_rapor'        => 'required|string|max:100',
@@ -692,7 +743,7 @@ class PondokRaporController extends Controller
             abort(403, 'Hanya Admin Pondok atau Yayasan yang dapat mengaktifkan periode rapor.');
         }
 
-        PondokLokasi::ensureRecordLokasiAllowed($periode->lokasi_pondok, auth()->user(), 'periode rapor', true);
+        PondokLokasi::ensureRecordLokasiAllowed($periode->lokasi_pondok, auth()->user(), 'periode rapor', false);
 
         PondokRaporPeriode::where('lokasi_pondok', $periode->lokasi_pondok)->update(['is_active' => false]);
         $periode->update(['is_active' => true]);

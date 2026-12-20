@@ -112,6 +112,11 @@ class EraporDashboardController extends Controller
             ->groupBy('pembelajaran_id')
             ->pluck('total', 'pembelajaran_id');
 
+        $catatanCountsByClassroom = EraporCatatanWali::where('periode_id', $periode->id)
+            ->selectRaw('classroom_id, COUNT(*) as total')
+            ->groupBy('classroom_id')
+            ->pluck('total', 'classroom_id');
+
         $classProgress = [];
         foreach ($classrooms as $cls) {
             $students = $this->ctx->studentsForClassroom($periode, $cls);
@@ -127,9 +132,7 @@ class EraporDashboardController extends Controller
                 }
             }
 
-            $catatanFilled = EraporCatatanWali::where('periode_id', $periode->id)
-                ->where('classroom_id', $cls->id)
-                ->count();
+            $catatanFilled = (int) ($catatanCountsByClassroom[$cls->id] ?? 0);
 
             $classProgress[] = [
                 'classroom'      => $cls,

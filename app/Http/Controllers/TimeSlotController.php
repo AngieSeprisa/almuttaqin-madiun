@@ -35,11 +35,25 @@ class TimeSlotController extends Controller
      */
     protected function ensureSlotInRoom(User $authUser, TimeSlot $slot): void
     {
-        $scopedFormal = Lembaga::activeScopedFormal($authUser);
-        if ($scopedFormal && !$authUser->isYayasan()) {
-            if (!TimeSlot::forJenjang($scopedFormal->kode)->whereKey($slot->id)->exists()) {
-                abort(403, 'Anda tidak memiliki akses untuk mengubah jam pelajaran lembaga lain.');
+        if ($authUser->isYayasan()) {
+            return;
+        }
+
+        $allowedKodes = Lembaga::allowedFormalKodesForUser($authUser);
+        if ($allowedKodes === null) {
+            return;
+        }
+
+        $matches = false;
+        foreach ($allowedKodes as $kode) {
+            if (TimeSlot::forJenjang($kode)->whereKey($slot->id)->exists()) {
+                $matches = true;
+                break;
             }
+        }
+
+        if (!$matches) {
+            abort(403, 'Anda tidak memiliki akses untuk mengubah jam pelajaran lembaga lain.');
         }
     }
 
@@ -80,18 +94,28 @@ class TimeSlotController extends Controller
                            ->orderBy('waktu_mulai')
                            ->get();
 
-        // Hitung slot per hari untuk badge di tab
+        // Hitung slot per hari dalam 1 query GROUP BY (menggantikan 7 query COUNT terpisah)
+        $hariCounts = (clone $baseQuery)
+            ->selectRaw('hari, COUNT(*) as total')
+            ->groupBy('hari')
+            ->pluck('total', 'hari')
+            ->all();
+
         $slotCountPerHari = [];
         foreach (self::DAFTAR_HARI as $h) {
-            $slotCountPerHari[$h] = (clone $baseQuery)->where('hari', $h)->count();
+            $slotCountPerHari[$h] = (int) ($hariCounts[$h] ?? 0);
         }
 
-        // Statistik umum
+        // Statistik umum dalam 1 query agregat
+        $statRow = (clone $baseQuery)
+            ->selectRaw('COUNT(*) as total, SUM(CASE WHEN is_break = 0 THEN 1 ELSE 0 END) as kbm, SUM(CASE WHEN is_break = 1 THEN 1 ELSE 0 END) as non_kbm, SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as aktif')
+            ->first();
+
         $stats = [
-            'total'     => (clone $baseQuery)->count(),
-            'kbm'       => (clone $baseQuery)->where('is_break', false)->count(),
-            'non_kbm'   => (clone $baseQuery)->where('is_break', true)->count(),
-            'aktif'     => (clone $baseQuery)->where('is_active', true)->count(),
+            'total'   => (int) ($statRow->total ?? 0),
+            'kbm'     => (int) ($statRow->kbm ?? 0),
+            'non_kbm' => (int) ($statRow->non_kbm ?? 0),
+            'aktif'   => (int) ($statRow->aktif ?? 0),
         ];
 
         $daftarHari = self::DAFTAR_HARI;

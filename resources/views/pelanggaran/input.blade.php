@@ -222,7 +222,7 @@
     @endif
 
     <div class="form-section-card" style="padding:24px 26px;">
-        <form action="{{ route('pelanggaran.store') }}" method="POST" id="formInputPelanggaran">
+        <form action="{{ route('pelanggaran.store') }}" method="POST" id="formInputPelanggaran" data-no-live="1">
             @csrf
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:18px; margin-bottom:18px; align-items:start;">

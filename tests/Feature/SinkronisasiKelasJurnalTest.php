@@ -237,8 +237,9 @@ class SinkronisasiKelasJurnalTest extends TestCase
         $response->assertSee('H: 1/2');
         $response->assertSee('rj-card-chevron', false);
 
-        // 4. Status pagination ringkas di tengah
-        $response->assertSee('Menampilkan 2 dari 2 jurnal pembelajaran');
+        // 4. Status pagination ringkas global dengan dropdown per halaman
+        $response->assertSee('custom-pagination-nav', false);
+        $response->assertSee('js-server-perpage-select', false);
     }
 }
 

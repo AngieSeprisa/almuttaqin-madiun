@@ -456,20 +456,39 @@ class SekolahController extends Controller
                 'total_alpa'      => $totalAlpa,
             ]);
 
+            $numericIds = array_values(array_unique(array_map('intval', array_filter(array_keys($absensiData), 'is_numeric'))));
+            $validSiswaQuery = Siswa::query()->whereIn('id', $numericIds);
+            $targetLembaga = $scopedFormal ?: ($lembagaId ? Lembaga::activeAll()->firstWhere('id', (int) $lembagaId) : null);
+            if ($targetLembaga && !Lembaga::isGlobalRoom($targetLembaga->kode)) {
+                $validSiswaQuery->forLembaga($targetLembaga->kode);
+            }
+            $validSiswaMap = !empty($numericIds)
+                ? $validSiswaQuery->pluck('nama_lengkap', 'id')->all()
+                : [];
+
+            $absensiInsertRows = [];
+            $nowTs = now();
             foreach ($absensiData as $siswaId => $item) {
-                $nama = $item['nama'] ?? '';
-                if (!$nama) {
-                    $siswa = Siswa::find($siswaId);
-                    $nama = $siswa ? $siswa->nama_lengkap : 'Siswa #' . $siswaId;
+                $validId = (is_numeric($siswaId) && array_key_exists((int) $siswaId, $validSiswaMap))
+                    ? (int) $siswaId
+                    : null;
+                $nama = trim((string) ($item['nama'] ?? ''));
+                if ($nama === '') {
+                    $nama = $validId !== null ? $validSiswaMap[$validId] : 'Siswa #' . $siswaId;
                 }
 
-                JurnalAbsensi::create([
+                $absensiInsertRows[] = [
                     'jurnal_id'  => $jurnal->id,
-                    'siswa_id'   => is_numeric($siswaId) ? $siswaId : null,
+                    'siswa_id'   => $validId,
                     'nama_siswa' => $nama,
                     'status'     => $item['status'] ?? 'hadir',
                     'keterangan' => $item['keterangan'] ?? null,
-                ]);
+                    'created_at' => $nowTs,
+                    'updated_at' => $nowTs,
+                ];
+            }
+            if (!empty($absensiInsertRows)) {
+                JurnalAbsensi::insert($absensiInsertRows);
             }
 
             DB::commit();
@@ -701,8 +720,8 @@ class SekolahController extends Controller
      */
     public function destroyJurnal(Jurnal $jurnal)
     {
-        $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
-        if ($scopedFormal && (int) $jurnal->lembaga_id !== (int) $scopedFormal->id) {
+        $allowedFormalIds = Lembaga::allowedFormalIdsForUser(auth()->user());
+        if ($allowedFormalIds !== null && !in_array((int) $jurnal->lembaga_id, $allowedFormalIds, true)) {
             abort(403, 'Anda tidak memiliki akses untuk menghapus jurnal lembaga lain.');
         }
 
@@ -996,7 +1015,8 @@ class SekolahController extends Controller
             $jurnalQuery->whereIn('kelas', $matchingKelas);
         }
         if ($rentang === 'harian' || $rentang === 'mingguan') {
-            $jurnalQuery->whereBetween('tanggal', [$startDate->toDateString(), $endDate->toDateString()]);
+            $jurnalQuery->where('tanggal', '>=', $startDate->toDateString())
+                ->where('tanggal', '<', $endDate->copy()->addDay()->toDateString());
         } else {
             if ($bulan) {
                 $jurnalQuery->whereMonth('tanggal', $bulan);

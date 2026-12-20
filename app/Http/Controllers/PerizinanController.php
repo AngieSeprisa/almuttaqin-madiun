@@ -140,7 +140,7 @@ class PerizinanController extends Controller
         PerizinanSambang::create([
             'siswa_id'        => $siswa->id,
             'nama'            => $siswa->nama_lengkap,
-            'kamar'           => $siswa->kamar,
+            'kamar'           => $siswa->kamar ?: '-',
             'tanggal_mulai'   => $validated['tanggal_mulai'],
             'tanggal_kembali' => $validated['tanggal_kembali'],
             'keterangan'      => $validated['keterangan'] ?? null,
@@ -215,7 +215,17 @@ class PerizinanController extends Controller
         $sambang = PerizinanSambang::findOrFail($id);
         $this->ensureSiswaInRoom($sambang->siswa_id);
         $nama = $sambang->nama;
+        $siswaId = $sambang->siswa_id;
         $sambang->delete();
+
+        if ($siswaId) {
+            $hasOtherActive = PerizinanSambang::where('siswa_id', $siswaId)
+                ->where('status', '!=', 'sudah_kembali')
+                ->exists();
+            if (!$hasOtherActive) {
+                Siswa::where('id', $siswaId)->where('status', 'pulang')->update(['status' => 'aktif']);
+            }
+        }
 
         return redirect()->route('perizinan.sambang')
             ->with('success', 'Data perizinan sambang ' . $nama . ' berhasil dihapus.');
@@ -305,7 +315,7 @@ class PerizinanController extends Controller
         PerizinanSakit::create([
             'siswa_id'      => $siswa->id,
             'nama'          => $siswa->nama_lengkap,
-            'kamar'         => $siswa->kamar,
+            'kamar'         => $siswa->kamar ?: '-',
             'tanggal_sakit' => $validated['tanggal_sakit'],
             'sakit'         => $validated['sakit'],
             'keterangan'    => $validated['keterangan'] ?? null,
@@ -380,7 +390,17 @@ class PerizinanController extends Controller
         $sakit = PerizinanSakit::findOrFail($id);
         $this->ensureSiswaInRoom($sakit->siswa_id);
         $nama = $sakit->nama;
+        $siswaId = $sakit->siswa_id;
         $sakit->delete();
+
+        if ($siswaId) {
+            $hasOtherActive = PerizinanSakit::where('siswa_id', $siswaId)
+                ->where('status', 'sakit')
+                ->exists();
+            if (!$hasOtherActive) {
+                Siswa::where('id', $siswaId)->where('status', 'sakit')->update(['status' => 'aktif']);
+            }
+        }
 
         return redirect()->route('perizinan.sakit')
             ->with('success', 'Data perizinan sakit ' . $nama . ' berhasil dihapus.');

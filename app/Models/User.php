@@ -366,14 +366,6 @@ class User extends Authenticatable
     }
 
     /**
-     * Relasi mata pelajaran yang diampu oleh guru ini
-     */
-    public function mataPelajaranPengampu()
-    {
-        return $this->hasMany(MataPelajaran::class, 'guru_id');
-    }
-
-    /**
      * Peta grup menu ke daftar kode submenu granular di dalamnya
      */
     public static function groupPermissionChildrenMap(): array
@@ -827,17 +819,6 @@ class User extends Authenticatable
                     }
 
                     return $distinctLembagas->first();
-                }
-            }
-
-            // Cek relasi langsung mataPelajaranPengampu jika kolom guru_id tersedia di tabel
-            if (!empty($formalIds) && \Illuminate\Support\Facades\Schema::hasColumn('mata_pelajarans', 'guru_id')) {
-                $mapelPengampu = \App\Models\MataPelajaran::with('lembaga')
-                    ->where('guru_id', $this->id)
-                    ->whereIn('lembaga_id', $formalIds)
-                    ->first();
-                if ($mapelPengampu && $mapelPengampu->lembaga) {
-                    return $mapelPengampu->lembaga;
                 }
             }
         }

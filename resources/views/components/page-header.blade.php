@@ -53,9 +53,9 @@
                 $bcParent = 'Sekolah';
                 $bcParentRoute = route('jadwal-pelajaran.index');
                 $bcChild = 'Jadwal Pelajaran';
-            } elseif (request()->routeIs('ekstrakurikuler.*')) {
+            } elseif (request()->routeIs('sekolah.ekskul.*') || request()->routeIs('ekstrakurikuler.*')) {
                 $bcParent = 'Sekolah';
-                $bcParentRoute = route('ekstrakurikuler.index');
+                $bcParentRoute = \Illuminate\Support\Facades\Route::has('sekolah.ekskul.index') ? route('sekolah.ekskul.index') : url('/');
                 $bcChild = 'Ekstrakurikuler';
             } elseif (request()->routeIs('ujian.*')) {
                 $bcParent = 'Ujian';

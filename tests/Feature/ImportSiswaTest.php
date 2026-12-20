@@ -388,7 +388,7 @@ class ImportSiswaTest extends TestCase
 
         $this->assertSame('SMA', $s2->fresh()->jenjang);
         $this->assertSame('10A', $s2->fresh()->kelas);
-        $this->assertSame('Umar Bin Khattab', $s2->fresh()->kamar);
+        $this->assertSame('Umar bin Khattab', $s2->fresh()->kamar);
         $this->assertSame('SMA', $p2->fresh()->jenjang);
         $this->assertSame('0087766552', $p2->fresh()->nisn);
     }

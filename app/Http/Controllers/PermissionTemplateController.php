@@ -25,8 +25,17 @@ class PermissionTemplateController extends Controller
         return view('template-akses.index', compact('templates', 'lembagaMap'));
     }
 
+    protected function ensureYayasanOnly(): void
+    {
+        $user = auth()->user();
+        if (!$user || !$user->isYayasan()) {
+            abort(403, 'Hanya Admin Yayasan yang dapat mengelola template hak akses global.');
+        }
+    }
+
     public function create()
     {
+        $this->ensureYayasanOnly();
         $template = new PermissionTemplate([
             'lembaga_ids' => [],
             'permissions' => [],
@@ -42,6 +51,7 @@ class PermissionTemplateController extends Controller
 
     public function store(Request $request)
     {
+        $this->ensureYayasanOnly();
         $validated = $this->validateTemplate($request);
 
         $template = PermissionTemplate::create([
@@ -59,6 +69,7 @@ class PermissionTemplateController extends Controller
 
     public function edit(PermissionTemplate $templateAkses)
     {
+        $this->ensureYayasanOnly();
         return view('template-akses.form', [
             'template'   => $templateAkses,
             'isEdit'     => true,
@@ -69,6 +80,7 @@ class PermissionTemplateController extends Controller
 
     public function update(Request $request, PermissionTemplate $templateAkses)
     {
+        $this->ensureYayasanOnly();
         $validated = $this->validateTemplate($request, $templateAkses->id);
 
         $templateAkses->update([
@@ -85,6 +97,7 @@ class PermissionTemplateController extends Controller
 
     public function destroy(PermissionTemplate $templateAkses)
     {
+        $this->ensureYayasanOnly();
         $nama = $templateAkses->nama;
         $templateAkses->delete();
 

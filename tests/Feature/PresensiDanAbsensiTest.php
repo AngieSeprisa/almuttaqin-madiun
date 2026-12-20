@@ -179,6 +179,9 @@ class PresensiDanAbsensiTest extends TestCase
 
         $exportResponse = $this->actingAs($this->yayasan)->get(route('rekap-absensi.export'));
         $exportResponse->assertStatus(200);
-        $this->assertEquals('text/csv; charset=UTF-8', $exportResponse->headers->get('Content-Type'));
+        $this->assertEquals(
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            $exportResponse->headers->get('Content-Type')
+        );
     }
 }

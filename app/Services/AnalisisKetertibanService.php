@@ -617,8 +617,9 @@ class AnalisisKetertibanService
                 $cursor->addDay();
             }
 
-            // Ambil SELURUH tap sholat santri dalam periode (untuk mendeteksi slot aktif pondok secara adil)
-            $allSholatPresensis = Presensi::with('sesi')
+            // Ambil tap sholat santri dengan kolom selektif agar hemat RAM di rentang semester
+            $allSholatPresensis = Presensi::with('sesi:id,kode_sesi,nama_sesi,kategori,jam_mulai,jam_selesai')
+                ->select(['id', 'entitas_id', 'sesi_id', 'waktu_tap', 'device_id', 'status_kehadiran'])
                 ->where('tipe_entitas', 'santri')
                 ->whereBetween('waktu_tap', [
                     $startDate->copy()->startOfDay()->toDateTimeString(),
@@ -664,10 +665,11 @@ class AnalisisKetertibanService
                 }
             }
 
-            // Batch load perizinan (Sakit, Sambang, Haid) lalu indeks agar O(1) per santri
-            $sakits = PerizinanSakit::whereDate('tanggal_sakit', '<=', $effectiveEndStr)
+            // Batch load perizinan (Sakit, Sambang, Haid) dengan half-open range sargable lalu indeks agar O(1) per santri
+            $effectiveEndNextStr = Carbon::parse($effectiveEndStr)->addDay()->toDateString();
+            $sakits = PerizinanSakit::where('tanggal_sakit', '<', $effectiveEndNextStr)
                 ->where(function ($q) use ($startStr) {
-                    $q->whereDate('tanggal_sakit', '>=', $startStr)
+                    $q->where('tanggal_sakit', '>=', $startStr)
                       ->orWhere('status', 'sakit');
                 })
                 ->get();
@@ -681,8 +683,8 @@ class AnalisisKetertibanService
                 }
             }
 
-            $sambangs = PerizinanSambang::whereDate('tanggal_mulai', '<=', $effectiveEndStr)
-                ->whereDate('tanggal_kembali', '>=', $startStr)
+            $sambangs = PerizinanSambang::where('tanggal_mulai', '<', $effectiveEndNextStr)
+                ->where('tanggal_kembali', '>=', $startStr)
                 ->get();
             foreach ($sambangs as $sb) {
                 if ($sb->siswa_id) {
@@ -694,10 +696,10 @@ class AnalisisKetertibanService
                 }
             }
 
-            $haids = PerizinanHaid::whereDate('tanggal_mulai', '<=', $effectiveEndStr)
+            $haids = PerizinanHaid::where('tanggal_mulai', '<', $effectiveEndNextStr)
                 ->where(function ($q) use ($startStr) {
                     $q->whereNull('tanggal_selesai')
-                      ->orWhereDate('tanggal_selesai', '>=', $startStr)
+                      ->orWhere('tanggal_selesai', '>=', $startStr)
                       ->orWhere('status', 'sedang_haid');
                 })
                 ->get();

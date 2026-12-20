@@ -596,7 +596,7 @@ class QuickSearchController extends Controller
                             'title' => $p->nama_lengkap,
                             'subtitle' => 'No: ' . ($p->no_induk ?? '-') . ' • Jenjang: ' . strtoupper($p->jenjang ?? '-'),
                             'url' => route('pendaftaran.show', $p->id),
-                            'badge' => ucfirst($p->status ?? 'Pendaftar'),
+                            'badge' => ucfirst($p->status_pendaftaran ?? 'Pendaftar'),
                             'icon' => 'user-plus',
                         ];
                     }

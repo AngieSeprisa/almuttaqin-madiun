@@ -577,10 +577,16 @@
                 min-height: auto;
                 border-radius: 26px;
                 background: linear-gradient(155deg, rgba(139, 114, 248, 0.28) 0%, rgba(105, 76, 214, 0.34) 52%, rgba(146, 78, 206, 0.30) 100%);
-                backdrop-filter: blur(22px);
-                -webkit-backdrop-filter: blur(22px);
+                backdrop-filter: blur(8px);
+                -webkit-backdrop-filter: blur(8px);
                 border: 1px solid rgba(255, 255, 255, 0.24);
                 box-shadow: 0 24px 56px -12px rgba(24, 12, 68, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+            }
+
+            @supports (-webkit-touch-callout: none) {
+                input, select, textarea, .input-control {
+                    font-size: 16px !important;
+                }
             }
 
             /* 1. Sembunyikan bagian kiri pada tampilan mobile */

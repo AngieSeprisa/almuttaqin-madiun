@@ -392,8 +392,14 @@ class PendaftaranController extends Controller
         $data = $request->validated();
 
         $scopedFormal = Lembaga::activeScopedFormal(auth()->user());
+        $pondokCtx = PondokLokasi::resolveContext(auth()->user());
         if ($scopedFormal) {
             $data['jenjang'] = $scopedFormal->jenjang_key;
+        } elseif ($pondokCtx['single_lokasi'] !== null && array_key_exists('jenjang', $data)) {
+            $allowedJenjangs = PondokLokasi::allowedJenjangOptions(auth()->user());
+            if (!in_array((string) $data['jenjang'], $allowedJenjangs, true)) {
+                $data['jenjang'] = $pendaftaran->jenjang ?: PondokLokasi::defaultJenjang(auth()->user());
+            }
         }
 
         $stored = [];

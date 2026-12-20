@@ -534,9 +534,10 @@ document.addEventListener('DOMContentLoaded', function () {
     function stripDuplicateFlashBanners(root) {
       if (!root) return;
       root.querySelectorAll('.alert-banner.alert-success, .alert-banner.alert-error, .alert-banner.alert-danger, .er-alert-success, .er-alert-danger, .pk-alert-success, .pk-alert-danger').forEach(function (el) {
-        if (!el.closest('.app-modal, .er-modal-backdrop, .pk-modal-backdrop')) {
-          el.remove();
-        }
+        if (el.closest('.app-modal, .er-modal-backdrop, .pk-modal-backdrop')) return;
+        // Pertahankan banner validasi yang berisi daftar kesalahan (<ul>) agar pengguna bisa melihat detail tiap kolom
+        if (el.querySelector('ul')) return;
+        el.remove();
       });
     }
 
@@ -545,8 +546,8 @@ document.addEventListener('DOMContentLoaded', function () {
       var currentMain = document.querySelector('main.app-content');
       if (!currentMain) return false;
 
-      // Jangan swap halaman berbasis Alpine.js atau Chart.js agar state reaktif/grafik tetap utuh
-      if (opts.liveMode !== 'in-place' && currentMain.querySelector('[x-data], canvas')) return false;
+      // Jangan swap halaman berbasis Alpine.js, Chart.js, atau skrip eksternal <script src> agar state reaktif/skrip tetap utuh
+      if (opts.liveMode !== 'in-place' && currentMain.querySelector('[x-data], canvas, script[src]')) return false;
 
       var parser = new DOMParser();
       var doc = parser.parseFromString(html, 'text/html');
@@ -718,6 +719,13 @@ document.addEventListener('DOMContentLoaded', function () {
           }
         });
       }
+
+      // Beri tahu modul halaman spesifik agar bisa mengikat ulang listener/tabel tanpa reload
+      try {
+        document.dispatchEvent(new CustomEvent('app:live-swapped', {
+          detail: { url: finalUrl.href, pathname: finalUrl.pathname }
+        }));
+      } catch (e) {}
 
       // 8. Sinkronkan URL browser tanpa reload
       if (finalUrl.href !== window.location.href && finalUrl.pathname === curUrl.pathname) {
@@ -912,6 +920,19 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         // Kasus 3: Respons HTML standar Laravel
+        if (!res.ok) {
+          if (res.status === 419) {
+            showAppToast('warning', 'Sesi Halaman Kedaluwarsa', 'Silakan muat ulang halaman lalu simpan kembali.');
+            return;
+          }
+          if (res.status === 403) {
+            showAppToast('error', 'Akses Ditolak', 'Anda tidak memiliki izin untuk melakukan tindakan ini.');
+            return;
+          }
+          showAppToast('error', 'Gagal Memproses (' + res.status + ')', 'Terjadi kendala pada server. Silakan periksa isian atau muat ulang halaman.');
+          return;
+        }
+
         return res.text().then(function (html) {
           var finalUrl = new URL(res.url || window.location.href, window.location.origin);
           var curUrl = new URL(window.location.href);
@@ -1474,6 +1495,12 @@ document.addEventListener('DOMContentLoaded', function () {
     listEl.className = 'fl-auto-card-list';
     var cardPairs = [];
 
+    function stripClonedIds(root) {
+      if (!root || !root.querySelectorAll) return;
+      if (root.hasAttribute && root.hasAttribute('id')) root.removeAttribute('id');
+      root.querySelectorAll('[id]').forEach(function (n) { n.removeAttribute('id'); });
+    }
+
     function renderSingleCard(tr, metaItem) {
       var cardEl = document.createElement('div');
       cardEl.className = 'fl-auto-card';
@@ -1558,6 +1585,7 @@ document.addEventListener('DOMContentLoaded', function () {
           var bTxt = (bTd.textContent || '').replace(/\s+/g, ' ').trim();
           if (!bTxt || bTxt === '-' || bTxt === '—') return;
           var bClone = bTd.cloneNode(true);
+          stripClonedIds(bClone);
           proxyUnboundButtons(bClone, bTd);
           if (!bClone.querySelector('span, code, a, button')) {
             var pill = document.createElement('span');
@@ -1598,6 +1626,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var dVal = document.createElement('div');
         dVal.className = 'fl-auto-detail-val';
         var tdClone = td.cloneNode(true);
+        stripClonedIds(tdClone);
         proxyUnboundButtons(tdClone, td);
         while (tdClone.firstChild) dVal.appendChild(tdClone.firstChild);
 
@@ -1620,6 +1649,7 @@ document.addEventListener('DOMContentLoaded', function () {
           actionsWrap.className = 'fl-auto-card-actions';
 
           var aClone = aTd.cloneNode(true);
+          stripClonedIds(aClone);
           proxyUnboundButtons(aClone, aTd);
 
           // Beri label teks singkat pada tombol ikon saja agar mudah dipahami di mobile
@@ -2589,7 +2619,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>' +
                 '<circle cx="12" cy="12" r="3"></circle>' +
               '</svg>' +
-              '<span>Lihat Formulir Siswa</span>';
+              '<span>Lihat Detail</span>';
             bulkMenu.appendChild(aView);
           }
 
@@ -2637,7 +2667,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>' +
                 '<path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>' +
               '</svg>' +
-              '<span>Edit Data Siswa</span>';
+              '<span>Edit Data</span>';
             bulkMenu.appendChild(aEdit);
           }
 
@@ -2694,7 +2724,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<polyline points="3 6 5 6 21 6"></polyline>' +
                 '<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>' +
               '</svg>' +
-              '<span>Hapus Siswa</span>';
+              '<span>Hapus Data</span>';
             bDelOne.addEventListener('click', function () {
               bulkMenu.classList.remove('is-open');
               if (delBtn) {
@@ -2731,6 +2761,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 cancelText: 'Batal',
                 variant: 'danger',
                 onConfirm: function () {
+                  var okCount = 0;
+                  var failCount = 0;
                   return deletableSelected.reduce(function (chain, item) {
                     return chain.then(function () {
                       return fetch(item.deleteForm.action, {
@@ -2738,17 +2770,20 @@ document.addEventListener('DOMContentLoaded', function () {
                         body: new FormData(item.deleteForm),
                         credentials: 'same-origin',
                         headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                      }).then(function (r) {
+                        if (r && r.ok) { okCount++; } else { failCount++; }
+                      }).catch(function () {
+                        failCount++;
                       });
                     });
                   }, Promise.resolve()).then(function () {
+                    var toastObj = failCount === 0
+                      ? { icon: 'success', title: 'Berhasil!', text: okCount + ' data terpilih berhasil dihapus.' }
+                      : (okCount > 0
+                        ? { icon: 'warning', title: 'Sebagian Gagal', text: okCount + ' data terhapus, ' + failCount + ' data gagal dihapus.' }
+                        : { icon: 'error', title: 'Gagal Menghapus', text: 'Tidak ada data yang berhasil dihapus. Periksa izin akses Anda.' });
                     if (typeof window.liveRefreshCurrentPage === 'function') {
-                      window.liveRefreshCurrentPage({
-                        toast: {
-                          icon: 'success',
-                          title: 'Berhasil!',
-                          text: deletableSelected.length + ' data terpilih berhasil dihapus.'
-                        }
-                      });
+                      window.liveRefreshCurrentPage({ toast: toastObj });
                     } else {
                       window.location.reload();
                     }
@@ -3558,6 +3593,9 @@ document.addEventListener('DOMContentLoaded', function () {
       selectEl.dataset.fiSelectEnhanced === 'true' ||
       selectEl.classList.contains('no-fi-select') ||
       selectEl.classList.contains('swal2-select') ||
+      selectEl.hasAttribute('x-model') ||
+      selectEl.hasAttribute('x-model.number') ||
+      selectEl.hasAttribute('x-model.lazy') ||
       Boolean(selectEl.closest('.swal2-container, .swal2-popup')) ||
       Boolean(selectEl.closest('.fi-filter-docked')) ||
       (selectEl.size && selectEl.size > 1) ||
@@ -4052,7 +4090,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
       });
 
-      // Sinkron otomatis ketika skrip halaman mengubah selectEl.value secara programmatic (mis. modal edit)
+      // Sinkron otomatis ketika skrip halaman mengubah selectEl.value / disabled / <option> secara programmatic
       try {
         var proto = Object.getPrototypeOf(selectEl);
         var valDesc = proto ? Object.getOwnPropertyDescriptor(proto, 'value') : null;
@@ -4066,7 +4104,45 @@ document.addEventListener('DOMContentLoaded', function () {
             }
           });
         }
+        var disDesc = proto ? Object.getOwnPropertyDescriptor(proto, 'disabled') : null;
+        if (disDesc && disDesc.get && disDesc.set) {
+          Object.defineProperty(selectEl, 'disabled', {
+            configurable: true,
+            get: function () { return disDesc.get.call(this); },
+            set: function (v) {
+              disDesc.set.call(this, v);
+              wrap.classList.toggle('is-disabled', !!v);
+              trigger.disabled = !!v;
+            }
+          });
+        }
       } catch (err) {}
+
+      // Observasi perubahan daftar <option> / atribut disabled dinamis (mis. filter kelas/mapel berantai)
+      if (typeof MutationObserver !== 'undefined') {
+        try {
+          var optObs = new MutationObserver(function () {
+            wrap.classList.toggle('is-disabled', !!selectEl.disabled);
+            trigger.disabled = !!selectEl.disabled;
+            if (wrap.classList.contains('is-open')) {
+              renderOptions();
+            }
+            syncFromNative();
+          });
+          optObs.observe(selectEl, { childList: true, attributes: true, attributeFilter: ['disabled'] });
+        } catch (err) {}
+      }
+
+      if (selectEl.form && !selectEl.form.dataset.fiSelectResetBound) {
+        selectEl.form.dataset.fiSelectResetBound = 'true';
+        selectEl.form.addEventListener('reset', function () {
+          setTimeout(function () {
+            selectEl.form.querySelectorAll('select[data-fi-select-enhanced="true"]').forEach(function (s) {
+              s.dispatchEvent(new Event('fi-select:sync'));
+            });
+          }, 0);
+        });
+      }
 
       // Synchronize when native select changes programmatically (render opsi secara lazy hanya saat terbuka)
       selectEl.addEventListener('change', function () {

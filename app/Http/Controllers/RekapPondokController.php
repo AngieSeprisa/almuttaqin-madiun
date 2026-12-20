@@ -748,22 +748,23 @@ class RekapPondokController extends Controller
             }
         }
 
-        // Query Perizinan Sakit & Sambang
-        $sakits = PerizinanSakit::whereDate('tanggal_sakit', '<=', $endDateStr)
+        // Query Perizinan Sakit & Sambang (half-open range sargable: aman di MySQL & SQLite)
+        $endNextDayStr = $endDate->copy()->addDay()->toDateString();
+        $sakits = PerizinanSakit::where('tanggal_sakit', '<', $endNextDayStr)
             ->where(function ($q) use ($startDateStr) {
-                $q->whereDate('tanggal_sakit', '>=', $startDateStr)
+                $q->where('tanggal_sakit', '>=', $startDateStr)
                   ->orWhere('status', 'sakit');
             })
             ->get();
 
-        $sambangs = PerizinanSambang::whereDate('tanggal_mulai', '<=', $endDateStr)
-            ->whereDate('tanggal_kembali', '>=', $startDateStr)
+        $sambangs = PerizinanSambang::where('tanggal_mulai', '<', $endNextDayStr)
+            ->where('tanggal_kembali', '>=', $startDateStr)
             ->get();
 
-        $haids = PerizinanHaid::whereDate('tanggal_mulai', '<=', $endDateStr)
+        $haids = PerizinanHaid::where('tanggal_mulai', '<', $endNextDayStr)
             ->where(function ($q) use ($startDateStr) {
                 $q->whereNull('tanggal_selesai')
-                  ->orWhereDate('tanggal_selesai', '>=', $startDateStr)
+                  ->orWhere('tanggal_selesai', '>=', $startDateStr)
                   ->orWhere('status', 'sedang_haid');
             })
             ->get();
@@ -1675,7 +1676,8 @@ class RekapPondokController extends Controller
 
         try {
             $jurnalQuery = PondokJurnalMengaji::with(['absensis', 'materi'])
-                ->whereBetween('tanggal', [$startDate->toDateString(), $endDate->toDateString()])
+                ->where('tanggal', '>=', $startDate->toDateString())
+                ->where('tanggal', '<', $endDate->copy()->addDay()->toDateString())
                 ->orderBy('tanggal', 'asc')
                 ->orderBy('id', 'asc');
 
@@ -1693,7 +1695,7 @@ class RekapPondokController extends Controller
                 $datesWithData[$dStr][$slot] = true;
                 $jurnalMetaBySlot[$dStr][$slot] = [
                     'pengajar' => trim((string) ($jm->nama_pengajar ?: '-')),
-                    'materi'   => trim((string) ($jm->materi?->nama_materi ?: ($jm->catatan_materi ?: '-'))),
+                    'materi'   => trim((string) ($jm->materi?->nama_materi ?: ($jm->catatan ?: '-'))),
                 ];
 
                 foreach ($jm->absensis as $abs) {
@@ -1868,9 +1870,9 @@ class RekapPondokController extends Controller
         if ($kelasSekolahList->isEmpty()) {
             $clsQ = Classroom::where('is_active', true);
             if ($activeLokasi === PondokLokasi::PONDOK) {
-                $clsQ->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(TRIM(COALESCE(jenjang, "")))'), PondokLokasi::smpAliases());
+                $clsQ->whereIn(\Illuminate\Support\Facades\DB::raw("LOWER(TRIM(COALESCE(jenjang, '')))"), PondokLokasi::smpAliases());
             } elseif ($activeLokasi === PondokLokasi::RUSUN) {
-                $clsQ->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(TRIM(COALESCE(jenjang, "")))'), PondokLokasi::smaAliases());
+                $clsQ->whereIn(\Illuminate\Support\Facades\DB::raw("LOWER(TRIM(COALESCE(jenjang, '')))"), PondokLokasi::smaAliases());
             }
             $kelasSekolahList = $clsQ->orderBy('nama_kelas')->pluck('nama_kelas')->values();
         }
@@ -1985,7 +1987,6 @@ class RekapPondokController extends Controller
                     'jam_mulai'       => $meta['jam_mulai'] . ':00',
                     'jam_selesai'     => $meta['jam_akhir'] . ':00',
                     'toleransi_menit' => 15,
-                    'is_active'       => true,
                 ]
             );
         }
@@ -1998,7 +1999,8 @@ class RekapPondokController extends Controller
         $startOfDay = Carbon::parse($tanggal)->startOfDay();
         $endOfDay = Carbon::parse($tanggal)->endOfDay();
 
-        $tapsToday = Presensi::where('tipe_entitas', 'santri')
+        $tapsToday = Presensi::with('sesi')
+            ->where('tipe_entitas', 'santri')
             ->where('entitas_id', $siswaId)
             ->whereBetween('waktu_tap', [$startOfDay, $endOfDay])
             ->get();

@@ -778,12 +778,18 @@
             }
 
             .register-card {
-                background: linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.11) 50%, rgba(255, 255, 255, 0.08) 100%);
-                backdrop-filter: blur(22px) saturate(160%);
-                -webkit-backdrop-filter: blur(22px) saturate(160%);
+                background: linear-gradient(155deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.16) 50%, rgba(255, 255, 255, 0.14) 100%);
+                backdrop-filter: blur(8px);
+                -webkit-backdrop-filter: blur(8px);
                 border: 1px solid rgba(255, 255, 255, 0.30);
                 box-shadow: 0 24px 54px rgba(24, 12, 68, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.38);
                 border-radius: 26px;
+            }
+
+            @supports (-webkit-touch-callout: none) {
+                input, select, textarea, .field-control {
+                    font-size: 16px !important;
+                }
             }
 
             .register-form-side {

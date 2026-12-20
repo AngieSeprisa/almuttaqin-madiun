@@ -335,7 +335,10 @@ document.addEventListener('DOMContentLoaded', function() {
         if (clockEl) clockEl.textContent = h + ':' + m + ':' + s;
     }
     updateClock();
-    setInterval(updateClock, 1000);
+    if (window._presensiClockTimer) clearInterval(window._presensiClockTimer);
+    window._presensiClockTimer = setInterval(function () {
+        if (!document.hidden) updateClock();
+    }, 1000);
 
     // 2. Geolocation Tracking
     var userLat = null;

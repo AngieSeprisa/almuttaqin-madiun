@@ -17,25 +17,29 @@ use Illuminate\Validation\Rule;
 class PlottingKamarController extends Controller
 {
     /**
+     * Normalisasi kunci nama kamar (huruf kecil & tanpa awalan "Kamar ") untuk pencocokan O(1).
+     */
+    public static function normalizeKamarKey(?string $name): string
+    {
+        $raw = trim((string) $name);
+        if ($raw === '' || $raw === '-') {
+            return '';
+        }
+
+        $clean = trim((string) preg_replace('/^kamar\s+/iu', '', $raw));
+
+        return mb_strtolower($clean !== '' ? $clean : $raw);
+    }
+
+    /**
      * Helper fleksibel untuk mencocokkan nama kamar (mengabaikan huruf besar/kecil & awalan "Kamar ").
      */
     public static function isSameKamar(?string $a, ?string $b): bool
     {
-        $rawA = trim((string) $a);
-        $rawB = trim((string) $b);
+        $keyA = self::normalizeKamarKey($a);
+        $keyB = self::normalizeKamarKey($b);
 
-        if ($rawA === '' || $rawA === '-' || $rawB === '' || $rawB === '-') {
-            return false;
-        }
-
-        if (mb_strtolower($rawA) === mb_strtolower($rawB)) {
-            return true;
-        }
-
-        $cleanA = trim((string) preg_replace('/^kamar\s+/iu', '', $rawA));
-        $cleanB = trim((string) preg_replace('/^kamar\s+/iu', '', $rawB));
-
-        return $cleanA !== '' && mb_strtolower($cleanA) === mb_strtolower($cleanB);
+        return $keyA !== '' && $keyA === $keyB;
     }
 
     /**
@@ -237,13 +241,22 @@ class PlottingKamarController extends Controller
             })->values();
         }
 
+        // Pre-index santri berdasarkan lokasi + kunci kamar ternormalisasi dalam O(S)
+        $siswaByLokasiKamar = [];
+        foreach ($filteredSiswa as $s) {
+            $kKey = self::normalizeKamarKey($s->kamar);
+            if ($kKey === '') {
+                continue;
+            }
+            $sLok = PondokLokasi::lokasiForSiswa($s) ?? PondokLokasi::PONDOK;
+            $siswaByLokasiKamar[$sLok . '|' . $kKey][] = $s;
+        }
+
         $dataKamar = [];
         foreach ($dbKamars as $k) {
             $kLokasi = $k->lokasi_pondok ?: PondokLokasi::PONDOK;
-            $anggota = $filteredSiswa->filter(
-                fn ($s) => (PondokLokasi::lokasiForSiswa($s) ?? PondokLokasi::PONDOK) === $kLokasi
-                    && self::isSameKamar($s->kamar, $k->nama_kamar)
-            )->values();
+            $kKey = self::normalizeKamarKey($k->nama_kamar);
+            $anggota = collect($siswaByLokasiKamar[$kLokasi . '|' . $kKey] ?? []);
 
             $dataKamar[] = (object) [
                 'id'                 => $k->id,

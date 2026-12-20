@@ -94,11 +94,18 @@ class PresensiDashboardController extends Controller
         $sesiId = $request->get('sesi_id');
         $kamar = $request->get('kamar', 'Reguler');
 
-        // Tentukan sesi
+        $authUser = auth()->user();
+        $pondokCtx = PondokLokasi::resolveContext($authUser);
+        $scopedFormal = $pondokCtx['formal_lembaga'];
+        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
+        $todayStart = Carbon::parse($today)->startOfDay()->toDateTimeString();
+        $todayEnd = Carbon::parse($today)->endOfDay()->toDateTimeString();
+
+        // Tentukan sesi (discope ke lokasi pondok aktif bila ada)
         if ($sesiId) {
-            $sesi = MasterSesi::find($sesiId);
+            $sesi = MasterSesi::forLokasiPondok($activeLokasi)->find($sesiId);
         } else {
-            $sesiQuery = MasterSesi::query();
+            $sesiQuery = MasterSesi::forLokasiPondok($activeLokasi);
             if ($tab === 'pegawai') {
                 $sesiQuery->where('kategori', 'pegawai');
             } elseif ($tab === 'sekolah') {
@@ -118,20 +125,16 @@ class PresensiDashboardController extends Controller
             }
 
             if (!$sesi) {
-                $sesi = MasterSesi::where('jam_mulai', '<=', $currentTime)
+                $sesi = MasterSesi::forLokasiPondok($activeLokasi)
+                    ->where('jam_mulai', '<=', $currentTime)
                     ->where('jam_selesai', '>=', $currentTime)
-                    ->first() ?: MasterSesi::first();
+                    ->first() ?: MasterSesi::forLokasiPondok($activeLokasi)->first();
             }
         }
 
-        $authUser = auth()->user();
-        $pondokCtx = PondokLokasi::resolveContext($authUser);
-        $scopedFormal = $pondokCtx['formal_lembaga'];
-        $activeLokasi = PondokLokasi::activePondokScopeLokasi($authUser);
-
         // Live Feed 12 Tap Terakhir (discope ke room formal maupun lokasi pondok bila aktif)
         $liveFeedsQuery = Presensi::with(['sesi', 'siswa', 'user'])
-            ->whereDate('waktu_tap', $today);
+            ->whereBetween('waktu_tap', [$todayStart, $todayEnd]);
 
         if ($scopedFormal || $pondokCtx['lokasi_pondok'] !== null) {
             $scopedSiswaIds = Siswa::forActiveContext($authUser)->pluck('id')->all();
@@ -195,7 +198,7 @@ class PresensiDashboardController extends Controller
             $targetEntities = $querySantri->orderBy('nama_lengkap')->get();
             $totalTarget = $targetEntities->count();
 
-            $presensiMap = Presensi::whereDate('waktu_tap', $today)
+            $presensiMap = Presensi::whereBetween('waktu_tap', [$todayStart, $todayEnd])
                 ->when($sesi, fn($q) => $q->where('sesi_id', $sesi->id))
                 ->where('tipe_entitas', 'santri')
                 ->get()
@@ -241,7 +244,7 @@ class PresensiDashboardController extends Controller
             $targetEntities = $sekolahQuery->orderBy('nama_lengkap')->get();
             $totalTarget = $targetEntities->count();
 
-            $presensiMap = Presensi::whereDate('waktu_tap', $today)
+            $presensiMap = Presensi::whereBetween('waktu_tap', [$todayStart, $todayEnd])
                 ->when($sesi, fn($q) => $q->where('sesi_id', $sesi->id))
                 ->where('tipe_entitas', 'santri')
                 ->get()
@@ -292,13 +295,16 @@ class PresensiDashboardController extends Controller
                 str_contains(strtoupper((string) $sesi->nama_sesi), 'PULANG')
             );
 
-            // Presensi Guru harian dari tabel presensi_gurus
-            $presensiGurus = \App\Models\PresensiGuru::whereDate('tanggal', $today)
+            // Presensi Guru harian dari tabel presensi_gurus (half-open range sargable untuk MySQL & SQLite)
+            $tomorrowStr = Carbon::parse($today)->addDay()->toDateString();
+            $presensiGurus = \App\Models\PresensiGuru::where('tanggal', '>=', $today)
+                ->where('tanggal', '<', $tomorrowStr)
                 ->get()
                 ->keyBy('user_id');
 
-            // Log tap presensis untuk fallback/tambahan
-            $presensiMap = Presensi::whereDate('waktu_tap', $today)
+            // Log tap presensis untuk fallback/tambahan (eager-load sesi agar tidak N+1)
+            $presensiMap = Presensi::with('sesi')
+                ->whereBetween('waktu_tap', [$todayStart, $todayEnd])
                 ->where('tipe_entitas', 'guru_pegawai')
                 ->get()
                 ->groupBy('entitas_id');

@@ -33,6 +33,7 @@ class AuthController extends Controller
         }
 
         $lembagas = Lembaga::where('is_active', true)
+            ->whereRaw("LOWER(TRIM(COALESCE(kode, ''))) != 'yayasan'")
             ->orderBy('urutan')
             ->orderBy('id')
             ->get();
@@ -60,7 +61,9 @@ class AuthController extends Controller
             'lembagas'   => 'required|array|min:1',
             'lembagas.*' => [
                 'integer',
-                Rule::exists('lembagas', 'id')->where('is_active', true),
+                Rule::exists('lembagas', 'id')
+                    ->where('is_active', true)
+                    ->where(fn ($q) => $q->whereRaw("LOWER(TRIM(COALESCE(kode, ''))) != 'yayasan'")),
             ],
         ], [
             'name.required'      => 'Nama lengkap wajib diisi sebagai ID akun Anda.',
